@@ -107,8 +107,8 @@
       respawn,inv:p.inv.map(unpack),equip,seen:new Set(array(p.seen)),tutorial:G.clamp(number(p.tutorial),0,10),
       stats:{...record(p.stats),playTime:number(p.stats?.playTime),deaths:number(p.stats?.deaths)},
       placed:new Set(array(p.placed)),crafted:new Set(array(p.crafted)),collected:record(p.collected),
-      distance:number(p.distance),foodDebt:number(p.foodDebt),selected:G.clamp(number(p.selected)|0,0,8),
-      hotbarRow:p.hotbarRow===1?1:0,buffs:array(p.buffs),pet:p.pet??null};
+      distance:number(p.distance),foodDebt:number(p.foodDebt),selected:(p.hotbarRow===1?9:0)+G.clamp(number(p.selected)|0,0,17)%9,
+      hotbarRow:p.hotbarRow===1?1:0,comfort:p.comfort,buffs:array(p.buffs),pet:p.pet??null};
     return {regions,player,worldTime};
   }
   function readIndex(){
@@ -178,7 +178,7 @@
         heat:p.heat,coins:p.coins,respawn:p.respawn,inv:inv.map(packed),
         equip:Object.fromEntries(Object.entries(p.equip).map(([id,item])=>[id,packed(item)])),hotbarRow:p.hotbarRow,
         seen:[...p.seen],tutorial:p.tutorial,stats:p.stats,placed:[...p.placed],crafted:[...p.crafted],
-        collected:p.collected,distance:p.distance,selected:p.selected,foodDebt:p.foodDebt,buffs:p.buffs,pet:p.pet},
+        collected:p.collected,distance:p.distance,selected:p.selected,foodDebt:p.foodDebt,comfort:p.comfort,buffs:p.buffs,pet:p.pet},
       ...G.extraSave?.()
     };
   }
@@ -201,6 +201,7 @@
     }
     if(s.tomb){G.openTomb?.(s);return false;}
     const {regions,player,worldTime}=state;
+    G.generateMainStructures(regions.main,s.current==='main'?[player.x,player.y]:null);
     G.resetGame(regions.main);G.regions=regions;G.seed=s.seed;G.activeSlot=slot;
     G.worldTitle=typeof s.title==='string'?s.title.slice(0,32):'世界 '+slot;
     G.difficulty=Object.hasOwn(G.DIFFICULTIES,s.difficulty)?s.difficulty:'normal';
@@ -211,7 +212,7 @@
     G.rebuildRegion();G.loadExtra?.(s);G.panels.closePanel();
     const index=readIndex();index.last=slot;G.storage.set(indexKey,JSON.stringify(index));
     if(s.migratedNotice){
-      G.note('方块荒野更新到了第二版「星海与暗潮」！');G.saveGame();
+      G.note('「星海与暗潮」已更新，完成引导后留意地图上的「？」');G.saveGame();
     }
     if(!player.hp){G.dead=true;G.openDeath();}
     return true;

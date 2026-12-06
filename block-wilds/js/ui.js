@@ -43,6 +43,7 @@
   }
   function panel(modeName,title,close){
     if(G.touchMode)G.cancelTouchGestures?.();
+    G.input.rightHeld=false;
     clearPack();
     mode=modeName;overlay.dataset.mode=mode;overlay.hidden=false;G.blockPlayer=mode!=='map';G.input.left=G.input.right=false;
     const node=element('section','panel '+modeName);
@@ -78,7 +79,11 @@
     if(shift&&s&&group!=='armor'){
       const destination=group==='chest'?p.inv:chest!==null?G.world.objData.get(chest)?.items:p.inv;
       if(!destination)return;
-      const start=destination===p.inv&&group==='hotbar'?9:0,end=destination===p.inv&&group==='bag'&&chest===null?9:destination.length;
+      let start=0,end=destination.length;
+      if(destination===p.inv&&chest===null){
+        if(group==='hotbar')start=p.hotbarRow?18:9;
+        if(group==='bag'){start=G.hotbarOffset();end=start+G.C.HOTBAR;}
+      }
       const left=G.store(destination,s,start,end);
       if(left)s.count=left;else slots[i]=null;
       if(group==='chest')p.seen.add(s.id);
@@ -139,7 +144,7 @@
       slot.dataset.itemTip='';
       slot.addEventListener('contextmenu',event=>{event.preventDefault();if(!G.touchMode)clickSlot(readSlots(),i,true,false,group);});
       const picture=element('span','slot-icon'),count=element('span','slot-count'),bar=element('span','durability');
-      if(hot)slot.append(element('span','slot-number',String(i+1)));
+      if(hot)slot.append(element('span','slot-number',String(i%9+1)));
       slot.append(picture,count,bar);
       node.append(slot);
       updates.push(slots=>{
@@ -203,7 +208,8 @@
     return ()=>{
       const stations=G.stations();
       for(const tab of tabButtons)tab.classList.toggle('active',tab.textContent===category);
-      stationLine.textContent='附近：'+['workbench','furnace','campfire']
+      const keys=['workbench','furnace','campfire',...['anvil','loom'].filter(key=>stations.has(key)||G.player.seen.has(key))];
+      stationLine.textContent='附近：'+keys
         .map(key=>G.ITEMS[key].name+' '+(stations.has(key)?'✓':'✗')).join('　');
       let visible=false;
       for(const {r,row,ingredients,badge} of rows){
@@ -231,11 +237,24 @@
       };
       if(chest!==null){
         const column=element('div','chest-slots');
-        addGrid('箱子',contents,0,18,'chest',column);pack.append(column);
+        addGrid('箱子',contents,0,contents().length,'chest',column);
+        const actions=element('div','chest-actions');
+        actions.append(button('整理',()=>G.sortSlots(contents())),button('存入同类',()=>G.storeMatching([contents()],0)));
+        column.append(actions);pack.append(column);
       }
       addGrid('护甲',()=>[G.player.equip.body],0,1,'armor');
-      addGrid('背包',()=>G.player.inv,9,36,'bag');
-      addGrid('物品栏',()=>G.player.inv,0,9,'hotbar');
+      if(G.player.hotbarRow){
+        addGrid('背包',()=>G.player.inv,0,9,'bag');
+        addGrid('',()=>G.player.inv,18,36,'bag');
+      }else addGrid('背包',()=>G.player.inv,9,36,'bag');
+      const offset=G.hotbarOffset();
+      addGrid('物品栏 '+(G.player.hotbarRow+1)+'/2',()=>G.player.inv,offset,offset+9,'hotbar');
+      if(chest===null){
+        const actions=element('div','chest-actions');
+        actions.append(button('整理背包',()=>G.sortSlots(G.player.inv,18)),
+          button('存入附近箱子',()=>G.storeMatching(G.nearbyChests())));
+        left.append(actions);
+      }
       pack.append(left);
       let recipes;
       if(chest===null){
@@ -272,7 +291,7 @@
   G.handleUI=()=>{
     const input=G.input,esc=input.press.delete('Escape'),pack=input.press.delete('KeyE'),map=input.press.delete('KeyM');
     if(mode==='inventory'){
-      const far=chest!==null&&Math.hypot(G.player.x-(chest%G.world.w+.5),G.player.y-((chest/G.world.w|0)+.5))>4;
+      const far=chest!==null&&(!G.OBJECTS[G.world.obj[chest]]?.capacity||Math.hypot(G.player.x-(chest%G.world.w+.5),G.player.y-((chest/G.world.w|0)+.5))>4);
       if(esc||pack||far)closePanel();
       else if(G.uiDirty||G.player.x!==packView.x||G.player.y!==packView.y)refreshPack();
     }else if(!mode&&pack)G.openInventory();
@@ -298,6 +317,8 @@
     ['拆除自己的建筑','长按它'],
     ['切换物品','点物品栏'],
     ['丢弃物品','长按物品栏格子'],
+    ['切换物品栏行','在物品栏上左右滑动'],
+    ['连续建造','长按空地后拖出一排'],
     ['背包 / 大地图 / 暂停','「背包」/ 点小地图 / ⏸']
   ];
   let back=null;
@@ -419,7 +440,7 @@
       if(esc||map)closePanel();
       else G.drawLargeMap(document.querySelector('#world-map'));
     }else if(mode==='pause'&&esc)resume();
-    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm'].includes(mode))back?.();
+    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm','reading','sign-edit'].includes(mode))back?.();
     else if(!mode&&!G.sleepUntil){
       if(esc)pauseMenu();
       else if(map)bigMap();

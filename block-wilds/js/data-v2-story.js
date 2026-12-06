@@ -1,1 +1,13 @@
-G.STORY={};
+G.STORY={
+  steles:[
+    '星从海上落下。第一批守灯人拾起四颗星核，用它们照亮群岛。',
+    '海底有一股暗潮。它没有形状，却学会了我们的影子。',
+    '守灯人建起古坛，用灯压住暗潮。灯熄的那天，我们乘船离开了。'
+  ],
+  wreckLoot:[['plank',10],['rope',3],['potato',3],['wheat_seed',4],['wood_bow',1],['wood_arrow',20]],
+  ruinLoot:[['iron',4],['gold',2],['rope',4],['cooked_meat',4],['heal_potion',2]],
+  campLoot:[[['plank',6],20],[['rope',3],20],[['cooked_meat',2],15],[['iron',2],15],
+    [['wood_bow',1],5],[['wheat_seed',3],15]],
+  urnLoot:[[['wheat_seed',2],20],[['wood_arrow',5],15],[['coal',2],15],[['heal_potion',1],5],[['stardust',1],5],[null,10]],
+  ancientLoot:[[['gold',2],25],[['stardust',2],20],[['heal_potion',2],20],[['ancient_brick',4],15]]
+};

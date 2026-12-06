@@ -8,10 +8,10 @@
   };
   G.updateLightCell=i=>{
     const W=G.world.w,x=i%W,y=i/W|0,key=(y/BW|0)*columns()+(x/BW|0);
-    const o=G.OBJECTS[G.world.obj[i]];
+    const o=G.OBJECTS[G.world.obj[i]],state=G.world.objData.get(i);
     if(!o?.light){buckets.get(key)?.delete(i);return;}
     if(!buckets.has(key))buckets.set(key,new Map());
-    buckets.get(key).set(i,{x:x+.5,y:y+.5,r:o.light,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
+    buckets.get(key).set(i,{x:x+.5,y:y+.5,r:o.light,color:o.key==='color_lamp'?G.buildColors.lamps[state?.c??0]:o.lightColor,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
   };
   function nearby(x0,y0,x1,y1,visit){
     const bx0=Math.max(0,Math.floor(x0/BW)), by0=Math.max(0,Math.floor(y0/BW));
@@ -40,7 +40,7 @@
     const old=G.time;G.time+=dt;
     if(old<330&&G.time>=330)G.note('太阳快落山了，准备火把和住处');
     if(old<360&&G.time>=360){G.note('天快黑了，点起火把！');G.sound('dusk');}
-    if(G.time>=600){G.time-=600;G.day++;G.note('天亮了');}
+    if(G.time>=600){G.time-=600;G.day++;G.refreshDriftwood?.();G.note('天亮了');}
   };
   function circle(c,x,y,r,center){
     const gradient=c.createRadialGradient(x,y,0,x,y,r);
@@ -68,7 +68,7 @@
     ctx.imageSmoothingEnabled=true;ctx.drawImage(mask,0,0,width,height);ctx.imageSmoothingEnabled=false;
     ctx.globalCompositeOperation='lighter';
     for(const l of visible)circle(ctx,l.x*tile-left,l.y*tile-top,shimmer(l),
-      l.cold?'rgba(120,200,255,'+dark*.17+')':'rgba(255,150,60,'+dark*.20+')');
+      'rgba('+(l.color??(l.cold?[120,200,255]:[255,150,60])).join(',')+','+dark*.20+')');
     ctx.globalCompositeOperation='source-over';
     if(G.time>=360&&G.time<390){ctx.fillStyle='rgba(255,120,40,'+Math.sin((G.time-360)/30*Math.PI)*.15+')';ctx.fillRect(0,0,width,height);}
     if(G.time>=570){ctx.fillStyle='rgba(255,190,140,'+Math.sin((G.time-570)/30*Math.PI)*.10+')';ctx.fillRect(0,0,width,height);}

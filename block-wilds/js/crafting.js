@@ -4,7 +4,7 @@
     for(let b=y-4;b<=y+4;b++)for(let a=x-4;a<=x+4;a++){
       if(!G.inside(a,b)||Math.hypot(a+.5-p.x,b+.5-p.y)>4)continue;
       const id=G.world.obj[G.index(a,b)];
-      if([14,15,16].includes(id))found.add(G.OBJECTS[id].key);
+      if(G.OBJECTS[id]?.station)found.add(G.OBJECTS[id].key);
     }
     return found;
   };

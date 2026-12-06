@@ -45,20 +45,43 @@
     if(id===2)f=+(state?.ripeAt>G.worldTime);
     if(id===3)f=(Math.floor(age*3)+i)%2;
     if(id===9||id===13||id===14)f=(Math.floor(age*8)+i)%3;
-    if(id===12)f=+(Math.hypot(G.player.x-(i%W+.5),G.player.y-((i/W|0)+.5))<1);
+    if(o.shape==='easel')f=state?.p??0;
+    if(['flower','bed','banner','lamp'].includes(o.shape))f=state?.c??0;
+    if(o.shape==='pot')f=Number.isInteger(state?.c)?state.c+1:0;
+    if(o.shape==='pillar'||o.shape==='altar')f=+!!state?.lit;
+    if(o.door)f=+(Math.hypot(G.player.x-(i%W+.5),G.player.y-((i/W|0)+.5))<1);
     if(o.tall) {
       ctx.fillStyle='#0000002e';
       if(i%W&&!G.world.obj[i-1])ctx.fillRect(sx-2*z,sy,2*z,tile);
       if(i%W<W-1&&!G.world.obj[i+1])ctx.fillRect(sx+tile,sy,2*z,tile);
     }
-    sprite('o'+id+':'+f,sx,sy);
+    const offset=o.shape==='altar'?tile:o.shape==='wreck'?tile*.5:0;
+    sprite('o'+id+':'+f,sx-offset,sy-(o.shape==='wreck'?tile*.25:offset));
+    if(o.hp||o.shape==='table')drawJoins(i,o,sx,sy,tile);
+    if(o.hp&&state?.hp<o.hp)sprite('crack'+Math.min(3,Math.floor(4*(1-state.hp/o.hp))),sx,sy);
     if(o.tall&&!G.OBJECTS[G.world.obj[i+W]]?.tall){
-      const width=id===12&&f?5*z:tile;
-      ctx.fillStyle=[10,12,15,17].includes(id)?'#795234':'#5c616b';
+      const width=o.door&&f?5*z:tile;
+      ctx.fillStyle=o.repair==='plank'||[15,17].includes(id)?'#795234':'#5c616b';
       ctx.fillRect(sx,sy+tile,width,6*z);
       ctx.fillStyle='#28273578';ctx.fillRect(sx,sy+tile+5*z,width,z);
       if(id===16){ctx.fillStyle='#38343d';ctx.fillRect(sx+4*z,sy+tile,8*z,5*z);
         ctx.fillStyle='#f48245';ctx.fillRect(sx+6*z,sy+tile+z,4*z,3*z);}
+    }
+  }
+  function drawJoins(i,o,x,y,tile){
+    const {w,obj}=G.world,a=i%w,b=Math.floor(i/w),z=view.zoom,mid=tile/2;
+    const fence=o.shape==='fence';
+    const table=o.shape==='table';
+    ctx.fillStyle=o.color;
+    for(const [dx,dy] of G.directions){
+      if(!G.inside(a+dx,b+dy,G.world))continue;
+      const other=G.OBJECTS[obj[i+dx+dy*w]];
+      if(!other||(table?other.shape!=='table':!other.hp))continue;
+      if(fence){
+        if(dx){ctx.fillRect(x+(dx>0?mid:0),y+5*z,mid,2*z);ctx.fillRect(x+(dx>0?mid:0),y+9*z,mid,2*z);}
+        else ctx.fillRect(x+7*z,y+(dy>0?mid:0),2*z,mid);
+      }else if(dx)ctx.fillRect(x+(dx>0?tile-z:0),y+(table?3*z:0),z,table?7*z:tile);
+      else if(!table)ctx.fillRect(x,y+(dy>0?tile-z:0),tile,z);
     }
   }
   function entity(e,kind){
@@ -170,6 +193,17 @@
     }
     G.drawEffects?.(ctx);
     G.drawLighting?.(ctx);
+    if(!G.titleMode){
+      for(const [i,state] of G.world.objData)if(state.t&&G.world.obj[i]===G.objectId.sign){
+        const x=i%W+.5,y=Math.floor(i/W)+.5;
+        if(Math.hypot(x-p.x,y-p.y)>3)continue;
+        ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        const px=x*tile-view.left,py=y*tile-view.top-21,w=Math.min(200,ctx.measureText(state.t).width+12);
+        ctx.fillStyle='#192133eb';ctx.fillRect(px-w/2,py-10,w,20);
+        ctx.fillStyle='#fff0cf';ctx.fillText(state.t,px,py,w-6);
+      }
+      if(G.touchBuildLine)G.drawBuildLine(ctx,G.touchBuildLine);
+    }
     if(showTarget&&G.touchMode&&!G.touchPortrait){
       touchOutline(G.touchActionTarget,false);
       touchOutline(G.touchOrder?.target,true);

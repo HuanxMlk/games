@@ -86,9 +86,11 @@
       }
     }
   };
+  G.hotbarOffset=()=>G.player.hotbarRow*G.C.HOTBAR;
+  G.toggleHotbar=()=>{G.player.hotbarRow=1-G.player.hotbarRow;G.select(G.player.selected);};
   G.select=slot=>{
     const p=G.player;
-    p.selected=(slot+G.C.HOTBAR)%G.C.HOTBAR;p.selectedAt=G.clock;G.inventoryChanged();
+    p.selected=G.hotbarOffset()+(slot+G.C.HOTBAR)%G.C.HOTBAR;p.selectedAt=G.clock;G.inventoryChanged();
   };
   G.wearTool=()=>{
     const p=G.player,s=p.inv[p.selected];

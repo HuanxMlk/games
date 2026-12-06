@@ -135,3 +135,7 @@ button:disabled{opacity:.54;cursor:default}
 .slots>.save-slot-actions{margin-top:12px}
 .panel{max-width:calc(95vw / var(--ui-scale,1));max-height:calc(94vh / var(--ui-scale,1))}
 .touch-mode .title button{min-height:36px}
+.chest-actions{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.touch-mode .chest-actions button{padding:4px 8px}
+.touch-mode .inventory .pack>div:first-child{min-height:0;overflow:auto}
+.reading,.sign-edit,.tomb{width:min(420px,95vw)}

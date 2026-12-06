@@ -59,13 +59,19 @@
     }
   }
   G.drawLargeMap=canvas=>{
-    const p=G.player,point=[p.x,p.y,p.respawn.region,p.respawn.x,p.respawn.y].join(',');
+    const p=G.player,point=[p.x,p.y,p.respawn.region,p.respawn.x,p.respawn.y,G.day>=4,p.tutorial>=10].join(',');
     if(largeRevision===mapRevision&&largePoint===point&&canvas.dataset.drawn)return;
     if(largeRevision!==mapRevision)paintLargeMap();
     largeRevision=mapRevision;largePoint=point;canvas.dataset.drawn='1';
     canvas.width=largeMap.width;canvas.height=largeMap.height;
     const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
     ctx.drawImage(largeMap,0,0);marks(ctx,0,0,2,0,0);
+    G.structureMarks(ctx,2);
+    for(const [i,state] of G.world.objData)if(state.t&&G.world.obj[i]===G.objectId.sign&&G.world.explored[i]){
+      const x=i%G.world.w*2,y=Math.floor(i/G.world.w)*2;
+      ctx.fillStyle='#fff1cd';ctx.fillRect(x-2,y-2,5,4);
+      ctx.font='11px sans-serif';ctx.fillText(state.t.slice(0,7),x+6,y+2);
+    }
   };
   function box(ctx,x,y,w,h,selected=false){
     ctx.fillStyle='#1d2433e8';ctx.fillRect(x,y,w,h);
@@ -121,7 +127,7 @@
     const {width,height}=G.view,slot=layout?.slot??Math.min(48,Math.floor((width-18)/9));
     const start=layout?.start??Math.round((width-9*slot)/2),bottom=layout?.bottom??height;
     for(let i=0;i<9;i++){
-      const selected=i===p.selected,x=start+i*slot,y=bottom-slot-14-(selected?4:0),s=p.inv[i];
+      const selected=i===p.selected%9,x=start+i*slot,y=bottom-slot-14-(selected?4:0),s=p.inv[G.hotbarOffset()+i];
       box(ctx,x,y,slot,slot,selected);
       if(s){
         const iconSize=Math.min(32,slot-10);
@@ -135,6 +141,7 @@
       }
       label(ctx,String(i+1),x+5,y+8,10,'#c6d0e0');
     }
+    label(ctx,(p.hotbarRow+1)+'/2',start-6,bottom-22,10,'#dbd9c5','right');
     const selected=p.inv[p.selected],remaining=1.5-(G.clock-p.selectedAt);
     if(selected&&remaining>0){ctx.globalAlpha=Math.min(1,remaining*3);label(ctx,G.ITEMS[selected.id].name,layout?start+slot*4.5:width/2,bottom-slot-32,15,'#ffc857','center');ctx.globalAlpha=1;}
   }

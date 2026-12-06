@@ -1,10 +1,10 @@
 (() => {
-  const input=G.input={keys:new Set(),press:new Set(),x:0,y:0,left:false,right:false,wheel:0,mouseAt:-Infinity,serial:0};
+  const input=G.input={keys:new Set(),press:new Set(),x:0,y:0,left:false,right:false,rightHeld:false,buildCell:null,wheel:0,mouseAt:-Infinity,serial:0};
   const canvas=document.querySelector('#game');
-  const controls=/^(Key[WASDEQM]|Arrow(Up|Down|Left|Right)|Digit[1-9]|Escape)$/;
+  const controls=/^(Key[WASDEQM]|Arrow(Up|Down|Left|Right)|Digit[1-9]|Escape|Tab)$/;
   window.addEventListener('keydown',event=>{
     if(event.target instanceof HTMLElement&&event.target.matches('input,textarea,select')&&event.code!=='Escape')return;
-    if(!controls.test(event.code))return;
+    if(!controls.test(event.code)||event.code==='Tab'&&(G.blockPlayer||G.titleMode||G.paused))return;
     G.setTouchMode?.(false);
     event.preventDefault();
     if(!input.keys.has(event.code))input.press.add(event.code);
@@ -21,10 +21,14 @@
     if(event.pointerType==='touch')return;
     input.x=event.clientX;input.y=event.clientY;
     if(event.button===0){input.left=true;input.serial++;}
-    if(event.button===2)input.right=true;
+    if(event.button===2){input.right=input.rightHeld=true;input.buildCell=null;}
   });
-  window.addEventListener('pointerup',event=>{if(event.pointerType!=='touch'&&event.button===0)input.left=false;});
-  window.addEventListener('blur',()=>{input.keys.clear();input.press.clear();input.left=input.right=false;});
+  window.addEventListener('pointerup',event=>{
+    if(event.pointerType==='touch')return;
+    if(event.button===0)input.left=false;
+    if(event.button===2)input.rightHeld=false;
+  });
+  window.addEventListener('blur',()=>{input.keys.clear();input.press.clear();input.left=input.right=input.rightHeld=false;});
   document.addEventListener('contextmenu',event=>{
     if(!(event.target instanceof HTMLElement&&event.target.matches('input,textarea,select')))event.preventDefault();
   });

@@ -23,7 +23,7 @@
     const a=G.REGIONS[from],b=G.REGIONS[to];
     return [G.clamp(x*b.w/a.w,.5,b.w-.5),G.clamp(y*b.h/a.h,.5,b.h-.5)];
   };
-  function arrival(world,x,y){
+  G.regionArrival=(world,x,y)=>{
     if(!Number.isFinite(x)||!Number.isFinite(y))return world.spawn;
     x=G.clamp(x,.5,world.w-.5);y=G.clamp(y,.5,world.h-.5);
     if(G.canMove(x,y,G.C.PLAYER_RADIUS,'player'))return [x,y];
@@ -33,13 +33,13 @@
         if(Math.max(Math.abs(dx),Math.abs(dy))===r&&G.canMove(cx+dx+.5,cy+dy+.5,G.C.PLAYER_RADIUS,'player'))
           return [cx+dx+.5,cy+dy+.5];
     return world.spawn;
-  }
+  };
   G.bindRegion=(id,world)=>{
     G.currentRegion=id;G.world=world;G.drops=world.drops;G.animals=world.animals;G.boats=world.boats;
   };
   G.rebuildRegion=()=>{
     G.mobs=[];G.projectiles=[];G.effects=[];G.bosses=[];G.npcs=[];
-    G.resetMap();G.resetEffects();G.rebuildLights();G.resetMobs();
+    G.invalidateRooms?.();G.resetMap();G.resetEffects();G.rebuildLights();G.resetMobs();
   };
   function switchRegion(id,x,y,save){
     const first=!G.regions[id];
@@ -54,7 +54,7 @@
       drop.age=Math.max(0,300-(drop.expiresAt-G.worldTime));drop.delay=0;drop.vx=drop.vy=0;
     }
     const p=G.player;
-    [p.x,p.y]=arrival(next,x,y);p.mine=null;p.walking=false;
+    [p.x,p.y]=G.regionArrival(next,x,y);p.mine=null;p.walking=false;
     G.view.x=p.x;G.view.y=p.y;
     G.rebuildRegion();G.tickWorld();G.explore();
     G.resumeRegion?.(next,elapsed);G.onRegionEntered?.(id,first);

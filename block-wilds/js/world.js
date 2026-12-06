@@ -114,7 +114,11 @@
       const world=terrain(seed+tries|0,tries>=10,G.REGIONS.main);
       if(world.veins[8]<3||!world.veins[9])continue;
       const spawn=findSpawn(world);
-      if(spawn)return {...world,seed:seed+tries|0,spawn,...G.regionState(world.w,world.h)};
+      if(spawn){
+        Object.assign(world,{seed:seed+tries|0,spawn},G.regionState(world.w,world.h));
+        G.generateMainStructures(world);
+        return world;
+      }
     }
   };
   G.setObject=(i,id,data)=>{
@@ -122,13 +126,14 @@
     world.obj[i]=id;
     if(data)world.objData.set(i,data);
     else world.objData.delete(i);
+    G.invalidateRooms?.();G.invalidateFlow?.();
     G.updateLightCell?.(i);
     G.paintMapCell?.(i);
   };
   G.blocked=(x,y,actor)=>{
     if(!G.inside(x,y))return true;
     const i=G.index(x,y),o=G.OBJECTS[G.world.obj[i]];
-    return (actor!=='fly'&&G.world.ground[i]===0)||!!(o?.solid&&(o.key!=='door'||actor!=='player'));
+    return (actor!=='fly'&&!G.GROUNDS[G.world.ground[i]].walk)||!!(o?.solid&&(!o.door||actor!=='player'));
   };
   G.canMove=(x,y,r,actor)=>{
     for(let b=Math.floor(y-r);b<=Math.floor(y+r-1e-8);b++)

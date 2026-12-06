@@ -1,6 +1,7 @@
 (() => {
   const C=G.C,S=48,N=S*S;
   let field,spawnAt,flowAt;
+  G.invalidateFlow=()=>{flowAt=0;};
   G.resetMobs=()=>{field=null;spawnAt=G.clock+2;flowAt=0;};
   G.createMob=(key,x,y)=>{
     const d=G.MOBS[key];
@@ -22,7 +23,7 @@
       const sx=(x+.5)*view.tile-view.left,sy=(y+.5)*view.tile-view.top;
       if(sx>-view.tile&&sy>-view.tile&&sx<view.width+view.tile&&sy<view.height+view.tile)continue;
       const i=G.index(x,y),g=G.world.ground[i];
-      if(g>=7||G.lightAt(x+.5,y+.5)>=.15||G.occupied(x,y))continue;
+      if(([7,8].includes(g)||G.GROUNDS[g].spawn===false)||G.lightAt(x+.5,y+.5)>=.15||G.occupied(x,y))continue;
       let key;
       if(rules.night&&g===6&&counts.rockshell<4)key='rockshell';
       else if(G.time<570&&G.darkness()>=.6&&counts.night<Math.ceil(Math.min(4+2*G.day,16)*rules.night)+rules.extra)
@@ -90,6 +91,7 @@
   }
   function behavior(m,d,dt){
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y;
+    if(def.wallDamage&&G.wallAttack(m,dt,move))return;
     if(m.key==='fluffbun'){
       if(d<4){m.fleeUntil=G.clock+2;m.dir=Math.atan2(-dy,-dx);m.dirAt=m.fleeUntil;}
       const fleeing=m.fleeUntil>G.clock, [x,y]=wander(m);
