@@ -5,27 +5,33 @@
   window.addEventListener('keydown',event=>{
     if(event.target instanceof HTMLInputElement&&event.code!=='Escape')return;
     if(!controls.test(event.code))return;
+    G.setTouchMode?.(false);
     event.preventDefault();
     if(!input.keys.has(event.code))input.press.add(event.code);
     input.keys.add(event.code);
   });
   window.addEventListener('keyup',event=>input.keys.delete(event.code));
   window.addEventListener('pointermove',event=>{
+    if(event.pointerType==='touch')return;
+    if(event.pointerType==='mouse')G.setTouchMode?.(false);
     if(input.x!==event.clientX||input.y!==event.clientY)input.mouseAt=G.clock;
     input.x=event.clientX;input.y=event.clientY;G.updateHand?.();
   });
   canvas.addEventListener('pointerdown',event=>{
+    if(event.pointerType==='touch')return;
     input.x=event.clientX;input.y=event.clientY;
     if(event.button===0){input.left=true;input.serial++;}
     if(event.button===2)input.right=true;
   });
-  window.addEventListener('pointerup',event=>{if(event.button===0)input.left=false;});
+  window.addEventListener('pointerup',event=>{if(event.pointerType!=='touch'&&event.button===0)input.left=false;});
   window.addEventListener('blur',()=>{input.keys.clear();input.press.clear();input.left=input.right=false;});
-  document.addEventListener('contextmenu',event=>event.preventDefault());
+  document.addEventListener('contextmenu',event=>{
+    if(!G.touchMode||!(event.target instanceof HTMLInputElement))event.preventDefault();
+  });
   window.addEventListener('wheel',event=>{
     const list=event.target.closest('.recipe-list,.panel');
     if(list&&event.target!==canvas)return;
     event.preventDefault();
-    if(event.target===canvas)input.wheel+=Math.sign(event.deltaY);
+    if(event.target===canvas&&!G.touchMode)input.wheel+=Math.sign(event.deltaY);
   },{passive:false});
 })();

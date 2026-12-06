@@ -4,6 +4,7 @@
   tip.append(tipName,tipDetail);
   const labels={material:'材料',tool:'工具',place:'可放置',floor:'地板',food:'食物',heal:'消耗品',armor:'护甲'};
   let mode='',carry=null,chest=null,station=null,category='全部',packView=null,hovered=null;
+  let quickMove=false,packGesture=null,handInfo=null;
   const element=(tag,className='',text='')=>{
     const node=document.createElement(tag);node.className=className;node.textContent=text;return node;
   };
@@ -18,7 +19,7 @@
     const focus=document.activeElement;
     const anchor=hovered||(focus?.matches(':focus-visible')?tipTarget(focus):null);
     tip.hidden=true;
-    if(mode!=='inventory'||!anchor?.dataset.itemTip||!anchor.getClientRects().length)return;
+    if(G.touchMode||mode!=='inventory'||!anchor?.dataset.itemTip||!anchor.getClientRects().length)return;
     const {left,right,top,bottom}=anchor.getBoundingClientRect();
     const panelBounds=anchor.closest('.panel').getBoundingClientRect();
     const listBounds=anchor.closest('.recipe-list')?.getBoundingClientRect();
@@ -38,7 +39,7 @@
   overlay.addEventListener('scroll',showTip,true);
   window.addEventListener('resize',showTip);
   function clearPack(){
-    packView=null;hovered=null;tip.hidden=true;
+    G.cancelPackGesture?.();packView=null;handInfo=null;hovered=null;tip.hidden=true;
   }
   function panel(modeName,title,close){
     clearPack();
@@ -50,9 +51,10 @@
   }
   function updateHand(){
     hand.hidden=!carry;
+    if(handInfo){handInfo.hidden=!carry;handInfo.firstElementChild.textContent=carry?description(carry).join(' · '):'';}
     if(!carry)return;
-    hand.style.left=Math.min(G.input.x+13,innerWidth-65)+'px';
-    hand.style.top=Math.min(G.input.y+13,innerHeight-38)+'px';
+    hand.style.left=(G.touchMode?G.clamp(G.input.x-20,0,innerWidth-65):Math.min(G.input.x+13,innerWidth-65))+'px';
+    hand.style.top=(G.touchMode?Math.max(0,G.input.y-40):Math.min(G.input.y+13,innerHeight-38))+'px';
     hand.replaceChildren(icon(carry.id,'hand-icon'),document.createTextNode(' ×'+carry.count));
   }
   G.updateHand=updateHand;
@@ -96,12 +98,45 @@
     else if(slots===p.inv&&slots[i])p.seen.add(slots[i].id);
     G.inventoryChanged();updateHand();
   }
+  const touchActions=new WeakMap();
+  const fromTouch=event=>G.touchMode&&event.detail>0;
+  G.cancelPackGesture=()=>{
+    if(!packGesture)return;
+    clearTimeout(packGesture.timer);packGesture.node.classList.remove('holding');packGesture=null;
+  };
+  overlay.addEventListener('pointerdown',event=>{
+    if(!G.touchMode||event.pointerType!=='touch'||mode!=='inventory'||packGesture)return;
+    const node=event.target.closest('.slot,.recipe'),run=touchActions.get(node);
+    if(!run||node.getAttribute('aria-disabled')==='true')return;
+    packGesture={node,run,id:event.pointerId,x:event.clientX,y:event.clientY,held:false,timer:setTimeout(()=>{
+      if(!G.touchMode||!node.isConnected){G.cancelPackGesture();return;}
+      packGesture.held=true;node.classList.remove('holding');run(true);
+    },400)};
+    node.classList.add('holding');
+  });
+  const moved=(event,gesture)=>Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>=12;
+  window.addEventListener('pointermove',event=>{
+    if(packGesture?.id===event.pointerId&&moved(event,packGesture))G.cancelPackGesture();
+  });
+  window.addEventListener('pointercancel',event=>{
+    if(packGesture?.id===event.pointerId)G.cancelPackGesture();
+  });
+  window.addEventListener('pointerup',event=>{
+    const gesture=packGesture;
+    if(gesture?.id!==event.pointerId)return;
+    G.cancelPackGesture();
+    if(!gesture.held&&!moved(event,gesture)&&gesture.node.isConnected)gesture.run(false);
+  });
+  overlay.addEventListener('scroll',()=>G.cancelPackGesture(),true);
   function grid(readSlots,start,end,group){
     const node=element('div','slot-grid'), updates=[];
     for(let i=start;i<end;i++){
-      const hot=group==='hotbar',slot=button('',event=>clickSlot(readSlots(),i,false,event.shiftKey,group),'slot');
+      const hot=group==='hotbar',slot=button('',event=>{
+        if(!fromTouch(event))clickSlot(readSlots(),i,false,event.shiftKey,group);
+      },'slot');
+      touchActions.set(slot,held=>clickSlot(readSlots(),i,held,!held&&quickMove,group));
       slot.dataset.itemTip='';
-      slot.addEventListener('contextmenu',event=>{event.preventDefault();clickSlot(readSlots(),i,true,false,group);});
+      slot.addEventListener('contextmenu',event=>{event.preventDefault();if(!G.touchMode)clickSlot(readSlots(),i,true,false,group);});
       const picture=element('span','slot-icon'),count=element('span','slot-count'),bar=element('span','durability');
       if(hot)slot.append(element('span','slot-number',String(i+1)));
       slot.append(picture,count,bar);
@@ -141,9 +176,9 @@
     const recipes=G.RECIPES.slice();
     if(station)recipes.sort((a,b)=>+(b.station===station)-+(a.station===station));
     const rows=recipes.map(r=>{
-      const name=G.ITEMS[r.id].name,row=button('',event=>{
-        if(row.getAttribute('aria-disabled')!=='true')G.craft(r,event.shiftKey?5:1);
-      },'recipe');
+      const craft=all=>{if(row.getAttribute('aria-disabled')!=='true')G.craft(r,all?5:1);};
+      const name=G.ITEMS[r.id].name,row=button('',event=>{if(!fromTouch(event))craft(event.shiftKey);},'recipe');
+      touchActions.set(row,craft);
       row.dataset.itemTip=description(G.stack(r.id)).join('\n');
       row.setAttribute('aria-label',name+' ×'+r.count);
       const result=element('span'),materials=element('span','ingredients');
@@ -188,12 +223,15 @@
     if(chest!==null&&!contents()){closePanel();return;}
     if(!packView){
       const pack=element('div','pack'+(chest!==null?' chest':'')),left=element('div'),grids=[];
-      const addGrid=(label,slots,start,end,group)=>{
+      const addGrid=(label,slots,start,end,group,column=left)=>{
         const view=grid(slots,start,end,group);
-        left.append(element('p','slots-label',label),view.node);
+        column.append(element('p','slots-label',label),view.node);
         grids.push(view);
       };
-      if(chest!==null)addGrid('箱子',contents,0,18,'chest');
+      if(chest!==null){
+        const column=element('div','chest-slots');
+        addGrid('箱子',contents,0,18,'chest',column);pack.append(column);
+      }
       addGrid('护甲',()=>[G.player.armor],0,1,'armor');
       addGrid('背包',()=>G.player.inv,9,36,'bag');
       addGrid('物品栏',()=>G.player.inv,0,9,'hotbar');
@@ -204,7 +242,12 @@
         recipes=buildRecipes(right);
         pack.append(right);
       }
-      overlay.firstElementChild.append(pack);
+      handInfo=element('div','touch-hand-info');handInfo.hidden=true;
+      handInfo.append(element('span'),button('丢掉',()=>{
+        if(!G.touchMode||!carry)return;
+        G.dropInFront(carry);carry=null;updateHand();
+      }));
+      overlay.firstElementChild.append(pack,handInfo);
       packView={grids,recipes};
     }
     for(const view of packView.grids)view.update();
@@ -215,10 +258,15 @@
   }
   G.openInventory=(index=null,filter=null)=>{
     if(G.dead||G.titleMode||G.paused||G.sleepUntil)return;
-    chest=index;station=filter;category='全部';
-    panel('inventory',chest===null?'背包与合成':'箱子',closePanel);
+    chest=index;station=filter;category='全部';quickMove=false;
+    const node=panel('inventory',chest===null?'背包与合成':'箱子',closePanel);
+    const toggle=button('快速移动',()=>{
+      quickMove=!quickMove;toggle.setAttribute('aria-pressed',String(quickMove));
+    },'quick-move');
+    toggle.setAttribute('aria-pressed','false');node.querySelector('.panel-head').lastElementChild.before(toggle);
     refreshPack();
   };
+  G.refreshControlMode=()=>{hovered=null;showTip();updateHand();};
   G.panels={panel,button,element,closePanel,restoreHand,get mode(){return mode;},get carry(){return carry;},overlay};
   G.handleUI=()=>{
     const input=G.input,esc=input.press.delete('Escape'),pack=input.press.delete('KeyE'),map=input.press.delete('KeyM');
@@ -239,6 +287,10 @@
   const controls=[
     ['移动','WASD / 方向键'],['采集 / 攻击','按住鼠标左键'],['放置 / 交互 / 吃东西','鼠标右键'],
     ['切换物品','1–9 / 鼠标滚轮'],['背包与合成','E'],['丢弃物品','Q'],['大地图','M'],['暂停','Esc']
+  ];
+  const touchControls=[
+    ['移动','左下摇杆'],['采集 / 攻击','按住「干活」或长按目标'],['放置 / 交互 / 吃东西','「使用」或点一下目标'],
+    ['切换物品','点物品栏'],['背包与合成','「背包」'],['丢弃物品','长按物品栏格子'],['大地图','点小地图'],['暂停','⏸']
   ];
   let back=null;
   const titleMenu=()=>{
@@ -286,9 +338,14 @@
   }
   function instructions(parent){
     back=parent;
-    const node=panel('instructions','操作说明',parent),list=element('dl','control-list');
-    for(const [action,keys] of controls)list.append(element('dt','',action),element('dd','',keys));
-    node.append(list);
+    const node=panel('instructions','操作说明',parent);
+    for(const [rows,className] of [[controls,'keyboard-help'],[touchControls,'touch-help']]){
+      const section=element('div',className),list=element('dl','control-list');
+      for(const [action,keys] of rows)list.append(element('dt','',action),element('dd','',keys));
+      section.append(list);
+      if(rows===touchControls)section.append(element('p','hint','iPhone 上可以用 Safari 的「分享 → 添加到主屏幕」全屏玩。'));
+      node.append(section);
+    }
   }
   function resume(){
     G.paused=false;closePanel();
@@ -320,6 +377,9 @@
     node.append(map,element('p','hint','白点：当前位置　绿旗：复活点　红叉：遗落包'),oreLegend);
     G.drawLargeMap(map);
   }
+  G.openPause=pauseMenu;
+  G.openMap=bigMap;
+  G.panels.overlay.addEventListener('click',()=>{if(G.touchMode&&G.panels.mode==='map')closePanel();});
   G.openDeath=()=>{
     restoreHand();G.paused=true;
     const node=panel('death','你倒下了');

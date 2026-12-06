@@ -711,7 +711,7 @@ URL 带 `?debug=1` 时，在 `window.G.debug` 暴露，并在左下角显示 FPS
 1. **两套操作并存，自动切换**：最近一次输入是触摸 → 显示触屏按钮（`G.touchMode = true`）；最近一次输入是鼠标移动或游戏按键 → 隐藏触屏按钮（`false`）。开局时用 `matchMedia('(hover: none) and (pointer: coarse)')` 判断初始值。
 2. **横屏玩**：手机竖着拿（宽 < 高 且 宽 < 600px）时盖一层提示"请把手机横过来"，并暂停游戏；横过来后自动恢复（如果是因为竖屏才暂停的）。平板竖屏（宽 ≥ 600px）允许玩。
 3. **不用瞄准也能玩**：没有鼠标，所以"干活"和"使用"会**自动选目标**；想精确操作时，直接点地图上的格子。
-4. **不误拆自己的东西**：自动选目标**永远不会选中玩家建造的物体**（id 10–20：墙、门、火把、篝火、工作台、熔炉、箱子、睡袋、星光灯、树苗）和玩家铺的地板；要拆它们，必须直接长按那一格。
+4. **不误拆自己的东西**：「干活」的采集目标排除玩家建造的物体（id 10–20：墙、门、火把、篝火、工作台、熔炉、箱子、睡袋、星光灯、树苗）和铺好的地板，点选后按「干活」也不会拆。拆除时直接长按该格。「使用」仍可打开箱子或工作站、使用睡袋。
 5. 存档格式不变；不加新物品、新数值。
 
 ### 16.2 屏幕布局（横屏）
@@ -738,9 +738,10 @@ URL 带 `?debug=1` 时，在 `window.G.debug` 暴露，并在左下角显示 FPS
 | 使用 | 干活正上方，中心 (右 − 70, 底 − 170) | 直径 64 |
 | 背包 | 使用的左边，中心 (右 − 155, 底 − 150) | 直径 52 |
 | 暂停 ⏸ | 小地图左边，顶部对齐 | 44×44 |
-| 物品栏 | 底部居中；格子边长 = `clamp((屏宽 − 340) / 9, 34, 48)` | 点击区域上下各外扩 6px |
+| 物品栏 | 在安全区内底部居中；格子边长 = `clamp((安全区内宽度 − 340) / 9, 34, 48)` | 点击区域上下各外扩 6px |
 
 - 在 667×375、844×390、932×430 三种横屏尺寸下，摇杆、物品栏、右下按钮**互不重叠**。
+- 默认摇杆与物品栏之间留 8px，侧边安全区较大时摇杆向左微调。小地图在触屏模式下缩为 96px（安全区内宽度小于 760px）或 116px。
 - 触屏模式下：提示消息移到顶部居中（血条和小地图之间）；新手引导卡固定在血条下方；"这里不能放""需要××镐"等文字显示在目标格旁边（不再跟随光标）。
 
 ### 16.3 移动：虚拟摇杆
@@ -809,7 +810,7 @@ URL 带 `?debug=1` 时，在 `window.G.debug` 暴露，并在左下角显示 FPS
 **操作说明面板**：触屏模式显示另一张表：移动 = 左下摇杆；采集 / 攻击 = 按住「干活」或长按目标；放置 / 交互 / 吃 = 「使用」或点一下目标；切换物品 = 点物品栏；丢弃 = 长按物品栏格子；背包 = 「背包」；大地图 = 点小地图；暂停 = ⏸。末尾加一句："iPhone 上可以用 Safari 的「分享 → 添加到主屏幕」全屏玩。"
 
 ### 16.9 浏览器细节（iPhone Safari 必做）
-- `<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">`；再加 `apple-mobile-web-app-capable`、`apple-mobile-web-app-status-bar-style=black`、`theme-color=#0d1018`，方便"添加到主屏幕"后全屏。
+- `<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">`；再加 `mobile-web-app-capable`、`apple-mobile-web-app-capable`、`apple-mobile-web-app-status-bar-style=black`、`theme-color=#0d1018`，方便"添加到主屏幕"后全屏。
 - 页面高度用 `100dvh`（避开 Safari 地址栏），`window.resize` 和 `visualViewport.resize` 都要触发重新计算画布。
 - 禁止页面被拖动、双击放大、双指缩放、长按弹出菜单 / 选中文字：画布和触屏层 `touch-action: none`；`body` 加 `-webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none`；监听 `gesturestart` 并 `preventDefault()`。种子输入框仍可正常输入、选中文字；配方列表仍可上下滑动。
 - **声音**：iOS 必须在用户触摸后才能出声，第一次 `touchend` / `pointerup` 时调用 `audio` 的恢复逻辑。

@@ -5,28 +5,34 @@
     seen:new Set(),placed:new Set(),crafted:new Set(),collected:{},tutorial:0,
     stats:{playTime:0,deaths:0},mine:null,attackAt:0,swingAt:-10,invUntil:0,foodDebt:0,regen:0,starve:0});
   G.target=()=>{
-    const p=G.player,input=G.input,view=G.view;
-    const x=(input.x+view.left)/view.tile,y=(input.y+view.top)/view.tile;
-    const a=Math.floor(x),b=Math.floor(y),i=G.index(a,b);
-    return {x:a,y:b,i,inside:G.inside(a,b),near:Math.hypot(a+.5-p.x,b+.5-p.y)<=C.REACH,
-      mob:G.mobs.find(m=>m.hp>0&&Math.hypot(x-m.x,y-m.y)<=m.radius+.12)};
+    if(G.touchMode)return G.touchTarget();
+    return G.pointTarget(G.input.x,G.input.y);
+  };
+  G.cellTarget=(x,y)=>({x,y,i:G.index(x,y),inside:G.inside(x,y),
+    near:Math.hypot(x+.5-G.player.x,y+.5-G.player.y)<=C.REACH});
+  G.pointTarget=(screenX,screenY)=>{
+    const {left,top,tile}=G.view,x=(screenX+left)/tile,y=(screenY+top)/tile;
+    const t=G.cellTarget(Math.floor(x),Math.floor(y));
+    t.mob=G.mobs.find(m=>m.hp>0&&Math.hypot(x-m.x,y-m.y)<=m.radius+.12);
+    return t;
   };
   G.updatePlayer=dt=>{
     const p=G.player,input=G.input;
     if(G.blockPlayer||G.dead||G.sleepUntil){p.mine=null;p.walking=false;return;}
     const isDown=(...keys)=>keys.some(k=>input.keys.has(k));
-    let dx=+isDown('KeyD','ArrowRight')-isDown('KeyA','ArrowLeft');
-    let dy=+isDown('KeyS','ArrowDown')-isDown('KeyW','ArrowUp');
+    const move=G.touchMode?input.move:null;
+    let dx=move?.x??(+isDown('KeyD','ArrowRight')-isDown('KeyA','ArrowLeft'));
+    let dy=move?.y??(+isDown('KeyS','ArrowDown')-isDown('KeyW','ArrowUp'));
     const speed=C.PLAYER_SPEED*(G.world.ground[G.index(Math.floor(p.x),Math.floor(p.y))]===1?.5:1)*(p.bandage?.4:1);
     const oldX=p.x,oldY=p.y;
     if(dx||dy){
-      const len=Math.hypot(dx,dy);
+      const len=move?1:Math.hypot(dx,dy);
       G.move(p,dx/len*speed*dt,dy/len*speed*dt,C.PLAYER_RADIUS,'player');
     }
     const moved=Math.hypot(p.x-oldX,p.y-oldY);
     p.walking=moved>0;p.distance+=moved;
     const viewingMap=G.panels.mode==='map';
-    if(!viewingMap&&G.clock-input.mouseAt<1){
+    if(!G.touchMode&&!viewingMap&&G.clock-input.mouseAt<1){
       dx=(input.x+G.view.left)/G.view.tile-p.x;dy=(input.y+G.view.top)/G.view.tile-p.y;
     }
     if(dx||dy)p.facing=Math.abs(dx)>Math.abs(dy)?(dx>0?2:1):(dy>0?0:3);
@@ -37,14 +43,14 @@
 
 (() => {
   const floors={7:'wood_floor',8:'stone_floor'}, speed=[1,2,3,4.5,7];
-  const held=()=>G.ITEMS[G.player.inv[G.player.selected]?.id];
-  function harvest(target){
+  const held=G.heldItem=()=>G.ITEMS[G.player.inv[G.player.selected]?.id];
+  const harvest=G.harvestTarget=target=>{
     if(!target.inside)return null;
     const id=G.world.obj[target.i];
     if(id)return G.OBJECTS[id].hardness?G.OBJECTS[id]:null;
     const floor=floors[G.world.ground[target.i]];
     return floor?{key:floor,hardness:.8,tier:0,drops:[[floor,1]],color:G.ITEMS[floor].color,floor:true}:null;
-  }
+  };
   G.requirement=t=>{
     const o=harvest(t),tool=held()?.tool;
     if(o?.tier&&(tool?.type!==o.tool||tool.tier<o.tier)){
@@ -78,14 +84,17 @@
     G.sound('break');G.burst?.(x,y,o.color,10);
     G.shake={power:.5,until:G.clock+.12};p.mine=null;
   }
-  function place(t,def){
+  G.canPlace=(t,def)=>{
     const g=G.world.ground[t.i],id=G.objectId[def.place];
     const floor=def.kind==='floor';
     const o=G.OBJECTS[id];
-    const allowed=t.inside&&t.near&&!G.world.obj[t.i]&&
+    return t.inside&&t.near&&!G.world.obj[t.i]&&
       (floor?(g>=1&&g<=6):(G.GROUNDS[g]?.place&&
         (id!==20||[3,4,5].includes(g))&&(!o.solid||!G.occupied(t.x,t.y))));
-    if(!allowed){G.player.placeError=G.clock+.6;return;}
+  };
+  const place=G.place=(t,def)=>{
+    if(!G.canPlace(t,def)){G.player.placeError=G.clock+.6;return;}
+    const g=G.world.ground[t.i],id=G.objectId[def.place],floor=def.kind==='floor';
     if(floor){
       if(g===1)G.world.bridges.add(t.i);
       G.world.ground[t.i]=def.floor==='wood_floor'?7:8;G.paintMapCell?.(t.i);
@@ -95,8 +104,8 @@
     }
     G.player.placed.add(def.id);G.consumeSelected();
     G.sound('place');G.burst?.(t.x+.5,t.y+.5,'#dbc59c',5);
-  }
-  function interact(t,dt){
+  };
+  G.interact=(t,dt)=>{
     const id=t.near&&t.inside?G.world.obj[t.i]:0,def=held();
     if(id===2){
       const state=G.world.objData.get(t.i);
@@ -109,18 +118,18 @@
     if(id===18){G.useBed?.(t);return;}
     if(def?.kind==='place'||def?.kind==='floor'){place(t,def);return;}
     if(def)G.useItem?.(def,dt);
-  }
-  G.playerActions=dt=>{
-    const input=G.input,p=G.player,t=G.target();
-    for(let n=1;n<=9;n++)if(input.press.delete('Digit'+n))G.select(n-1);
-    if(input.wheel){G.select(p.selected+Math.sign(input.wheel));input.wheel=0;}
-    if(input.press.delete('KeyQ')&&held()){
-      const [dx,dy]=G.directions[p.facing],s=p.inv[p.selected];
-      G.drop({...s,count:1},p.x,p.y,{angle:Math.atan2(dy,dx),force:1.5,delay:1});
-      G.consumeSelected();
-    }
-    if(input.right){input.right=false;interact(t,dt);}
-    if(G.blockPlayer||G.sleepUntil||!input.left){p.mine=null;return;}
+  };
+  G.dropInFront=stack=>{
+    const p=G.player,[dx,dy]=G.directions[p.facing];
+    G.drop(stack,p.x,p.y,{angle:Math.atan2(dy,dx),force:1.5,delay:1});
+  };
+  G.dropSelected=()=>{
+    const s=G.player.inv[G.player.selected];
+    if(!s)return;
+    G.dropInFront({...s,count:1});G.consumeSelected();
+  };
+  G.workTarget=(t,dt)=>{
+    const p=G.player;
     if(t.mob){
       p.mine=null;
       if(G.dist(p,t.mob)<=G.C.ATTACK_REACH&&p.attackAt<=G.clock&&G.attackMob){
@@ -130,6 +139,17 @@
       return;
     }
     mine(t,dt);
+  };
+  G.playerActions=dt=>{
+    const input=G.input,p=G.player;
+    if(G.touchMode){G.updateTouchActions(dt);return;}
+    const t=G.target();
+    for(let n=1;n<=9;n++)if(input.press.delete('Digit'+n))G.select(n-1);
+    if(input.wheel){G.select(p.selected+Math.sign(input.wheel));input.wheel=0;}
+    if(input.press.delete('KeyQ'))G.dropSelected();
+    if(input.right){input.right=false;G.interact(t,dt);}
+    if(G.blockPlayer||G.sleepUntil||!input.left){p.mine=null;return;}
+    G.workTarget(t,dt);
   };
 })();
 

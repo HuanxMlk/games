@@ -127,10 +127,15 @@
       if(def.kind==='armor'){r('#635446',3,4,10,9);r(c,2,4,4,5);r(c,10,4,4,5);r(c,5,6,6,7);r('#dac9a4',6,7,4,2);return;}
       o('#4f4651',8,10,6,3);o(c,8,8,5,3);r('#eee4d4',6,6,3);
     });
+    saveIcon(def.id,def.icon);
+  }
+  put('hand',(r,o)=>{o('#8c5a47',8,9,5,5);o('#ecc096',8,8,4,4);r('#ecc096',4,5,2,5);r('#ffe0ba',6,5,5,3);});
+  saveIcon('hand','hand');
+  function saveIcon(id,key){
     const icon=G.canvas(32,32),ic=icon.getContext('2d');
     ic.imageSmoothingEnabled=false;
-    ic.drawImage(atlas,...frames[def.icon],0,0,32,32);
-    icons[def.id]=icon.toDataURL();
+    ic.drawImage(atlas,...frames[key],0,0,32,32);
+    icons[id]=icon.toDataURL();
   }
   G.sprites={atlas,frames,icons,draw(c,key,x,y,scale=1){
     const frame=frames[key];if(frame)c.drawImage(atlas,...frame,Math.round(x),Math.round(y),frame[2]*scale,frame[3]*scale);

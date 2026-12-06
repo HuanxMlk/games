@@ -1,15 +1,19 @@
 (() => {
   const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d',{alpha:false});
   const {W,H}=G.C, view=G.view={width:0,height:0,tile:32,x:128,y:128,left:0,top:0};
-  function resize(){
-    view.width=Math.max(1,innerWidth);view.height=Math.max(1,innerHeight);
-    view.dpr=window.devicePixelRatio||1;
+  const pixelRatio=()=>G.touchMode?Math.min(window.devicePixelRatio||1,2):window.devicePixelRatio||1;
+  const resize=G.resizeGame=()=>{
+    view.width=Math.max(1,G.touchMode?canvas.clientWidth:innerWidth);
+    view.height=Math.max(1,G.touchMode?canvas.clientHeight:innerHeight);
+    view.dpr=pixelRatio();
     canvas.width=Math.round(view.width*view.dpr);canvas.height=Math.round(view.height*view.dpr);
     ctx.setTransform(canvas.width/view.width,0,0,canvas.height/view.height,0,0);
-    view.zoom=G.clamp(Math.round(Math.min(innerWidth,innerHeight)/300),2,4);
+    view.zoom=G.clamp(Math.round(Math.min(view.width,view.height)/300),2,4);
     view.tile=view.zoom*16;ctx.imageSmoothingEnabled=false;
-  }
+    G.touchResized?.();
+  };
   resize();window.addEventListener('resize',resize);
+  window.visualViewport?.addEventListener('resize',()=>{if(G.touchMode)resize();});
   const sprite=(key,x,y,m=1)=>G.sprites.draw(ctx,key,x,y,view.zoom*m);
   function shadow(x,y,r){
     ctx.fillStyle='#171c2860';ctx.beginPath();ctx.ellipse(x,y,r,r*.37,0,0,Math.PI*2);ctx.fill();
@@ -68,12 +72,12 @@
       ctx.globalAlpha=e.invUntil>G.clock&&Math.floor(G.clock*16)%2?.55:1;
       sprite('p'+e.facing+':'+f,x-tile/2,y-tile*.63);ctx.globalAlpha=1;
       const progress=(G.clock-e.swingAt)/.2, held=e.inv[e.selected];
-      if(held&&(e.mine||progress<1||['torch','lantern'].includes(held.id))){
+      if((held&&(e.mine||progress<1||['torch','lantern'].includes(held.id)))||(G.touchMode&&(e.mine||progress<1))){
         const direction=[Math.PI/2,Math.PI,0,-Math.PI/2][e.facing];
         const swing=e.mine?(G.clock*5)%1:Math.min(1,progress);
         const arc=e.mine||progress<1?direction+(swing-.5)*Math.PI/2:direction;
         ctx.save();ctx.translate(x+Math.cos(arc)*tile*.42,y+Math.sin(arc)*tile*.42);
-        ctx.rotate(arc+Math.PI/4);sprite(G.ITEMS[held.id].icon,-tile*.26,-tile*.32,.55);ctx.restore();
+        ctx.rotate(arc+Math.PI/4);sprite(held?G.ITEMS[held.id].icon:'hand',-tile*.26,-tile*.32,.55);ctx.restore();
       }
       return;
     }
@@ -90,9 +94,9 @@
   }
   G.render=dt=>{
     if(!G.world)return;
-    if(view.dpr!==(window.devicePixelRatio||1))resize();
+    if(view.dpr!==pixelRatio())resize();
     const {width,height,tile}=view,p=G.player;
-    G.visualTime=(G.visualTime||0)+(G.paused?0:dt);
+    G.visualTime=(G.visualTime||0)+(G.paused||G.touchPortrait?0:dt);
     const target=G.titleMode?G.previewCamera():p;
     view.x+=(target.x-view.x)*Math.min(1,dt*10);
     view.y+=(target.y-view.y)*Math.min(1,dt*10);

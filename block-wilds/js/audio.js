@@ -54,4 +54,7 @@
     }
   };
   window.addEventListener('click',activate,{capture:true,once:true});
+  const activateTouch=event=>{if(event.type==='touchend'||event.pointerType==='touch')activate();};
+  window.addEventListener('pointerup',activateTouch,true);
+  window.addEventListener('touchend',activateTouch,true);
 })();

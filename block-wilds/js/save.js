@@ -118,6 +118,8 @@
     G.saveElapsed=(G.saveElapsed||0)+dt;
     if(G.saveElapsed>=30){G.saveElapsed=0;G.saveGame();}
   };
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)G.saveGame();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){G.saveGame();G.pauseTouchOnBackground?.();}
+  });
   window.addEventListener('beforeunload',()=>G.saveGame());
 })();
