@@ -1,0 +1,254 @@
+(() => {
+  const C=G.C;
+  G.makePlayer=([x,y])=>({x,y,radius:C.PLAYER_RADIUS,hp:20,food:20,respawn:[x,y],
+    facing:0,distance:0,walking:false,selected:0,inv:Array(C.INV_SIZE).fill(null),armor:null,
+    seen:new Set(),placed:new Set(),crafted:new Set(),collected:{},tutorial:0,
+    stats:{playTime:0,deaths:0},mine:null,attackAt:0,swingAt:-10,invUntil:0,foodDebt:0,regen:0,starve:0});
+  G.target=()=>{
+    const p=G.player,input=G.input,view=G.view;
+    const x=(input.x+view.left)/view.tile,y=(input.y+view.top)/view.tile;
+    const a=Math.floor(x),b=Math.floor(y),i=G.index(a,b);
+    return {x:a,y:b,i,inside:G.inside(a,b),near:Math.hypot(a+.5-p.x,b+.5-p.y)<=C.REACH,
+      mob:G.mobs.find(m=>m.hp>0&&Math.hypot(x-m.x,y-m.y)<=m.radius+.12)};
+  };
+  G.updatePlayer=dt=>{
+    const p=G.player,input=G.input;
+    if(G.blockPlayer||G.dead||G.sleepUntil){p.mine=null;p.walking=false;return;}
+    const isDown=(...keys)=>keys.some(k=>input.keys.has(k));
+    let dx=+isDown('KeyD','ArrowRight')-isDown('KeyA','ArrowLeft');
+    let dy=+isDown('KeyS','ArrowDown')-isDown('KeyW','ArrowUp');
+    const speed=C.PLAYER_SPEED*(G.world.ground[G.index(Math.floor(p.x),Math.floor(p.y))]===1?.5:1)*(p.bandage?.4:1);
+    const oldX=p.x,oldY=p.y;
+    if(dx||dy){
+      const len=Math.hypot(dx,dy);
+      G.move(p,dx/len*speed*dt,dy/len*speed*dt,C.PLAYER_RADIUS,'player');
+    }
+    const moved=Math.hypot(p.x-oldX,p.y-oldY);
+    p.walking=moved>0;p.distance+=moved;
+    const viewingMap=G.panels.mode==='map';
+    if(!viewingMap&&G.clock-input.mouseAt<1){
+      dx=(input.x+G.view.left)/G.view.tile-p.x;dy=(input.y+G.view.top)/G.view.tile-p.y;
+    }
+    if(dx||dy)p.facing=Math.abs(dx)>Math.abs(dy)?(dx>0?2:1):(dy>0?0:3);
+    if(viewingMap)p.mine=null;
+    else G.playerActions?.(dt);
+  };
+})();
+
+(() => {
+  const floors={7:'wood_floor',8:'stone_floor'}, speed=[1,2,3,4.5,7];
+  const held=()=>G.ITEMS[G.player.inv[G.player.selected]?.id];
+  function harvest(target){
+    if(!target.inside)return null;
+    const id=G.world.obj[target.i];
+    if(id)return G.OBJECTS[id].hardness?G.OBJECTS[id]:null;
+    const floor=floors[G.world.ground[target.i]];
+    return floor?{key:floor,hardness:.8,tier:0,drops:[[floor,1]],color:G.ITEMS[floor].color,floor:true}:null;
+  }
+  G.requirement=t=>{
+    const o=harvest(t),tool=held()?.tool;
+    if(o?.tier&&(tool?.type!==o.tool||tool.tier<o.tier)){
+      const name=G.toolNames[o.tool];
+      return '需要'+G.tierNames[o.tier]+name+'或更好的'+name;
+    }
+    return '';
+  };
+  function mine(t,dt){
+    const p=G.player,o=harvest(t);
+    if(!o||!t.near||G.requirement(t)){p.mine=null;return;}
+    const key=t.i+':'+o.key+':'+p.selected+':'+(held()?.id||'')+':'+G.input.serial;
+    if(p.mine?.key!==key)p.mine={key,i:t.i,progress:0,elapsed:0,nextHit:.25};
+    const m=p.mine,tool=held()?.tool,matchingTool=tool&&tool.type===o.tool;
+    m.elapsed+=dt;
+    m.progress+=dt*(matchingTool?speed[tool.tier]:1)/o.hardness;
+    if(m.elapsed>=m.nextHit){
+      m.nextHit+=.25;G.sound('hit');G.burst?.(t.x+.5,t.y+.5,o.color,3);
+    }
+    if(m.progress+1e-8<1)return;
+    const state=G.world.objData.get(t.i);
+    const x=t.x+.5,y=t.y+.5;
+    G.rollDrops(o.drops,x,y);
+    if(o.key==='bush'&&!(state?.ripeAt>G.clock))G.drop(G.stack('berry',2),x,y);
+    if(o.key==='chest')for(const s of state?.items||[])if(s)G.drop(s,x,y);
+    if(o.floor){
+      G.world.ground[t.i]=G.world.bridges.delete(t.i)?1:5;
+    }else if(G.world.obj[t.i]>=5&&G.world.obj[t.i]<=9)G.world.ground[t.i]=6;
+    G.setObject(t.i,0);
+    if(matchingTool)G.wearTool();
+    G.sound('break');G.burst?.(x,y,o.color,10);
+    G.shake={power:.5,until:G.clock+.12};p.mine=null;
+  }
+  function place(t,def){
+    const g=G.world.ground[t.i],id=G.objectId[def.place];
+    const floor=def.kind==='floor';
+    const o=G.OBJECTS[id];
+    const allowed=t.inside&&t.near&&!G.world.obj[t.i]&&
+      (floor?(g>=1&&g<=6):(G.GROUNDS[g]?.place&&
+        (id!==20||[3,4,5].includes(g))&&(!o.solid||!G.occupied(t.x,t.y))));
+    if(!allowed){G.player.placeError=G.clock+.6;return;}
+    if(floor){
+      if(g===1)G.world.bridges.add(t.i);
+      G.world.ground[t.i]=def.floor==='wood_floor'?7:8;G.paintMapCell?.(t.i);
+    }else{
+      const data=id===17?{items:Array(G.C.CHEST_SIZE).fill(null)}:id===20?{growAt:G.clock+180+Math.random()*120}:null;
+      G.setObject(t.i,id,data);
+    }
+    G.player.placed.add(def.id);G.consumeSelected();
+    G.sound('place');G.burst?.(t.x+.5,t.y+.5,'#dbc59c',5);
+  }
+  function interact(t,dt){
+    const id=t.near&&t.inside?G.world.obj[t.i]:0,def=held();
+    if(id===2){
+      const state=G.world.objData.get(t.i);
+      if(state?.ripeAt>G.clock){G.note('浆果还没成熟');return;}
+      G.world.objData.set(t.i,{ripeAt:G.clock+120});
+      G.giveOrDrop(G.stack('berry',2));G.note('+2 浆果');G.sound('pickup');return;
+    }
+    if(id===17){G.openInventory?.(t.i);return;}
+    if([14,15,16].includes(id)){G.openInventory?.(null,G.OBJECTS[id].key);return;}
+    if(id===18){G.useBed?.(t);return;}
+    if(def?.kind==='place'||def?.kind==='floor'){place(t,def);return;}
+    if(def)G.useItem?.(def,dt);
+  }
+  G.playerActions=dt=>{
+    const input=G.input,p=G.player,t=G.target();
+    for(let n=1;n<=9;n++)if(input.press.delete('Digit'+n))G.select(n-1);
+    if(input.wheel){G.select(p.selected+Math.sign(input.wheel));input.wheel=0;}
+    if(input.press.delete('KeyQ')&&held()){
+      const [dx,dy]=G.directions[p.facing],s=p.inv[p.selected];
+      G.drop({...s,count:1},p.x,p.y,{angle:Math.atan2(dy,dx),force:1.5,delay:1});
+      G.consumeSelected();
+    }
+    if(input.right){input.right=false;interact(t,dt);}
+    if(G.blockPlayer||G.sleepUntil||!input.left){p.mine=null;return;}
+    if(t.mob){
+      p.mine=null;
+      if(G.dist(p,t.mob)<=G.C.ATTACK_REACH&&p.attackAt<=G.clock&&G.attackMob){
+        p.attackAt=G.clock+.4;p.swingAt=G.clock;
+        G.attackMob(t.mob,held()?.tool?.dmg||1);G.wearTool();
+      }
+      return;
+    }
+    mine(t,dt);
+  };
+})();
+
+(() => {
+  const C=G.C;
+  function changeHp(amount){
+    const p=G.player,before=p.hp;
+    p.hp=G.clamp(p.hp+amount,0,C.MAX_HP);
+    if(p.hp>before)G.floatText?.(p.x,p.y,'+'+(p.hp-before).toFixed(1).replace(/\.0$/,''),'#a2e67e');
+  }
+  G.useItem=def=>{
+    const p=G.player;
+    if(def.kind==='food'){
+      if(p.food>=C.MAX_FOOD){G.note('吃不下了');return;}
+      const before=p.food;p.food=Math.min(C.MAX_FOOD,p.food+def.food);
+      G.floatText?.(p.x,p.y,'+'+(p.food-before)+' 饱食','#a2e67e');
+      if(def.heal)changeHp(def.heal);
+      G.consumeSelected();G.sound('pickup');
+    }else if(def.kind==='heal'&&!p.bandage){
+      if(p.hp>=C.MAX_HP){G.note('血量已满');return;}
+      G.consumeSelected();p.bandage={until:G.clock+1,heal:def.heal};
+    }
+  };
+  G.damagePlayer=(amount,source)=>{
+    const p=G.player;
+    if(G.dead||G.sleepUntil||p.invUntil>G.clock)return false;
+    if(source&&p.armor){
+      amount=Math.round(amount*.7*10)/10;
+      if(--p.armor.dur<=0){p.armor=null;G.note('甲壳护甲损坏了');}
+      G.inventoryChanged();
+    }
+    p.hp=Math.max(0,Math.round((p.hp-amount)*10)/10);
+    p.invUntil=G.clock+.6;p.flashUntil=G.clock+.15;
+    G.shake={power:2,until:G.clock+.15};
+    G.floatText?.(p.x,p.y,'−'+amount,'#ff686d');G.sound('hurt');
+    if(source){
+      const dx=p.x-source.x,dy=p.y-source.y,d=Math.hypot(dx,dy)||1;
+      for(let i=0;i<4;i++)G.move(p,dx/d*.1,dy/d*.1,C.PLAYER_RADIUS,'player');
+    }
+    if(!p.hp)die();
+    return true;
+  };
+  function dropBag(p){
+    let index=-1;
+    const x=Math.floor(p.x),y=Math.floor(p.y);
+    for(let r=0;r<C.W&&index<0;r++){
+      let best=Infinity;
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+        if(Math.max(Math.abs(dx),Math.abs(dy))!==r||!G.inside(x+dx,y+dy))continue;
+        const i=G.index(x+dx,y+dy),d=dx*dx+dy*dy;
+        if(d<best&&G.world.ground[i]!==0&&(!G.world.obj[i]||G.world.obj[i]===21)){index=i;best=d;}
+      }
+    }
+    const items=[];
+    const split=s=>{
+      if(!s)return null;
+      const n=s.count===1&&(G.ITEMS[s.id].tool||G.ITEMS[s.id].kind==='armor')?+(Math.random()<.5):Math.floor(s.count/2);
+      if(n)items.push({...s,count:n});
+      s.count-=n;return s.count?s:null;
+    };
+    p.inv=p.inv.map(split);p.armor=split(p.armor);
+    if(index>=0){
+      const previous=G.world.objData.get(index)?.items||[];
+      G.setObject(index,21,{items:[...previous,...items]});
+    }
+  }
+  function die(){
+    const p=G.player;
+    G.panels?.restoreHand();
+    p.stats.deaths++;p.bandage=null;p.mine=null;p.walking=false;
+    dropBag(p);G.dead=true;G.openDeath?.();
+  }
+  G.revive=()=>{
+    const p=G.player,[x,y]=p.respawn;
+    if(G.world.obj[G.index(Math.floor(x),Math.floor(y))]!==18)p.respawn=G.world.spawn.slice();
+    [p.x,p.y]=p.respawn;G.view.x=p.x;G.view.y=p.y;
+    p.hp=C.MAX_HP;p.food=12;p.invUntil=G.isNight()?G.clock+3:0;
+    p.regen=p.starve=p.foodDebt=0;G.dead=false;
+    G.panels?.closePanel();G.saveGame?.();
+  };
+  G.useBed=t=>{
+    if(G.isNight()&&G.mobs.some(m=>G.MOBS[m.key].damage&&G.dist(m,G.player)<12)){
+      G.note('附近有怪物，睡不着');return;
+    }
+    G.player.respawn=[t.x+.5,t.y+.5];
+    if(G.isNight())G.sleepUntil=G.clock+1.5;
+    else G.note('复活点已设置');
+  };
+  function pickupBag(){
+    const p=G.player,i=G.index(Math.floor(p.x),Math.floor(p.y));
+    if(G.world.obj[i]!==21||i===p.fullBag&&p.fullBagAt>G.clock)return;
+    const items=G.world.objData.get(i)?.items||[],leftovers=[];
+    for(const stack of items){
+      const left=G.acquire(stack);
+      if(left)leftovers.push({...stack,count:left});
+    }
+    if(leftovers.length){G.world.objData.set(i,{items:leftovers});p.fullBag=i;p.fullBagAt=G.clock+3;G.note('背包满了');}
+    else{G.setObject(i,0);G.note('已取回遗落包');G.sound('pickup');}
+  }
+  G.updateSurvival=dt=>{
+    if(G.dead)return;
+    const p=G.player;p.stats.playTime+=dt;
+    if(G.sleepUntil){
+      if(G.sleepUntil<=G.clock){
+        G.sleepUntil=0;G.time=0;G.day++;p.food=Math.max(0,p.food-4);G.note('天亮了');G.saveGame?.();
+      }
+      return;
+    }
+    pickupBag();
+    if(p.bandage?.until<=G.clock){changeHp(p.bandage.heal);p.bandage=null;G.sound('pickup');}
+    p.foodDebt+=dt/(p.walking?18:25);
+    if(p.foodDebt+1e-8>=1){p.foodDebt--;p.food=Math.max(0,p.food-1);}
+    if(p.food>=16){
+      p.regen+=dt;
+      if(p.regen+1e-8>=3){p.regen=0;changeHp(1);}
+    }else p.regen=0;
+    if(!p.food){
+      p.starve+=dt;
+      if(p.starve+1e-8>=4){p.starve=0;G.note('你很饿');G.damagePlayer(1);}
+    }else p.starve=0;
+  };
+})();

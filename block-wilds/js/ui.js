@@ -1,0 +1,336 @@
+(() => {
+  const overlay=document.querySelector('#overlay'), hand=document.querySelector('#hand'),tip=document.querySelector('#item-tip');
+  const tipName=document.createElement('strong'),tipDetail=document.createElement('span');
+  tip.append(tipName,tipDetail);
+  const labels={material:'材料',tool:'工具',place:'可放置',floor:'地板',food:'食物',heal:'消耗品',armor:'护甲'};
+  let mode='',carry=null,chest=null,station=null,category='全部',packView=null,hovered=null;
+  const element=(tag,className='',text='')=>{
+    const node=document.createElement(tag);node.className=className;node.textContent=text;return node;
+  };
+  const button=(label,callback,className='')=>{
+    const btn=element('button',className,label);btn.type='button';btn.addEventListener('click',callback);return btn;
+  };
+  const icon=(id,className='slot-icon')=>{
+    const box=element('span',className);box.style.backgroundImage='url('+G.sprites.icons[id]+')';return box;
+  };
+  const tipTarget=node=>node instanceof Element?node.closest('[data-item-tip]'):null;
+  function showTip(){
+    const focus=document.activeElement;
+    const anchor=hovered||(focus?.matches(':focus-visible')?tipTarget(focus):null);
+    tip.hidden=true;
+    if(mode!=='inventory'||!anchor?.dataset.itemTip||!anchor.getClientRects().length)return;
+    const {left,right,top,bottom}=anchor.getBoundingClientRect();
+    const panelBounds=anchor.closest('.panel').getBoundingClientRect();
+    const listBounds=anchor.closest('.recipe-list')?.getBoundingClientRect();
+    const visibleTop=Math.max(top,panelBounds.top,listBounds?.top??0);
+    if(Math.min(bottom,panelBounds.bottom,listBounds?.bottom??innerHeight)<=visibleTop)return;
+    const [name,...details]=anchor.dataset.itemTip.split('\n');
+    tipName.textContent=name;tipDetail.textContent=details.join('\n');
+    tip.hidden=false;
+    const x=right+8+tip.offsetWidth<=innerWidth-8?right+8:left-8-tip.offsetWidth;
+    tip.style.left=Math.max(8,x)+'px';
+    tip.style.top=Math.max(8,Math.min(visibleTop,innerHeight-tip.offsetHeight-8))+'px';
+  }
+  overlay.addEventListener('pointerover',event=>{hovered=tipTarget(event.target);showTip();});
+  overlay.addEventListener('pointerout',event=>{hovered=tipTarget(event.relatedTarget);showTip();});
+  overlay.addEventListener('focusin',showTip);
+  overlay.addEventListener('focusout',()=>queueMicrotask(showTip));
+  overlay.addEventListener('scroll',showTip,true);
+  window.addEventListener('resize',showTip);
+  function clearPack(){
+    packView=null;hovered=null;tip.hidden=true;
+  }
+  function panel(modeName,title,close){
+    clearPack();
+    mode=modeName;overlay.dataset.mode=mode;overlay.hidden=false;G.blockPlayer=mode!=='map';G.input.left=G.input.right=false;
+    const node=element('section','panel '+modeName);
+    const heading=element('div','panel-head');heading.append(element('h2','',title));
+    if(close)heading.append(button('关闭',close));
+    node.append(heading);overlay.replaceChildren(node);return node;
+  }
+  function updateHand(){
+    hand.hidden=!carry;
+    if(!carry)return;
+    hand.style.left=Math.min(G.input.x+13,innerWidth-65)+'px';
+    hand.style.top=Math.min(G.input.y+13,innerHeight-38)+'px';
+    hand.replaceChildren(icon(carry.id,'hand-icon'),document.createTextNode(' ×'+carry.count));
+  }
+  G.updateHand=updateHand;
+  function restoreHand(){
+    const stack=carry;carry=null;
+    if(stack)G.giveOrDrop(stack);
+    updateHand();
+  }
+  function closePanel(){
+    restoreHand();clearPack();mode='';chest=null;station=null;overlay.hidden=true;G.blockPlayer=false;
+    G.input.left=G.input.right=false;
+  }
+  function description(s){
+    const d=G.ITEMS[s.id], max=d.tool?.dur??d.dur;
+    return [d.name,labels[d.kind],d.tool?'等级：'+G.tierNames[d.tool.tier]:'',max?'耐久 '+s.dur+'/'+max:'',
+      d.food?'饱食 +'+d.food:'',d.heal?'血量 +'+d.heal:'',d.kind==='armor'?'承受伤害 ×0.7':''].filter(Boolean);
+  }
+  function clickSlot(slots,i,right,shift,group){
+    const s=slots[i], p=G.player;
+    if(shift&&s&&group!=='armor'){
+      const destination=group==='chest'?p.inv:chest!==null?G.world.objData.get(chest)?.items:p.inv;
+      if(!destination)return;
+      const start=destination===p.inv&&group==='hotbar'?9:0,end=destination===p.inv&&group==='bag'&&chest===null?9:destination.length;
+      const left=G.store(destination,s,start,end);
+      if(left)s.count=left;else slots[i]=null;
+      if(group==='chest')p.seen.add(s.id);
+    }else if(group!=='armor'||!carry||G.ITEMS[carry.id].kind==='armor'){
+      if(right){
+        if(!carry&&s){
+          const n=Math.ceil(s.count/2);carry={...s,count:n};s.count-=n;if(!s.count)slots[i]=null;
+        }else if(carry&&(!s||(G.sameStack(s,carry)&&s.count<G.ITEMS[carry.id].stack))){
+          if(!s)slots[i]={...carry,count:1};else s.count++;
+          if(!--carry.count)carry=null;
+        }
+      }else if(carry&&s&&G.sameStack(carry,s)&&G.ITEMS[s.id].stack>1){
+        const n=Math.min(carry.count,G.ITEMS[s.id].stack-s.count);s.count+=n;carry.count-=n;
+        if(!carry.count)carry=null;
+      }else{slots[i]=carry;carry=s;}
+    }
+    if(group==='armor')p.armor=slots[0];
+    else if(slots===p.inv&&slots[i])p.seen.add(slots[i].id);
+    G.inventoryChanged();updateHand();
+  }
+  function grid(readSlots,start,end,group){
+    const node=element('div','slot-grid'), updates=[];
+    for(let i=start;i<end;i++){
+      const hot=group==='hotbar',slot=button('',event=>clickSlot(readSlots(),i,false,event.shiftKey,group),'slot');
+      slot.dataset.itemTip='';
+      slot.addEventListener('contextmenu',event=>{event.preventDefault();clickSlot(readSlots(),i,true,false,group);});
+      const picture=element('span','slot-icon'),count=element('span','slot-count'),bar=element('span','durability');
+      if(hot)slot.append(element('span','slot-number',String(i+1)));
+      slot.append(picture,count,bar);
+      node.append(slot);
+      updates.push(slots=>{
+        const s=slots[i],details=s?description(s):[];
+        slot.dataset.itemTip=details.join('\n');
+        slot.setAttribute('aria-label',s?details.join(' · '):(group==='armor'?'护甲':'空格'));
+        slot.classList.toggle('active',hot&&G.player.selected===i);
+        picture.hidden=!s;count.hidden=!(s?.count>1);bar.hidden=s?.dur==null;
+        if(!s)return;
+        picture.style.backgroundImage='url('+G.sprites.icons[s.id]+')';
+        count.textContent=s.count;
+        if(s.dur!==null){
+          const d=G.ITEMS[s.id],fraction=s.dur/(d.tool?.dur??d.dur);
+          bar.style.width='calc('+fraction*100+'% - '+fraction*6+'px)';
+          bar.style.backgroundColor='hsl('+fraction*115+' 65% 57%)';
+        }
+      });
+    }
+    return {node,update(){const slots=readSlots();for(const update of updates)update(slots);}};
+  }
+  function buildRecipes(right){
+    const tabs=element('div','tabs'),stationLine=element('p','station-line'),list=element('div','recipe-list');
+    const tabButtons=['全部','工具','建筑','物品'].map(tag=>{
+      const tab=button(tag,()=>{
+        category=tag;
+        if(station){
+          station=null;
+          for(const r of G.RECIPES)list.insertBefore(rows.find(view=>view.r===r).row,empty);
+        }
+        G.inventoryChanged();
+      },'tab');
+      tabs.append(tab);
+      return tab;
+    });
+    const recipes=G.RECIPES.slice();
+    if(station)recipes.sort((a,b)=>+(b.station===station)-+(a.station===station));
+    const rows=recipes.map(r=>{
+      const name=G.ITEMS[r.id].name,row=button('',event=>{
+        if(row.getAttribute('aria-disabled')!=='true')G.craft(r,event.shiftKey?5:1);
+      },'recipe');
+      row.dataset.itemTip=description(G.stack(r.id)).join('\n');
+      row.setAttribute('aria-label',name+' ×'+r.count);
+      const result=element('span'),materials=element('span','ingredients');
+      result.append(icon(r.id,'recipe-icon'),document.createTextNode(name+' ×'+r.count));
+      const ingredients=Object.entries(r.ingredients).map(([id,n])=>{
+        const ingredient=element('span');
+        ingredient.dataset.itemTip=description(G.stack(id)).join('\n');
+        ingredient.append(icon(id,'recipe-icon'),document.createTextNode('×'+n));
+        materials.append(ingredient);
+        return {ingredient,id,n};
+      });
+      row.append(result,materials);
+      const badge=r.station?element('small'):null;
+      if(badge)row.append(badge);
+      list.append(row);
+      return {r,row,ingredients,badge};
+    });
+    const empty=element('p','hint','采集材料后解锁配方');
+    list.append(empty);
+    right.append(tabs,stationLine,list);
+    return ()=>{
+      const stations=G.stations();
+      for(const tab of tabButtons)tab.classList.toggle('active',tab.textContent===category);
+      stationLine.textContent='附近：'+['workbench','furnace','campfire']
+        .map(key=>G.ITEMS[key].name+' '+(stations.has(key)?'✓':'✗')).join('　');
+      let visible=false;
+      for(const {r,row,ingredients,badge} of rows){
+        row.hidden=!G.unlocks(r)||(category!=='全部'&&r.category!==category);
+        if(row.hidden)continue;
+        visible=true;
+        const available=G.canCraft(r,stations);
+        row.setAttribute('aria-disabled',String(!available));
+        row.tabIndex=available?0:-1;
+        for(const {ingredient,id,n} of ingredients)ingredient.classList.toggle('missing',G.count(id)<n);
+        if(badge)badge.textContent=(stations.has(r.station)?'':'需要靠近')+G.ITEMS[r.station].name;
+      }
+      empty.hidden=visible;
+    };
+  }
+  function refreshPack(){
+    const contents=()=>G.world.objData.get(chest)?.items;
+    if(chest!==null&&!contents()){closePanel();return;}
+    if(!packView){
+      const pack=element('div','pack'+(chest!==null?' chest':'')),left=element('div'),grids=[];
+      const addGrid=(label,slots,start,end,group)=>{
+        const view=grid(slots,start,end,group);
+        left.append(element('p','slots-label',label),view.node);
+        grids.push(view);
+      };
+      if(chest!==null)addGrid('箱子',contents,0,18,'chest');
+      addGrid('护甲',()=>[G.player.armor],0,1,'armor');
+      addGrid('背包',()=>G.player.inv,9,36,'bag');
+      addGrid('物品栏',()=>G.player.inv,0,9,'hotbar');
+      pack.append(left);
+      let recipes;
+      if(chest===null){
+        const right=element('div');
+        recipes=buildRecipes(right);
+        pack.append(right);
+      }
+      overlay.firstElementChild.append(pack);
+      packView={grids,recipes};
+    }
+    for(const view of packView.grids)view.update();
+    packView.recipes?.();
+    packView.x=G.player.x;packView.y=G.player.y;
+    showTip();
+    G.uiDirty=false;
+  }
+  G.openInventory=(index=null,filter=null)=>{
+    if(G.dead||G.titleMode||G.paused||G.sleepUntil)return;
+    chest=index;station=filter;category='全部';
+    panel('inventory',chest===null?'背包与合成':'箱子',closePanel);
+    refreshPack();
+  };
+  G.panels={panel,button,element,closePanel,restoreHand,get mode(){return mode;},get carry(){return carry;},overlay};
+  G.handleUI=()=>{
+    const input=G.input,esc=input.press.delete('Escape'),pack=input.press.delete('KeyE'),map=input.press.delete('KeyM');
+    if(mode==='inventory'){
+      const far=chest!==null&&Math.hypot(G.player.x-(chest%G.C.W+.5),G.player.y-((chest/G.C.W|0)+.5))>4;
+      if(esc||pack||far)closePanel();
+      else if(G.uiDirty||G.player.x!==packView.x||G.player.y!==packView.y)refreshPack();
+    }else if(!mode&&pack)G.openInventory();
+    else G.handleMenus?.({esc,map});
+    if(G.blockPlayer||mode==='map'){
+      input.right=false;input.wheel=0;input.press.clear();
+    }
+  };
+})();
+
+(() => {
+  const {panel,button,element,closePanel,restoreHand}=G.panels;
+  const controls=[
+    ['移动','WASD / 方向键'],['采集 / 攻击','按住鼠标左键'],['放置 / 交互 / 吃东西','鼠标右键'],
+    ['切换物品','1–9 / 鼠标滚轮'],['背包与合成','E'],['丢弃物品','Q'],['大地图','M'],['暂停','Esc']
+  ];
+  let back=null;
+  const titleMenu=()=>{
+    const node=panel('title','');
+    const summary=G.saveSummary();
+    if(summary){
+      node.append(button('继续游戏',()=>G.loadGame()));
+      if(!summary.broken){
+        const mins=Math.max(0,Math.floor((Date.now()-summary.savedAt)/60000));
+        node.append(element('p','hint','第 '+summary.day+' 天 · 上次保存'+(mins?' '+mins+' 分钟前':'于刚才')));
+      }else node.append(element('p','hint','存档需要恢复'));
+    }
+    node.append(button('新世界',()=>newWorld(titleMenu)),button('操作说明',()=>instructions(titleMenu)));
+    if(G.storage.unavailable)node.append(element('p','hint','无法存档'));
+  };
+  G.openTitle=()=>{
+    G.titleMode=true;G.paused=false;G.time=377;G.previewAt=G.visualTime||0;
+    titleMenu();
+  };
+  G.previewCamera=()=>{
+    const elapsed=(G.visualTime||0)-G.previewAt,[x,y]=G.world.spawn;
+    const pan=(t,range)=>range-Math.abs(t%(range*4)-range*2);
+    return {x:x+pan(elapsed*.52+12,12),y:y+pan(elapsed*.30+8,8)};
+  };
+  G.startWorld=seed=>{
+    restoreHand();G.storage.remove(G.C.SAVE_KEY);
+    G.resetGame(G.makeWorld(G.seedFor(seed)));closePanel();G.explore();G.saveGame();
+  };
+  function newWorld(parent){
+    if(G.saveSummary()){
+      back=parent;
+      const node=panel('confirm','将覆盖当前世界，确定吗？',parent);
+      node.append(button('确定',()=>seedMenu(parent)),button('取消',parent));
+    }else seedMenu(parent);
+  }
+  function seedMenu(parent){
+    back=parent;
+    const node=panel('seed','新世界',parent),form=element('form','seed-form');
+    const field=element('input');field.id='seed-input';field.placeholder='留空则随机生成';field.autocomplete='off';
+    const label=element('label','','世界种子');label.htmlFor=field.id;
+    const start=element('button','','开始');start.type='submit';
+    form.append(label,field,start);
+    form.addEventListener('submit',event=>{event.preventDefault();G.startWorld(field.value);});
+    node.append(form);field.focus();
+  }
+  function instructions(parent){
+    back=parent;
+    const node=panel('instructions','操作说明',parent),list=element('dl','control-list');
+    for(const [action,keys] of controls)list.append(element('dt','',action),element('dd','',keys));
+    node.append(list);
+  }
+  function resume(){
+    G.paused=false;closePanel();
+  }
+  function pauseMenu(){
+    if(G.dead||G.titleMode)return;
+    G.paused=true;
+    const node=panel('pause','暂停',resume);
+    const buttons=element('div','menu-buttons');
+    buttons.append(button('继续',resume),button('操作说明',()=>instructions(pauseMenu)),
+      button('音效：'+(G.audio?.muted?'关':'开'),()=>{
+        G.audio?.toggle();pauseMenu();
+      }),
+      button('重置引导',()=>{G.resetTutorial();resume();}),
+      button('保存并回到标题',()=>{
+        G.saveGame();G.resetGame(G.makeWorld(G.seedFor('')));G.openTitle();
+      }),button('新世界',()=>newWorld(pauseMenu)));
+    node.append(buttons);
+  }
+  function bigMap(){
+    const node=panel('map','荒野地图',closePanel),map=G.canvas(512,512);
+    map.id='world-map';map.setAttribute('aria-label','已探索的荒野地图');
+    node.append(map,element('p','hint','白点：当前位置　绿旗：复活点　红叉：遗落包'));
+    G.drawLargeMap(map);
+  }
+  G.openDeath=()=>{
+    restoreHand();G.paused=true;
+    const node=panel('death','你倒下了');
+    node.append(element('p','','第 '+G.day+' 天 · 存活了 '+Math.floor(G.player.stats.playTime/60)+' 分钟'),
+      button('复活',()=>{G.paused=false;G.revive();}));
+    G.saveGame();
+  };
+  G.handleMenus=({esc,map})=>{
+    const mode=G.panels.mode;
+    if(mode==='map'){
+      if(esc||map)closePanel();
+      else G.drawLargeMap(document.querySelector('#world-map'));
+    }else if(mode==='pause'&&esc)resume();
+    else if(['instructions','seed','confirm'].includes(mode)&&esc)back?.();
+    else if(!mode&&!G.sleepUntil){
+      if(esc)pauseMenu();
+      else if(map)bigMap();
+    }
+  };
+})();

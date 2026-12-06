@@ -1,0 +1,99 @@
+(() => {
+  G.stack=(id,count=1,dur=G.ITEMS[id]?.tool?.dur??G.ITEMS[id]?.dur??null)=>({id,count,dur});
+  G.count=id=>G.player.inv.reduce((sum,s)=>sum+(s?.id===id?s.count:0),0);
+  G.sameStack=(a,b)=>a?.id===b?.id&&a?.dur===b?.dur;
+  G.store=(slots,stack,start=0,end=slots.length)=>{
+    let left=stack.count;
+    const max=G.ITEMS[stack.id].stack;
+    for(let i=start;i<end&&left;i++)if(slots[i]&&G.sameStack(slots[i],stack)){
+      const n=Math.min(left,max-slots[i].count);
+      slots[i].count+=n;left-=n;
+    }
+    for(let i=start;i<end&&left;i++)if(!slots[i]){
+      const n=Math.min(left,max);slots[i]={...stack,count:n};left-=n;
+    }
+    return left;
+  };
+  G.inventoryChanged=()=>{G.uiDirty=true;};
+  G.acquire=(stack,{countCollected=false}={})=>{
+    const p=G.player,left=G.store(p.inv,stack),n=stack.count-left;
+    if(n){
+      p.seen.add(stack.id);
+      if(countCollected)p.collected[stack.id]=(p.collected[stack.id]||0)+n;
+      G.inventoryChanged();
+    }
+    return left;
+  };
+  G.remove=(id,n)=>{
+    for(let i=0;i<G.player.inv.length&&n;i++){
+      const s=G.player.inv[i];
+      if(s?.id!==id)continue;
+      const take=Math.min(n,s.count);
+      s.count-=take;n-=take;
+      if(!s.count)G.player.inv[i]=null;
+    }
+    G.inventoryChanged();
+  };
+  G.consumeSelected=(n=1)=>{
+    const p=G.player,s=p.inv[p.selected];
+    if(!s)return;
+    s.count-=n;
+    if(s.count<=0)p.inv[p.selected]=null;
+    G.inventoryChanged();
+  };
+  G.giveOrDrop=(stack,x=G.player.x,y=G.player.y)=>{
+    const left=G.acquire(stack);
+    if(left)G.drop({...stack,count:left},x,y,{delay:1});
+  };
+  G.drop=(stack,x,y,{angle=Math.random()*Math.PI*2,force=1.7,delay=.15,age=0,mobDrop=false}={})=>{
+    for(let left=stack.count;left>0;){
+      const count=Math.min(left,G.ITEMS[stack.id].stack);
+      G.drops.push({stack:{...stack,count},x,y,age,vx:Math.cos(angle)*force,vy:Math.sin(angle)*force,delay,mobDrop,phase:Math.random()*6});
+      left-=count;
+    }
+  };
+  G.rollDrops=(table,x,y,options)=>{
+    for(const [id,min,max=min,chance=1] of table)
+      if(Math.random()<chance)G.drop(G.stack(id,min+Math.floor(Math.random()*(max-min+1))),x,y,options);
+  };
+  G.updateDrops=dt=>{
+    const p=G.player;
+    for(let i=G.drops.length-1;i>=0;i--){
+      const e=G.drops[i];e.age+=dt;e.delay-=dt;
+      if(e.age>=300){G.drops.splice(i,1);continue;}
+      if(e.age<.3||e.delay>0){
+        G.move(e,e.vx*dt,e.vy*dt,.08,'player');
+        continue;
+      }
+      if(G.dead)continue;
+      const d=G.dist(e,p);
+      if(d<=.4){
+        const n=e.stack.count,left=G.acquire(e.stack,{countCollected:true});
+        if(left<n){G.note('+'+(n-left)+' '+G.ITEMS[e.stack.id].name);G.sound('pickup');}
+        if(!left)G.drops.splice(i,1);
+        else{
+          e.stack.count=left;e.delay=.35;e.vx=e.vy=0;
+          if((p.fullAt??-Infinity)<G.clock){G.note('背包满了');p.fullAt=G.clock+3;}
+        }
+      }else if(d<(e.mobDrop?3.2:1.5)){
+        const amount=Math.min(1,dt*11),dx=(p.x-e.x)*amount,dy=(p.y-e.y)*amount;
+        if(e.mobDrop){
+          const {x,y}=e;
+          G.move(e,dx,dy,.08,'player');
+          if(e.x===x&&e.y===y)continue;
+        }else{e.x+=dx;e.y+=dy;}
+        G.pickupTrail?.(e);
+      }
+    }
+  };
+  G.select=slot=>{
+    const p=G.player;
+    p.selected=(slot+G.C.HOTBAR)%G.C.HOTBAR;p.selectedAt=G.clock;G.inventoryChanged();
+  };
+  G.wearTool=()=>{
+    const p=G.player,s=p.inv[p.selected];
+    if(!s||!G.ITEMS[s.id].tool)return;
+    if(--s.dur<=0){G.note(G.ITEMS[s.id].name+'损坏了');p.inv[p.selected]=null;}
+    G.inventoryChanged();
+  };
+})();

@@ -1,0 +1,168 @@
+(() => {
+  const C=G.C,S=48,N=S*S;
+  let field,spawnAt,flowAt;
+  G.resetMobs=()=>{field=null;spawnAt=G.clock+2;flowAt=0;};
+  G.createMob=(key,x,y)=>{
+    const d=G.MOBS[key];
+    if(!d)return null;
+    const mob={key,x,y,hp:d.hp,radius:d.radius,phase:Math.random()*6,hopAt:G.clock-.8,
+      shotAt:G.clock+2.5,attackAt:G.clock,shellUntil:0,dirAt:0,dir:0,fleeUntil:0,flashUntil:0};
+    G.mobs.push(mob);return mob;
+  };
+  function spawn(){
+    const p=G.player,view=G.view,counts={fluffbun:0,rockshell:0,night:0};
+    for(const m of G.mobs)counts[m.key==='fluffbun'||m.key==='rockshell'?m.key:'night']++;
+    for(let n=0;n<10;n++){
+      const angle=Math.random()*Math.PI*2,r=12+Math.random()*12;
+      const x=Math.floor(p.x+Math.cos(angle)*r),y=Math.floor(p.y+Math.sin(angle)*r);
+      if(G.blocked(x,y,'mob'))continue;
+      const sx=(x+.5)*view.tile-view.left,sy=(y+.5)*view.tile-view.top;
+      if(sx>-view.tile&&sy>-view.tile&&sx<view.width+view.tile&&sy<view.height+view.tile)continue;
+      const i=G.index(x,y),g=G.world.ground[i];
+      if(g>=7||G.lightAt(x+.5,y+.5)>=.15||G.occupied(x,y))continue;
+      let key;
+      if(g===6&&counts.rockshell<4)key='rockshell';
+      else if(G.time<570&&G.darkness()>=.6&&counts.night<Math.min(6+2*G.day,16))
+        key=G.day>=2&&Math.random()<.35?'watcher':'gloomblob';
+      else if(G.time<360&&(g===3||g===4)&&counts.fluffbun<8)key='fluffbun';
+      if(key){G.createMob(key,x+.5,y+.5);return;}
+    }
+  }
+  function rebuild(){
+    const p=G.player,x0=Math.floor(p.x)-S/2,y0=Math.floor(p.y)-S/2;
+    const passable=new Uint8Array(N);
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+      const gx=x+x0,gy=y+y0;
+      if(!G.blocked(gx,gy,'mob'))passable[y*S+x]=G.lightAt(gx+.5,gy+.5)>.35?1:2;
+    }
+    function bfs(darkOnly){
+      const dist=new Int16Array(N).fill(-1),queue=new Int16Array(N),start=S/2*S+S/2;
+      dist[start]=0;queue[0]=start;
+      let size=1;
+      for(let cursor=0;cursor<size;cursor++){
+        const i=queue[cursor],x=i%S,y=i/S|0;
+        for(const [dx,dy] of G.directions){
+          const a=x+dx,b=y+dy,j=b*S+a;
+          if(a<0||a>=S||b<0||b>=S||dist[j]>=0||passable[j]<(darkOnly?2:1))continue;
+          dist[j]=dist[i]+1;queue[size++]=j;
+        }
+      }
+      return dist;
+    }
+    field={x0,y0,open:bfs(false),dark:bfs(true)};
+  }
+  function path(m,avoidLight){
+    const p=G.player,x=Math.floor(m.x)-field.x0,y=Math.floor(m.y)-field.y0;
+    if(x<0||x>=S||y<0||y>=S)return [p.x-m.x,p.y-m.y];
+    const distances=avoidLight?field.dark:field.open;
+    let best=distances[y*S+x], next=null;
+    if(best===0)return [p.x-m.x,p.y-m.y];
+    if(best<0)best=Infinity;
+    for(const [dx,dy] of G.directions){
+      const a=x+dx,b=y+dy,n=distances[b*S+a];
+      if(a>=0&&a<S&&b>=0&&b<S&&n>=0&&n<best){best=n;next=[a+field.x0+.5-m.x,b+field.y0+.5-m.y];}
+    }
+    return next||[p.x-m.x,p.y-m.y];
+  }
+  function move(m,dx,dy,speed,dt,avoid=false,fly=false){
+    const d=Math.hypot(dx,dy);if(!d)return;
+    const x=dx/d*Math.min(d,speed*dt),y=dy/d*Math.min(d,speed*dt),actor=fly?'fly':'mob';
+    const lit=avoid&&G.lightAt(m.x,m.y)>.35;
+    if(!avoid||lit||G.lightAt(m.x+x,m.y)<=.35)G.move(m,x,0,m.radius,actor);
+    if(!avoid||lit||G.lightAt(m.x,m.y+y)<=.35)G.move(m,0,y,m.radius,actor);
+  }
+  function wander(m){
+    if(m.dirAt<=G.clock){m.dirAt=G.clock+1+Math.random()*2;m.dir=Math.random()*Math.PI*2;}
+    return [Math.cos(m.dir),Math.sin(m.dir)];
+  }
+  function retreat(m){
+    let best=Infinity,dir=[0,0];
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4,x=Math.cos(a),y=Math.sin(a);
+      if(!G.canMove(m.x+x*.35,m.y+y*.35,m.radius,m.key==='watcher'?'fly':'mob'))continue;
+      const value=G.lightAt(m.x+x*.7,m.y+y*.7);
+      if(value<best){best=value;dir=[x,y];}
+    }
+    return dir;
+  }
+  function behavior(m,d,dt){
+    const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y;
+    if(m.key==='fluffbun'){
+      if(d<4){m.fleeUntil=G.clock+2;m.dir=Math.atan2(-dy,-dx);m.dirAt=m.fleeUntil;}
+      const fleeing=m.fleeUntil>G.clock, [x,y]=wander(m);
+      move(m,x,y,fleeing?def.speed:1,dt);return;
+    }
+    if(m.key==='watcher'){
+      const radial=d>7?1:d<5?-1:0,side=Math.sin(m.phase)>0?.75:-.75;
+      const [x,y]=G.lightAt(m.x,m.y)>.35?retreat(m):[radial*dx-side*dy,radial*dy+side*dx];
+      move(m,x,y,def.speed,dt,true,true);
+      if(m.shotAt<=G.clock){
+        m.shotAt=G.clock+2.5;
+        if(d<=14&&d>.01)G.projectiles.push({x:m.x,y:m.y,vx:dx/d*5,vy:dy/d*5,age:0});
+      }
+      return;
+    }
+    if(m.key==='gloomblob'){
+      if(G.lightAt(m.x,m.y)>.35){
+        m.hp-=dt*2;
+        const [x,y]=retreat(m);move(m,x,y,def.speed,dt,true);
+      }else{
+        if(G.clock-m.hopAt>=.8)m.hopAt=G.clock;
+        if(G.clock-m.hopAt<.35){
+          const [x,y]=path(m,true);
+          move(m,x,y,d<14?def.speed:def.speed*.5,dt,true);
+        }
+      }
+    }else if(m.shellUntil<=G.clock){
+      const [x,y]=d<8?path(m,false):wander(m);
+      move(m,x,y,d<8?def.speed:.48,dt);
+    }
+    if(d<.8&&m.attackAt<=G.clock&&m.shellUntil<=G.clock&&
+      !G.blocked(Math.floor((m.x+p.x)/2),Math.floor((m.y+p.y)/2),'mob')){
+      m.attackAt=G.clock+1;G.damagePlayer?.(def.damage,m);
+    }
+  }
+  function death(m,drop){
+    if(drop)G.rollDrops(G.MOBS[m.key].drops,m.x,m.y,{force:.55,mobDrop:true});
+    G.burst?.(m.x,m.y,G.MOBS[m.key].color,14);
+    G.burst?.(m.x,m.y,'#c1a3cc',7,'smoke');G.sound('mob');
+  }
+  G.attackMob=(m,amount)=>{
+    if(m.shellUntil>G.clock)amount*=.5;
+    m.hp-=amount;m.flashUntil=G.clock+.1;
+    if(m.key==='rockshell')m.shellUntil=G.clock+1;
+    const p=G.player,d=G.dist(p,m)||1;
+    for(let i=0;i<6;i++)G.move(m,(m.x-p.x)/d*.1,(m.y-p.y)/d*.1,m.radius,m.key==='watcher'?'fly':'mob');
+    G.floatText?.(m.x,m.y,'−'+amount,'#ff777b');G.sound('hit');
+    if(m.hp<=0){death(m,true);G.mobs.splice(G.mobs.indexOf(m),1);}
+  };
+  G.updateMobs=dt=>{
+    if(G.dead||G.sleepUntil)return;
+    const p=G.player;
+    if(spawnAt<=G.clock){spawnAt=G.clock+2;spawn();}
+    if(flowAt<=G.clock){flowAt=G.clock+.5;rebuild();}
+    for(let i=G.mobs.length-1;i>=0;i--){
+      const m=G.mobs[i],d=G.dist(m,p),nightMob=m.key==='gloomblob'||m.key==='watcher';
+      if(d>40){G.mobs.splice(i,1);continue;}
+      const dawn=nightMob&&(G.time>=570||G.time<360);
+      if(dawn){m.hp-=2*dt;if(Math.random()<dt*4)G.burst?.(m.x,m.y,'#9175ba',1,'smoke');}
+      behavior(m,d,dt);
+      if(m.hp<=0){death(m,!dawn);G.mobs.splice(i,1);}
+    }
+    for(let i=0;i<G.mobs.length;i++)for(let j=i+1;j<G.mobs.length;j++){
+      const a=G.mobs[i],b=G.mobs[j],d=G.dist(a,b);
+      if(d>=.6)continue;
+      const x=d?(a.x-b.x)/d:1,y=d?(a.y-b.y)/d:0;
+      if(a.shellUntil<=G.clock)move(a,x,y,1.2,dt,a.key==='gloomblob'||a.key==='watcher',a.key==='watcher');
+      if(b.shellUntil<=G.clock)move(b,-x,-y,1.2,dt,b.key==='gloomblob'||b.key==='watcher',b.key==='watcher');
+    }
+  };
+  G.updateProjectiles=dt=>{
+    if(G.dead||G.sleepUntil)return;
+    for(let i=G.projectiles.length-1;i>=0;i--){
+      const s=G.projectiles[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.age+=dt;
+      if(s.age>=3||G.blocked(Math.floor(s.x),Math.floor(s.y),'fly'))G.projectiles.splice(i,1);
+      else if(G.dist(s,G.player)<.43){G.damagePlayer?.(3,s);G.projectiles.splice(i,1);}
+    }
+  };
+})();

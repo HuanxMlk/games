@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>迷宫坦克 Maze Tanks</title>
+<style>
+  :root {
+    --bg: #0d1020; --card: rgba(19, 23, 42, .93); --line: rgba(255, 255, 255, .09);
+    --text: #e9ecf8; --muted: #8f97b8; --accent: #ffb02e; --accent-d: #1b1300; --good: #3ddc84; --bad: #ff5d5d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; user-select: none; }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  input, select { font: inherit; }
+  .hidden { display: none !important; }
+
+  .screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px;
+    background: radial-gradient(ellipse at center, rgba(13, 16, 32, .45), rgba(13, 16, 32, .88)); backdrop-filter: blur(3px); }
+  .screen.active { display: flex; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px 28px;
+    width: min(540px, 100%); max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 24px 70px rgba(0, 0, 0, .55); }
+  h1 { margin: 0 0 4px; font-size: 40px; letter-spacing: 4px; text-align: center;
+    background: linear-gradient(180deg, #ffd27a, #ff9a1f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h1 small { display: block; font-size: 13px; letter-spacing: 8px; color: var(--muted); -webkit-text-fill-color: var(--muted); margin-top: 2px; }
+  h2 { margin: 0 0 16px; font-size: 22px; }
+  .sub { text-align: center; color: var(--muted); margin: 6px 0 22px; font-size: 14px; }
+  .big { display: block; width: 100%; padding: 14px; margin: 10px 0; border-radius: 12px; font-weight: 700; font-size: 17px;
+    background: linear-gradient(180deg, #ffc04d, #f39c12); color: var(--accent-d); box-shadow: 0 4px 0 #b86e00; transition: transform .08s; }
+  .big:active { transform: translateY(2px); box-shadow: 0 2px 0 #b86e00; }
+  .big.ghost { background: rgba(255, 255, 255, .07); color: var(--text); box-shadow: none; }
+  .big:disabled { opacity: .45; cursor: not-allowed; }
+  .btnrow { display: flex; gap: 10px; }
+  .btnrow .big { flex: 1; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0; flex-wrap: wrap; }
+  .row > label { color: var(--muted); font-size: 14px; }
+  .seg { display: flex; background: rgba(255, 255, 255, .06); border-radius: 10px; padding: 3px; flex-wrap: wrap; }
+  .seg button { padding: 7px 12px; border-radius: 8px; background: none; color: var(--muted); font-size: 14px; }
+  .seg button.on { background: var(--accent); color: var(--accent-d); font-weight: 700; }
+  .stepper { display: flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, .06); border-radius: 10px; padding: 3px; }
+  .stepper button { width: 32px; height: 32px; border-radius: 8px; background: rgba(255, 255, 255, .08); font-size: 18px; }
+  .stepper span { min-width: 34px; text-align: center; font-weight: 700; font-size: 17px; }
+  .toggle { width: 48px; height: 28px; border-radius: 14px; background: rgba(255, 255, 255, .15); position: relative; transition: background .15s; }
+  .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .toggle.on { background: var(--good); }
+  .toggle.on::after { left: 23px; }
+  .disabled { pointer-events: none; opacity: .55; }
+  .keys { background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 13px; color: var(--muted); line-height: 1.9; }
+  .keys b { color: var(--text); }
+  kbd { display: inline-block; background: rgba(255, 255, 255, .12); border-radius: 5px; padding: 0 6px; font: 12px/1.6 ui-monospace, Menlo, monospace; color: var(--text); }
+  .text-in { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .25); color: var(--text); outline: none; }
+  .text-in:focus { border-color: var(--accent); }
+  .joinrow { display: flex; gap: 10px; }
+  .joinrow input { flex: 1; text-transform: uppercase; letter-spacing: 4px; font-weight: 700; }
+  .joinrow .big { width: auto; padding: 0 22px; margin: 0; }
+  .status { font-size: 13px; color: var(--muted); margin: 4px 0 12px; }
+  .status.ok { color: var(--good); } .status.err { color: var(--bad); }
+  .notice { background: rgba(255, 176, 46, .1); border: 1px solid rgba(255, 176, 46, .35); border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.7; margin-bottom: 12px; }
+  .notice code { background: rgba(0, 0, 0, .35); padding: 1px 6px; border-radius: 5px; font-family: ui-monospace, Menlo, monospace; }
+  .roomlist { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow: auto; }
+  .roomitem { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: rgba(255, 255, 255, .05); border-radius: 10px; font-size: 14px; }
+  .roomitem b { letter-spacing: 3px; color: var(--accent); }
+  .roomitem button { background: rgba(255, 255, 255, .1); padding: 6px 14px; border-radius: 8px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .code-big { font-size: 42px; font-weight: 800; letter-spacing: 10px; color: var(--accent); text-align: center; margin: 2px 0; }
+  .share { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .share code { background: rgba(0, 0, 0, .3); padding: 4px 8px; border-radius: 6px; color: var(--text); font-family: ui-monospace, Menlo, monospace; user-select: all; }
+  .share button { background: rgba(255, 255, 255, .1); padding: 4px 10px; border-radius: 6px; }
+  .plist { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 14px 0; }
+  .pitem { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(255, 255, 255, .05); border-radius: 10px; font-size: 14px; overflow: hidden; white-space: nowrap; }
+  .pitem.bot { opacity: .7; border: 1px dashed var(--line); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(0, 0, 0, .3); }
+  .help p, .help li { font-size: 14px; line-height: 1.8; color: #cfd4ea; }
+  .help ul { padding-left: 18px; margin: 6px 0; }
+  .help h3 { font-size: 15px; margin: 16px 0 4px; color: var(--accent); }
+
+  #hud { position: fixed; top: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; pointer-events: none; padding: 0 70px; }
+  .chip { display: flex; align-items: center; gap: 6px; background: rgba(19, 23, 42, .88); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; transition: opacity .2s; }
+  .chip.dead { opacity: .38; }
+  .chip.me { border-color: rgba(255, 255, 255, .5); }
+  .chip b { font-size: 16px; color: #fff; min-width: 12px; text-align: center; }
+  .chip .w { font-size: 11px; background: rgba(255, 255, 255, .14); border-radius: 6px; padding: 1px 6px; }
+  .chip.goal { color: var(--muted); }
+  #banner { position: fixed; top: 64px; left: 50%; transform: translate(-50%, -10px); padding: 10px 22px; border-radius: 12px;
+    background: rgba(19, 23, 42, .92); border: 1px solid var(--line); font-size: 20px; font-weight: 700; opacity: 0; transition: all .25s; pointer-events: none; white-space: nowrap; }
+  #banner.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); background: #2a2f4a; border: 1px solid var(--line); padding: 10px 18px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; }
+  #toast.show { opacity: 1; }
+  .corner { position: fixed; top: 10px; width: 40px; height: 40px; border-radius: 10px; background: rgba(19, 23, 42, .85); border: 1px solid var(--line); font-size: 18px; z-index: 20; }
+  #muteBtn { right: 10px; }
+  #pauseBtn { left: 10px; }
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8, 10, 22, .6); backdrop-filter: blur(2px); z-index: 30; }
+  .rank { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; }
+  .rank div { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(255, 255, 255, .05); border-radius: 10px; }
+  .rank .n { flex: 1; } .rank .s { font-weight: 800; font-size: 18px; }
+  .rank .first { background: rgba(255, 176, 46, .16); border: 1px solid rgba(255, 176, 46, .4); }
+  @media (max-width: 520px) { .card { padding: 20px 16px; } h1 { font-size: 32px; } .plist { grid-template-columns: 1fr; } #hud { padding: 0 56px; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" class="hidden"></div>
+<div id="banner"></div>
+<div id="toast"></div>
+<button id="muteBtn" class="corner" title="声音开关">🔊</button>
+<button id="pauseBtn" class="corner hidden" title="暂停 (Esc)">⏸</button>
+
+<!-- 主菜单 -->
+<section class="screen active" id="screen-menu">
+  <div class="card">
+    <h1>迷宫坦克<small>MAZE TANKS</small></h1>
+    <p class="sub">反弹子弹 · 随机迷宫 · 电脑人机 · 联机对战</p>
+    <button class="big" data-go="local">🎮 单机 / 本地对战</button>
+    <button class="big" data-go="online">🌐 联机对战</button>
+    <button class="big ghost" data-go="help">📖 玩法与操作</button>
+  </div>
+</section>
+
+<!-- 本地设置 -->
+<section class="screen" id="screen-local">
+  <div class="card">
+    <h2>🎮 单机 / 本地对战</h2>
+    <div class="row"><label>本地真人玩家（同一键盘）</label><div class="seg" id="lHumans"><button data-v="1">1 人</button><button data-v="2">2 人</button><button data-v="3">3 人</button></div></div>
+    <div class="row"><label>电脑人机数量</label><div class="stepper" id="lBots"><button data-d="-1">−</button><span>3</span><button data-d="1">+</button></div></div>
+    <div class="row"><label>人机难度</label><div class="seg" id="lDiff"><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="insane">地狱</button><button data-v="mixed">混合</button></div></div>
+    <div class="row"><label>获胜分数</label><div class="seg" id="lScore"><button data-v="3">3</button><button data-v="5">5</button><button data-v="10">10</button><button data-v="999">∞</button></div></div>
+    <div class="row"><label>随机道具（散弹 / 激光 / 护盾 / 导弹）</label><button class="toggle" id="lPU"></button></div>
+    <div class="keys" id="lKeys"></div>
+    <div class="btnrow" style="margin-top:14px"><button class="big ghost" data-go="menu">返回</button><button class="big" id="lStart">开战！</button></div>
+  </div>
+</section>
+
+<!-- 联机入口 -->
+<section class="screen" id="screen-online">
+  <div class="card">
+    <h2>🌐 联机对战</h2>
+    <div class="notice hidden" id="fileNotice">
+      联机需要先启动服务器（只需安装 Node.js，无需其他依赖）：<br>
+      <code>cd games/maze-tanks</code> → <code>node server.js</code><br>
+      然后用浏览器打开 <code>http://localhost:8080</code>，朋友在同一 Wi-Fi 下打开终端里显示的局域网地址即可。
+    </div>
+    <div class="status" id="netStatus">未连接</div>
+    <div class="row" style="margin-top:0"><label style="flex:none">你的昵称</label><input class="text-in" id="nick" maxlength="12" style="flex:1"></div>
+    <button class="big" id="btnCreate">➕ 创建房间</button>
+    <div class="joinrow"><input class="text-in" id="joinCode" maxlength="4" placeholder="房间号"><button class="big" id="btnJoin">加入</button></div>
+    <div class="row" style="margin-bottom:0"><label>正在进行的房间</label><button class="muted" id="btnRefresh" style="background:none">⟳ 刷新</button></div>
+    <div class="roomlist" id="roomList"><div class="muted">暂无房间</div></div>
+    <button class="big ghost" data-go="menu" style="margin-top:16px">返回</button>
+  </div>
+</section>
+
+<!-- 联机房间 -->
+<section class="screen" id="screen-lobby">
+  <div class="card">
+    <div class="muted" style="text-align:center">房间号</div>
+    <div class="code-big" id="lobbyCode">----</div>
+    <div class="share"><span>邀请链接</span><code id="shareLink">…</code><button id="btnCopy">复制</button></div>
+    <div class="plist" id="lobbyPlayers"></div>
+    <div id="lobbySettings">
+      <div class="row"><label>电脑人机数量</label><div class="stepper" id="oBots"><button data-d="-1">−</button><span>2</span><button data-d="1">+</button></div></div>
+      <div class="row"><label>人机难度</label><div class="seg" id="oDiff"><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="insane">地狱</button><button data-v="mixed">混合</button></div></div>
+      <div class="row"><label>获胜分数</label><div class="seg" id="oScore"><button data-v="3">3</button><button data-v="5">5</button><button data-v="10">10</button><button data-v="999">∞</button></div></div>
+      <div class="row"><label>随机道具</label><button class="toggle" id="oPU"></button></div>
+    </div>
+    <div class="muted" id="lobbyHint" style="text-align:center;margin:6px 0"></div>
+    <div class="btnrow"><button class="big ghost" id="btnLeave">离开</button><button class="big" id="btnStart">开始游戏</button></div>
+  </div>
+</section>
+
+<!-- 帮助 -->
+<section class="screen" id="screen-help">
+  <div class="card help">
+    <h2>📖 玩法与操作</h2>
+    <p>每回合随机生成一座迷宫。子弹会在墙壁间<b>反弹</b>，也会打中你自己！活到最后的坦克得 1 分，先达到获胜分数的玩家赢下整场。</p>
+    <h3>键盘操作</h3>
+    <ul>
+      <li><b>玩家 1</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，<kbd>空格</kbd> / <kbd>F</kbd> / <kbd>Q</kbd> 开火</li>
+      <li><b>玩家 2</b>：<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 移动，<kbd>回车</kbd> / <kbd>/</kbd> / <kbd>小键盘 0</kbd> 开火</li>
+      <li><b>玩家 3</b>：<kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> 移动，<kbd>U</kbd> / <kbd>O</kbd> 开火</li>
+      <li>只有 1 个真人或联机时，两套按键都能用。<kbd>Esc</kbd> 暂停。</li>
+    </ul>
+    <h3>道具</h3>
+    <ul>
+      <li><b>散弹</b>：一次喷出一片短程弹丸，近身必杀</li>
+      <li><b>激光</b>：瞬间射出可多次反弹的光束，持有时会显示瞄准线</li>
+      <li><b>护盾</b>：抵挡一次伤害，持续 12 秒</li>
+      <li><b>导弹</b>：会自动沿迷宫追踪最近的敌人——3 秒后也可能追你自己</li>
+    </ul>
+    <h3>电脑难度</h3>
+    <ul>
+      <li><b>简单</b>：只会直线瞄准，枪法飘</li>
+      <li><b>普通</b>：会打一次反弹，偶尔躲子弹</li>
+      <li><b>困难</b>：会算两次反弹，经常闪避</li>
+      <li><b>地狱</b>：多次反弹神枪手，几乎每发都躲</li>
+    </ul>
+    <h3>联机</h3>
+    <p>在电脑上运行 <kbd>node server.js</kbd>，同一 Wi-Fi 的朋友用浏览器打开终端显示的地址，输入房间号或点邀请链接即可加入。房主可以再添加电脑一起混战，最多 8 辆坦克。</p>
+    <button class="big ghost" data-go="menu">返回</button>
+  </div>
+</section>
+
+<div id="overlay" class="hidden"><div class="card" id="overlayCard"></div></div>
+
+<script src="engine.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

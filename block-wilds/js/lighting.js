@@ -1,0 +1,73 @@
+(() => {
+  const BW=16, {W,H}=G.C;
+  let buckets=new Map(),mask,mc;
+  G.rebuildLights=()=>{
+    buckets=new Map();
+    for(let i=0;i<G.world.obj.length;i++)if(G.OBJECTS[G.world.obj[i]]?.light)G.updateLightCell(i);
+  };
+  G.updateLightCell=i=>{
+    const x=i%W,y=i/W|0,key=(y/BW|0)*(W/BW)+(x/BW|0);
+    const o=G.OBJECTS[G.world.obj[i]];
+    if(!o?.light){buckets.get(key)?.delete(i);return;}
+    if(!buckets.has(key))buckets.set(key,new Map());
+    buckets.get(key).set(i,{x:x+.5,y:y+.5,r:o.light,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
+  };
+  function nearby(x0,y0,x1,y1,visit){
+    const bx0=Math.max(0,Math.floor(x0/BW)), by0=Math.max(0,Math.floor(y0/BW));
+    const bx1=Math.min(W/BW-1,Math.floor(x1/BW)), by1=Math.min(H/BW-1,Math.floor(y1/BW));
+    for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){
+      const bucket=buckets.get(y*(W/BW)+x);
+      if(bucket)for(const l of bucket.values())if(l.x>=x0&&l.x<=x1&&l.y>=y0&&l.y<=y1)visit(l);
+    }
+  }
+  function heldLight(){
+    const p=G.player,key=p.inv[p.selected]?.id;
+    if(G.dead||!(key==='torch'||key==='lantern'))return null;
+    return {x:p.x,y:p.y,r:key==='torch'?4:5,cold:key==='lantern',flicker:key==='torch',phase:0};
+  }
+  G.lightAt=(x,y)=>{
+    let value=0;
+    const check=l=>{value=Math.max(value,1-Math.hypot(x-l.x,y-l.y)/l.r);};
+    nearby(x-8,y-8,x+8,y+8,check);
+    const held=heldLight();if(held)check(held);
+    return value;
+  };
+  G.darkness=(time=G.time)=>time<360?0:time<390?(time-360)/30*.88:time<570?.88:(600-time)/30*.88;
+  G.isNight=()=>G.time>=390&&G.time<570;
+  G.updateTime=dt=>{
+    const old=G.time;G.time+=dt;
+    if(old<360&&G.time>=360){G.note('天快黑了，点起火把！');G.sound('dusk');}
+    if(G.time>=600){G.time-=600;G.day++;G.note('天亮了');}
+  };
+  function circle(c,x,y,r,center){
+    const gradient=c.createRadialGradient(x,y,0,x,y,r);
+    gradient.addColorStop(0,center);gradient.addColorStop(1,'transparent');
+    c.fillStyle=gradient;c.fillRect(x-r,y-r,r*2,r*2);
+  }
+  G.drawLighting=ctx=>{
+    const {width,height,left,top,tile,dpr}=G.view, dark=G.darkness();
+    if(!dark)return;
+    const w=Math.max(1,Math.ceil(width*dpr/4)),h=Math.max(1,Math.ceil(height*dpr/4));
+    if(!mask||mask.width!==w||mask.height!==h){mask=G.canvas(w,h);mc=mask.getContext('2d');}
+    mc.resetTransform();
+    mc.globalCompositeOperation='source-over';mc.clearRect(0,0,w,h);
+    mc.fillStyle='rgba(8,10,30,'+dark+')';mc.fillRect(0,0,w,h);
+    mc.globalCompositeOperation='destination-out';
+    mc.setTransform(w/width,0,0,h/height,0,0);
+    const visible=[];
+    nearby(left/tile-9,top/tile-9,(left+width)/tile+9,(top+height)/tile+9,l=>visible.push(l));
+    if(!G.titleMode&&!G.dead){
+      const held=heldLight();if(held)visible.push(held);
+      circle(mc,G.player.x*tile-left,G.player.y*tile-top,1.6*tile,'#ffffff80');
+    }
+    const shimmer=l=>l.r*(l.flicker?1+Math.sin(G.visualTime*12+l.phase)*.05:1)*tile;
+    for(const l of visible)circle(mc,l.x*tile-left,l.y*tile-top,shimmer(l),'#fff');
+    ctx.imageSmoothingEnabled=true;ctx.drawImage(mask,0,0,width,height);ctx.imageSmoothingEnabled=false;
+    ctx.globalCompositeOperation='lighter';
+    for(const l of visible)circle(ctx,l.x*tile-left,l.y*tile-top,shimmer(l),
+      l.cold?'rgba(120,200,255,'+dark*.17+')':'rgba(255,150,60,'+dark*.20+')');
+    ctx.globalCompositeOperation='source-over';
+    if(G.time>=360&&G.time<390){ctx.fillStyle='rgba(255,120,40,'+Math.sin((G.time-360)/30*Math.PI)*.15+')';ctx.fillRect(0,0,width,height);}
+    if(G.time>=570){ctx.fillStyle='rgba(255,190,140,'+Math.sin((G.time-570)/30*Math.PI)*.10+')';ctx.fillRect(0,0,width,height);}
+  };
+})();

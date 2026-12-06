@@ -1,0 +1,31 @@
+(() => {
+  const input=G.input={keys:new Set(),press:new Set(),x:0,y:0,left:false,right:false,wheel:0,mouseAt:-Infinity,serial:0};
+  const canvas=document.querySelector('#game');
+  const controls=/^(Key[WASDEQM]|Arrow(Up|Down|Left|Right)|Digit[1-9]|Escape)$/;
+  window.addEventListener('keydown',event=>{
+    if(event.target instanceof HTMLInputElement&&event.code!=='Escape')return;
+    if(!controls.test(event.code))return;
+    event.preventDefault();
+    if(!input.keys.has(event.code))input.press.add(event.code);
+    input.keys.add(event.code);
+  });
+  window.addEventListener('keyup',event=>input.keys.delete(event.code));
+  window.addEventListener('pointermove',event=>{
+    if(input.x!==event.clientX||input.y!==event.clientY)input.mouseAt=G.clock;
+    input.x=event.clientX;input.y=event.clientY;G.updateHand?.();
+  });
+  canvas.addEventListener('pointerdown',event=>{
+    input.x=event.clientX;input.y=event.clientY;
+    if(event.button===0){input.left=true;input.serial++;}
+    if(event.button===2)input.right=true;
+  });
+  window.addEventListener('pointerup',event=>{if(event.button===0)input.left=false;});
+  window.addEventListener('blur',()=>{input.keys.clear();input.press.clear();input.left=input.right=false;});
+  document.addEventListener('contextmenu',event=>event.preventDefault());
+  window.addEventListener('wheel',event=>{
+    const list=event.target.closest('.recipe-list,.panel');
+    if(list&&event.target!==canvas)return;
+    event.preventDefault();
+    if(event.target===canvas)input.wheel+=Math.sign(event.deltaY);
+  },{passive:false});
+})();
