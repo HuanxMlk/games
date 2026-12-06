@@ -8,15 +8,31 @@
     }
     return found;
   };
-  G.unlocks=r=>Object.keys(r.ingredients).some(id=>G.player.seen.has(id));
+  const group=(id,value)=>G.ITEM_GROUPS[id]?.has(value)??id===value;
+  G.ingredientDef=id=>G.ITEM_GROUPS[id]??G.ITEMS[id];
+  G.countIngredient=id=>G.player.inv.reduce((sum,s)=>sum+(s&&group(id,s.id)?s.count:0),0);
+  const removeIngredient=(id,count)=>{
+    if(!G.ITEM_GROUPS[id]){G.remove(id,count);return;}
+    for(let i=0;i<G.player.inv.length&&count>0;i++){
+      const s=G.player.inv[i];
+      if(!s||!group(id,s.id))continue;
+      const n=Math.min(s.count,count);
+      s.count-=n;count-=n;if(!s.count)G.player.inv[i]=null;
+    }
+    G.inventoryChanged();
+  };
+  for(const recipe of G.RECIPES)if(recipe.ingredients.coal){
+    recipe.ingredients.fuel=recipe.ingredients.coal;delete recipe.ingredients.coal;
+  }
+  G.unlocks=r=>Object.keys(r.ingredients).some(id=>[...G.player.seen].some(key=>group(id,key)));
   G.canCraft=(r,stations=G.stations())=>
-    (!r.station||stations.has(r.station))&&Object.entries(r.ingredients).every(([id,n])=>G.count(id)>=n);
+    (!r.station||stations.has(r.station))&&Object.entries(r.ingredients).every(([id,n])=>G.countIngredient(id)>=n);
   G.craft=(r,times=1)=>{
     if(!G.unlocks(r))return 0;
     let made=0;
     const stations=G.stations();
     while(made<times&&G.canCraft(r,stations)){
-      for(const [id,n] of Object.entries(r.ingredients))G.remove(id,n);
+      for(const [id,n] of Object.entries(r.ingredients))removeIngredient(id,n);
       G.giveOrDrop(G.stack(r.id,r.count));
       made++;
     }
@@ -25,6 +41,9 @@
       const p=G.player;
       if(G.ITEMS[r.id].tool?.tier>1&&!p.crafted.has(r.id))G.banner={text:'获得：'+G.ITEMS[r.id].name+'！',until:G.clock+2};
       p.crafted.add(r.id);
+      if(G.ITEMS[r.id].dish){
+        p.stats.dishes??={};p.stats.dishes[r.id]=(p.stats.dishes[r.id]||0)+made;
+      }
     }
     return made;
   };

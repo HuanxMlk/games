@@ -10,7 +10,7 @@
   G.pointTarget=(screenX,screenY)=>{
     const {left,top,tile}=G.view,x=(screenX+left)/tile,y=(screenY+top)/tile;
     const t=G.cellTarget(Math.floor(x),Math.floor(y));
-    t.mob=G.mobs.find(m=>m.hp>0&&Math.hypot(x-m.x,y-m.y)<=m.radius+.12);
+    t.mob=[...G.mobs,...G.animals].find(m=>(m.tame||m.hp>0)&&Math.hypot(x-m.x,y-m.y)<=m.radius+.12);
     return t;
   };
   G.updatePlayer=dt=>{
@@ -80,6 +80,10 @@
     const state=G.world.objData.get(t.i);
     const x=t.x+.5,y=t.y+.5;
     G.rollDrops(o.drops,x,y);
+    if(o.key==='tallgrass'&&G.world.ground[t.i]===G.groundId.meadow&&Math.random()<.06)
+      G.drop(G.stack('carrot'),x,y);
+    if(o.key==='wild_hive'&&G.difficultyRules().night)
+      for(let k=0;k<3;k++)G.createMob('bees',x+Math.sin(k)*.4,y+Math.cos(k)*.4);
     if(o.key==='bush'&&!(state?.ripeAt>G.worldTime))G.drop(G.stack('berry',2),x,y);
     if(o.capacity)for(const s of state?.items||[])if(s)G.drop(s,x,y);
     if(o.key==='flower')G.drop(G.stack(G.flowerItems[state?.c??0]),x,y);
@@ -123,14 +127,14 @@
       G.world.objData.set(t.i,{ripeAt:G.worldTime+120});
       G.giveOrDrop(G.stack('berry',2));G.note('+2 浆果');G.sound('pickup');return;
     }
-    if(G.buildingInteract(t,def))return;
+    if(t.mob&&G.animalInteract(t.mob,def)||G.farmInteract(t,def)||G.buildingInteract(t,def))return;
     if(id===18){G.useBed?.(t);return;}
     if(def?.kind==='place'||def?.kind==='floor'){place(t,def);return;}
     if(def)G.useItem?.(def,dt);
   };
   G.dropInFront=stack=>{
     const p=G.player,[dx,dy]=G.directions[p.facing];
-    G.drop(stack,p.x,p.y,{angle:Math.atan2(dy,dx),force:1.5,delay:1});
+    G.drop(stack,p.x,p.y,{angle:Math.atan2(dy,dx),force:1.5,delay:1,laid:stack.id==='egg'&&G.lightAt(p.x,p.y)>.28});
   };
   G.dropSelected=()=>{
     const s=G.player.inv[G.player.selected];
@@ -140,7 +144,8 @@
   G.workTarget=(t,dt)=>{
     const p=G.player;
     if(p.guarding||p.windup){p.mine=null;return;}
-    if(t.mob){p.mine=null;G.melee(t);return;}
+    if(t.mob){p.mine=null;if(!t.mob.tame)G.melee(t);return;}
+    if(G.farmInteract(t,held(),true)){p.mine=null;return;}
     if(!G.useLandTool(t,dt)){
       if(harvest(t))mine(t,dt);
       else{p.mine=null;G.melee(t,true);}
@@ -148,18 +153,24 @@
   };
   G.playerActions=dt=>{
     const input=G.input,p=G.player;
-    const t=G.target();
+    const t=G.target(),left=input.left||input.tapLeft;
+    input.tapLeft=false;
     for(let n=1;n<=9;n++)if(input.press.delete('Digit'+n))G.select(n-1);
     if(input.press.delete('Tab'))G.toggleHotbar();
     if(input.wheel){G.select(p.selected+Math.sign(input.wheel));input.wheel=0;}
     if(input.press.delete('KeyQ'))G.dropSelected();
     const def=held();
-    if(def?.ranged)G.chargeShot(t,input.left);
+    if(p.fishing){
+      if(input.serial!==p.fishing.serial){p.fishing.serial=input.serial;G.fishAct();}
+      if(input.right){input.right=false;G.stopFishing('收起了鱼竿');}
+      p.mine=null;return;
+    }
+    if(def?.ranged)G.chargeShot(t,left);
     else p.charge=null;
     if(input.right){
       input.right=false;input.buildCell=t;
       if(def?.throwable)G.throwHeld(t.x+.5,t.y+.5);
-      else G.interact(t,dt);
+      else if(!G.startFishing(t,def))G.interact(t,dt);
     }else if(input.rightHeld&&input.buildCell&&t.i!==input.buildCell.i){
       const def=held(),previous=input.buildCell;
       input.buildCell=t;
@@ -168,7 +179,7 @@
         if(cell.i!==previous.i&&G.canPlace(cell,def))place(cell,def);
       });
     }
-    if(G.blockPlayer||G.sleepUntil||!input.left||def?.ranged||def?.throwable){p.mine=null;return;}
+    if(G.blockPlayer||G.sleepUntil||!left||def?.ranged||def?.throwable){p.mine=null;return;}
     G.workTarget(t,dt);
   };
 })();
@@ -180,7 +191,7 @@
     p.hp=G.clamp(p.hp+amount,0,p.maxHp);
     if(p.hp>before)G.floatText?.(p.x,p.y,'+'+(p.hp-before).toFixed(1).replace(/\.0$/,''),'#a2e67e');
   };
-  G.useItem=def=>{
+  G.useItem=(def,confirmed=false)=>{
     const p=G.player;
     if(def.kind==='upgrade'){
       const n=def.id==='star_heart'?10:5;
@@ -188,11 +199,26 @@
       G.consumeSelected();G.sound('goal');G.note('生命上限 '+p.maxHp);return;
     }
     if(def.kind==='food'){
-      if(p.food>=C.MAX_FOOD&&!def.mana){G.note('吃不下了');return;}
+      if(def.fish&&def.sell>=60&&!confirmed){
+        const {button,panel}=G.menuUI,close=G.panels.closePanel;
+        panel('confirm','这条鱼能卖 '+def.sell+' 金币，确定吃吗？',close)
+          .append(button('吃掉',()=>{close();if(G.heldItem()===def)G.useItem(def,true);}),button('取消',close));
+        return;
+      }
+      if(p.food>=C.MAX_FOOD&&!def.mana&&!def.buff&&!def.cleanse){G.note('吃不下了');return;}
       const before=p.food;p.food=Math.min(C.MAX_FOOD,p.food+def.food);
       G.floatText?.(p.x,p.y,'+'+(p.food-before)+' 饱食','#a2e67e');
       if(def.heal)changeHp(def.heal);
       if(def.mana){p.maxMana||=20;p.mana=Math.min(p.maxMana,p.mana+def.mana);}
+      if(def.cleanse)delete p.status[def.cleanse];
+      if(def.buff){
+        if(p.foodBuff)delete p.status[p.foodBuff];
+        G.applyStatus(p,...def.buff);p.foodBuff=def.buff[0];
+      }
+      if(def.foodStatus){
+        const [key,time,stacks,chance]=def.foodStatus;
+        if(Math.random()<chance)G.applyStatus(p,key,time,stacks);
+      }
       G.consumeSelected();G.sound('pickup');
     }else if(def.kind==='heal'&&!p.bandage){
       if(p.hp>=p.maxHp){G.note('血量已满');return;}
@@ -299,7 +325,7 @@
     const p=G.player;p.stats.playTime+=dt;
     if(G.sleepUntil){
       if(G.sleepUntil<=G.clock){
-        G.sleepUntil=0;G.worldTime+=C.DAY_LENGTH-G.time;G.time=0;G.day++;G.refreshDriftwood?.();p.food=Math.max(0,p.food-4);
+        G.sleepUntil=0;G.worldTime+=C.DAY_LENGTH-G.time;G.time=0;G.day++;G.dawn();p.food=Math.max(0,p.food-4);
         if(p.sleepBed){
           p.hp=p.maxHp;
           const level=p.sleepBed.level;

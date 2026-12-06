@@ -78,7 +78,7 @@
   };
   G.equipmentDamage=(amount,source)=>{
     const p=G.player;
-    let reduction=G.hasStatus(p,'toughness')?.15:0;
+    let reduction=G.hasStatus(p,'toughness')?G.statusData.toughness.armor:0;
     if(G.hasStatus(p,'armor_break'))amount*=1.3;
     if(G.hasStatus(p,'feast'))reduction+=.10;
     for(const slot of ['head','body']){
@@ -148,7 +148,7 @@
       p.roll||p.rollAt>G.clock||p.boat||!G.statusMove(p))return false;
     const [fx,fy]=G.directions[p.facing],x=direction?.x??fx,y=direction?.y??fy;
     const len=Math.hypot(x,y)||1;
-    G.cancelTouchGestures?.();
+    G.cancelTouchGestures?.();G.stopFishing();
     p.roll={until:G.clock+.35,x:x/len,y:y/len,trail:[]};
     p.lastRollAt=G.clock;p.rollAt=G.clock+.8;p.guarding=false;
     p.mine=p.bandage=p.windup=p.charge=p.seated=null;
@@ -158,7 +158,7 @@
   G.rollInvulnerable=()=>G.player.lastRollAt+.25>G.clock;
   G.updateCombat=(dt,dx,dy)=>{
     const p=G.player,input=G.input;
-    if(input.press.delete('Space'))G.startRoll(dx||dy?{x:dx,y:dy}:null);
+    if(input.press.delete('Space')&&!G.fishAct())G.startRoll(dx||dy?{x:dx,y:dy}:null);
     G.setGuard(G.touchMode?G.touchGuard:input.keys.has('ShiftLeft')||input.keys.has('ShiftRight'));
     if(p.roll&&G.clock>=p.roll.until)p.roll=null;
     if(p.roll){

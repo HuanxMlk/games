@@ -144,7 +144,7 @@
     if(G.canMove(entity.x+dx,entity.y,r,actor))entity.x+=dx;
     if(G.canMove(entity.x,entity.y+dy,r,actor))entity.y+=dy;
   };
-  G.occupied=(x,y)=>[G.player,...G.mobs].some(e=>{
+  G.occupied=(x,y)=>[G.player,...G.mobs,...G.animals].some(e=>{
     const r=e.radius||G.C.PLAYER_RADIUS;
     return e.x+r>x&&e.x-r<x+1&&e.y+r>y&&e.y-r<y+1;
   });

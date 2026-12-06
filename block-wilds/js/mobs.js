@@ -11,11 +11,22 @@
       shotAt:G.clock+2.5,attackAt:G.clock,shellUntil:0,dirAt:0,dir:0,fleeUntil:0,flashUntil:0};
     G.mobs.push(mob);return mob;
   };
+  G.spawnNear=(key,radius)=>{
+    const p=G.player,def=G.MOBS[key];if(!def)return null;
+    for(let i=0;i<32;i++){
+      const angle=(i+Math.random())*Math.PI/16,x=p.x+Math.cos(angle)*radius,y=p.y+Math.sin(angle)*radius;
+      if(G.canMove(x,y,def.radius,key==='watcher'?'fly':'mob'))return G.createMob(key,x,y);
+    }
+    return null;
+  };
   function spawn(){
     if(G.currentRegion!=='main')return;
     const rules=G.difficultyRules();
     const p=G.player,view=G.view,counts={fluffbun:0,rockshell:0,night:0};
-    for(const m of G.mobs)counts[m.key==='fluffbun'||m.key==='rockshell'?m.key:'night']++;
+    for(const m of G.mobs){
+      const key=G.ANIMALS[m.key]||m.key==='rockshell'?m.key:'night';
+      counts[key]=(counts[key]||0)+1;
+    }
     for(let n=0;n<10;n++){
       const angle=Math.random()*Math.PI*2,r=12+Math.random()*12;
       const x=Math.floor(p.x+Math.cos(angle)*r),y=Math.floor(p.y+Math.sin(angle)*r);
@@ -28,7 +39,10 @@
       if(rules.night&&g===6&&counts.rockshell<4)key='rockshell';
       else if(G.time<570&&G.darkness()>=.6&&counts.night<Math.ceil(Math.min(4+2*G.day,16)*rules.night)+rules.extra)
         key=G.day>=2&&Math.random()<.35?'watcher':'gloomblob';
-      else if(G.time<360&&(g===3||g===4)&&counts.fluffbun<8)key='fluffbun';
+      else if(G.time<360){
+        if(Math.random()<.55)key=G.spawnFarmAnimal(g,counts);
+        if(!key&&(g===3||g===4||g===G.groundId.meadow)&&counts.fluffbun<8)key='fluffbun';
+      }
       if(key){G.createMob(key,x+.5,y+.5);return;}
     }
   }
@@ -92,7 +106,13 @@
   function behavior(m,d,dt){
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y;
     if(def.wallDamage&&G.wallAttack(m,dt,move))return;
-    if(m.key==='fluffbun'){
+    if(m.key==='night_rat'){G.ratBehavior(m,dt);return;}
+    if(m.key==='bees'){
+      if(d<.65&&m.attackAt<=G.clock){m.attackAt=G.clock+.9;G.damagePlayer(def.damage,m);}
+      else move(m,dx,dy,def.speed,dt,false,true);
+      return;
+    }
+    if(G.ANIMALS[m.key]){
       if(d<4){m.fleeUntil=G.clock+2;m.dir=Math.atan2(-dy,-dx);m.dirAt=m.fleeUntil;}
       const fleeing=m.fleeUntil>G.clock, [x,y]=wander(m);
       move(m,x,y,fleeing?def.speed:1,dt);return;
@@ -136,7 +156,7 @@
     G.burst?.(m.x,m.y,'#c1a3cc',7,'smoke');G.sound('mob');
   }
   G.attackMob=(m,amount,{elem='physical',quiet=false,knockback=.6,crit=false}={})=>{
-    if(!m||m.hp<=0)return 0;
+    if(!m||m.tame||m.hp<=0)return 0;
     const def=G.MOBS[m.key];
     amount*=m.elem?.[elem]??def.elem?.[elem]??1;
     if(G.hasStatus(m,'armor_break'))amount*=1.3;

@@ -47,7 +47,7 @@
     if(G.player){G.player.charge=null;G.player.guarding=false;}
     G.input.rightHeld=false;
     clearPack();
-    mode=modeName;overlay.dataset.mode=mode;overlay.hidden=false;G.blockPlayer=mode!=='map';G.input.left=G.input.right=false;
+    mode=modeName;overlay.dataset.mode=mode;overlay.hidden=false;G.blockPlayer=mode!=='map';G.input.left=G.input.tapLeft=G.input.right=false;
     const node=element('section','panel '+modeName);
     const heading=element('div','panel-head');heading.append(element('h2','',title));
     if(close)heading.append(button('关闭',close));
@@ -69,7 +69,7 @@
   }
   function closePanel(){
     restoreHand();clearPack();mode='';chest=null;station=null;overlay.hidden=true;G.blockPlayer=false;
-    G.input.left=G.input.right=false;
+    G.input.left=G.input.tapLeft=G.input.right=false;
   }
   function description(s){
     const d=G.ITEMS[s.id], max=d.tool?.dur??d.dur;
@@ -197,8 +197,9 @@
       result.append(icon(r.id,'recipe-icon'),document.createTextNode(name+' ×'+r.count));
       const ingredients=Object.entries(r.ingredients).map(([id,n])=>{
         const ingredient=element('span');
-        ingredient.dataset.itemTip=description(G.stack(id)).join('\n');
-        ingredient.append(icon(id,'recipe-icon'),document.createTextNode('×'+n));
+        const def=G.ingredientDef(id);
+        ingredient.dataset.itemTip=def.has?def.name:description(G.stack(id)).join('\n');
+        ingredient.append(icon(def.has?def.icon:id,'recipe-icon'),document.createTextNode('×'+n));
         materials.append(ingredient);
         return {ingredient,id,n};
       });
@@ -214,7 +215,7 @@
     return ()=>{
       const stations=G.stations();
       for(const tab of tabButtons)tab.classList.toggle('active',tab.textContent===category);
-      const keys=['workbench','furnace','campfire',...['anvil','loom','alchemy','starforge'].filter(key=>stations.has(key)||G.player.seen.has(key))];
+      const keys=['workbench','furnace','campfire',...['anvil','loom','cookpot','alchemy','starforge'].filter(key=>stations.has(key)||G.player.seen.has(key))];
       stationLine.textContent='附近：'+keys
         .map(key=>G.ITEMS[key].name+' '+(stations.has(key)?'✓':'✗')).join('　');
       let visible=false;
@@ -225,7 +226,7 @@
         const available=G.canCraft(r,stations);
         row.setAttribute('aria-disabled',String(!available));
         row.tabIndex=available?0:-1;
-        for(const {ingredient,id,n} of ingredients)ingredient.classList.toggle('missing',G.count(id)<n);
+        for(const {ingredient,id,n} of ingredients)ingredient.classList.toggle('missing',G.countIngredient(id)<n);
         if(badge)badge.textContent=(stations.has(r.station)?'':'需要靠近')+G.ITEMS[r.station].name;
       }
       empty.hidden=visible;

@@ -55,6 +55,15 @@
       if(i%W&&!G.world.obj[i-1])ctx.fillRect(sx-2*z,sy,2*z,tile);
       if(i%W<W-1&&!G.world.obj[i+1])ctx.fillRect(sx+tile,sy,2*z,tile);
     }
+    if(id===G.objectId.crop&&G.CROPS[state?.crop]){
+      const stage=G.cropStage(state);
+      sprite('crop:'+state.crop+':'+(state.wilted?4:stage),sx,sy);
+      if(stage===3&&!state.wilted&&Math.floor(G.visualTime*4+i)%12===0){
+        ctx.fillStyle='#fff2ba';ctx.fillRect(sx+7*z,sy+3*z,z*2,z*2);
+      }
+      return;
+    }
+    if(id===G.objectId.beehive&&state?.honey)f=1;
     const offset=o.shape==='altar'?tile:o.shape==='wreck'?tile*.5:0;
     sprite('o'+id+':'+f,sx-offset,sy-(o.shape==='wreck'?tile*.25:offset));
     if(o.hp||o.shape==='table')drawJoins(i,o,sx,sy,tile);
@@ -146,11 +155,14 @@
       }
       return;
     }
-    let f=Math.floor(G.visualTime*8+e.phase)%3,offset=0;
+    let f=Math.floor(G.visualTime*8+(e.phase??0))%3,offset=0;
     if(e.key==='watcher'){f=e.shotAt-G.clock<=.5?2:f%2;offset=6+Math.sin(G.visualTime*5)*3;}
     if(e.key==='gloomblob')offset=Math.sin(G.clamp((G.clock-e.hopAt)/.35,0,1)*Math.PI)*8;
     if(e.key==='rockshell')f=e.shellUntil>G.clock?2:f%2;
-    sprite(e.key+':'+f,x-tile/2,y-tile*.65-offset);
+    const scale=e.grownAt?.6:1;
+    sprite(e.key+':'+f,x-tile*scale/2,y-tile*.65*scale-offset,scale);
+    if(e.tame){ctx.fillStyle='#94ea92';ctx.fillRect(x-3,y+2,6,3);}
+    if(e.birthAt>G.worldTime){ctx.fillStyle='#f48ba7';ctx.fillRect(x-2,y-tile*.72,4,3);}
     if(e.flashUntil>G.clock){
       ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.75;
       sprite(e.key+':'+f,x-tile/2,y-tile*.65-offset);
@@ -213,6 +225,7 @@
       if(!G.dead)add(p,'player');
       for(const e of G.drops)add(e,'drop');
       for(const e of G.mobs)add(e,'mob');
+      for(const e of G.animals)add(e,'mob');
       for(const e of G.projectiles)add(e,'projectile');
     }
     const trees=[];
@@ -272,7 +285,7 @@
       touchOutline(G.touchActionTarget,false);
       touchOutline(G.touchOrder?.target,true);
     }
-    G.drawHud?.(ctx,dt);
+    G.drawFishing(ctx);G.drawHud?.(ctx,dt);
   };
 })();
 

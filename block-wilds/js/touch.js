@@ -92,7 +92,7 @@
     if(enabled===G.touchMode)return;
     G.touchMode=enabled;
     document.documentElement.classList.toggle('touch-mode',enabled);
-    G.input.left=G.input.right=false;G.input.wheel=0;
+    G.input.left=G.input.tapLeft=G.input.right=false;G.input.wheel=0;
     if(enabled){G.input.keys.clear();G.input.press.clear();}
     else G.cancelTouchGestures();
     G.resizeGame();
@@ -115,7 +115,10 @@
   const canHoldPlace=def=>def?.kind==='place'||def?.kind==='floor';
   const canHoldUse=def=>def?.kind==='food'||def?.kind==='heal'||def?.kind==='upgrade';
   const objectAt=t=>G.world.obj[t.i];
-  const actionLabel=t=>G.tileWork(t)||actionLabels[G.OBJECTS[objectAt(t)]?.key];
+  const actionLabel=t=>{
+    const farm=G.farmHint(t);
+    return G.tileWork(t)||(['收获','浇水','装水'].includes(farm)?farm:'')||actionLabels[G.OBJECTS[objectAt(t)]?.key];
+  };
   const ripeBush=t=>objectAt(t)===bush&&(G.world.objData.get(t.i)?.ripeAt??0)<=G.worldTime;
   const natural=t=>t.inside&&(Boolean(actionLabel(t))||ripeBush(t));
   const cellDistance=t=>Math.hypot(t.x+.5-G.player.x,t.y+.5-G.player.y);
@@ -130,6 +133,11 @@
     shield.node.hidden=!G.ITEMS[p.equip.off?.id]?.block;
     shield.node.classList.toggle('pressed',!!p.guarding);
     roll.node.disabled=!!p.roll||G.clock<p.rollAt;
+    if(p.fishing){
+      setLabel(action,p.fishing.stage==='game'?'点！':p.fishing.stage==='bite'?'咬钩！':'收杆');
+      setIcon(action,p.fishing.rod);action.node.classList.toggle('danger',p.fishing.stage==='bite');
+      action.node.classList.remove('idle');item.node.hidden=true;return;
+    }
     const enemy=nearestMob(true);
     const target=G.touchActionTarget=working===null?chooseAction(enemy):actionLock(enemy);
     const picking=target&&!target.mob&&ripeBush(target);
@@ -176,7 +184,7 @@
     }
     return target||fallback;
   }
-  function live(mob){return mob.hp>0&&G.mobs.includes(mob);}
+  function live(mob){return mob.tame?G.animals.includes(mob):mob.hp>0&&G.mobs.includes(mob);}
   function actionLock(enemy){
     if(enemy&&!hostile(locked?.mob))return {mob:enemy};
     if(locked?.mob){
@@ -220,8 +228,8 @@
     const {left,top,tile}=G.view;
     const x=(screenX+left)/tile,y=(screenY+top)/tile;
     let mob=null,range=.6;
-    for(const candidate of G.mobs){
-      if(candidate.hp<=0)continue;
+    for(const candidate of [...G.mobs,...G.animals]){
+      if(!candidate.tame&&candidate.hp<=0)continue;
       const d=Math.hypot(x-candidate.x,y-candidate.y);
       if(d<=range){mob=candidate;range=d;}
     }
@@ -244,7 +252,11 @@
   function issueTap(screenX,screenY){
     cancelOrder();G.touchFeedback=null;
     if(joystick?.moving)return;
+    if(G.fishAct())return;
     const t=point(screenX,screenY),held=G.heldItem();
+    if(t.mob&&G.animalHint(t.mob,held)){startOrder('animal',t,held.id);return;}
+    if(t.mob?.tame){feedback(t,'拿饲料来喂食');return;}
+    if(G.fishingWater(t,held)){startOrder('fish',t,held.id);return;}
     if(held?.throwable&&(t.mob||t.inside)){startOrder('throw',t,held.id);return;}
     if(t.mob){startOrder(held?.ranged?'shot':'attack',t,held?.ranged?held.id:null);return;}
     if(!t.inside)return;
@@ -253,7 +265,7 @@
     if(canHoldUse(def)&&Math.hypot((screenX+left)/tile-p.x,(screenY+top)/tile-p.y)<=.5){
       G.useItem(def);return;
     }
-    if(G.buildingHint(t,def)){
+    if(G.farmHint(t,def)||G.buildingHint(t,def)){
       startOrder('interact',t);
     }else if(actionLabel(t)){
       const message=G.requirement(t);
@@ -311,7 +323,7 @@
     const dx=(entity?.x??t.x+.5)-p.x,dy=(entity?.y??t.y+.5)-p.y;
     const distance=Math.hypot(dx,dy);
     const walkToPoint=order.kind==='walk'||order.kind==='pickup';
-    const reach=walkToPoint?.3:order.kind==='shot'?9.7:order.kind==='throw'?G.throwRange-.1:
+    const reach=walkToPoint?.3:order.kind==='shot'?9.7:order.kind==='throw'?G.throwRange-.1:order.kind==='fish'?4.8:
       (t.mob?G.meleeReach():REACH)-.3;
     return {x:dx/(distance||1),y:dy/(distance||1),moving:distance>reach};
   }
@@ -350,6 +362,12 @@
       else if(G.heldItem().ranged.mp&&G.player.mana<G.heldItem().ranged.mp&&G.player.ammoNote>G.clock)cancelOrder();
       return;
     }
+    if(order.kind==='animal'){
+      G.animalInteract(t.mob);cancelOrder();return;
+    }
+    if(order.kind==='fish'){
+      G.startFishing(t);cancelOrder();return;
+    }
     if(order.kind==='throw'){
       G.throwHeld(t.mob?.x??t.x+.5,t.mob?.y??t.y+.5);cancelOrder();return;
     }
@@ -377,7 +395,12 @@
       return;
     }
     cancelOrder();
-    if(order.kind==='interact')G.interact(t,dt);
+    if(order.kind==='interact'){
+      const first=G.drops.length;
+      G.interact(t,dt);
+      const drops=G.drops.slice(first);
+      if(drops.length)G.touchOrder={kind:'pickup',drops,until:G.clock+3,stalledFor:0,progress:0};
+    }
     if(order.kind==='place'){
       const def=G.heldItem();
       if(G.canPlace(t,def))G.place(t,def);
@@ -403,6 +426,10 @@
     lockAction(actionLock(nearestMob(true)));
     if(locked){
       if(G.heldItem()?.ranged){if(locked.mob)G.chargeShot(locked,true,true);return;}
+      if(!locked.mob&&G.farmHint(locked)&&!G.tileWork(locked)){
+        if(G.clock>=nextBerryAt){G.farmInteract(locked);nextBerryAt=G.clock+.5;}
+        return;
+      }
       if(!locked.mob&&objectAt(locked)===bush){
         G.player.mine=null;
         if(G.clock+1e-8>=nextBerryAt){G.interact(locked,dt);nextBerryAt=G.clock+.4;}
@@ -457,6 +484,7 @@
   action.node.addEventListener('pointerdown',event=>{
     if(event.pointerType!=='touch'||working!==null||!active())return;
     event.preventDefault();
+    if(G.fishAct())return;
     cancelOrder();stopScene();G.touchFeedback=null;
     working=event.pointerId;G.input.serial++;lockAction(chooseAction(nearestMob(true)));
     action.node.classList.add('pressed');runAction(0);
@@ -497,6 +525,7 @@
     if(joystick?.id===id)moveStick(x,y);
     if(scene?.id===id){
       scene.x=x;scene.y=y;scene.moved||=Math.hypot(x-scene.startX,y-scene.startY)>=12;
+      if(G.player.fishing)return;
       if(scene.drawing)previewLine();
       else if(scene.held)aimHold();
     }

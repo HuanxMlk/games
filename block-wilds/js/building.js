@@ -22,13 +22,22 @@
     p.mine.progress+=dt/(action==='翻地'?.4:.5);
     if(p.mine.progress+1e-8<1)return true;
     const ground=G.world.ground[t.i];
-    if(action==='翻地')G.world.ground[t.i]=g.tilled;
+    if(action==='翻地'){
+      const size=G.heldItem().tilledSize??1,[dx,dy]=G.directions[G.player.facing];
+      for(let k=0;k<size;k++){
+        const a=size===9?k%3-1:size===3?dy*(k-1):0;
+        const b=size===9?Math.floor(k/3)-1:size===3?dx*(k-1):0;
+        const next=G.cellTarget(t.x+a,t.y+b);
+        if(G.tileWork(next)==='翻地')G.markTilled(next);
+      }
+    }
     else if(mineSoils.has(ground))G.world.ground[t.i]=g.path;
     else{
       const item=ground===g.snow?'snowball':ground===g.mud?'clay':'sand';
       if(item!=='clay'||Math.random()<.2)G.giveOrDrop(G.stack(item));
     }
-    G.setObject(t.i,0);G.wearTool();G.sound('break');p.mine=null;
+    if(action!=='翻地')G.setObject(t.i,0);
+    G.wearTool();G.sound('break');p.mine=null;
     return true;
   };
   G.isDamagedWall=t=>{
@@ -170,7 +179,8 @@
     return false;
   };
   G.initialBuildingState=(t,def,id)=>{
-    const object=G.OBJECTS[id];
+    const object=G.OBJECTS[id],life=G.lifeBuildingState(t,id);
+    if(life)return life;
     if(object.capacity)return {items:Array(object.capacity).fill(null)};
     if(def.variant!=null)return {c:def.variant,item:def.id};
     if(id===o.easel)return {p:Math.floor(G.hash2(t.x,t.y,G.seed)*6)};

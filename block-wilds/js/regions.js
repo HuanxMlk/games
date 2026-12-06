@@ -44,7 +44,7 @@
   function switchRegion(id,x,y,save){
     const first=!G.regions[id];
     const next=G.regions[id]??generate(id,G.seed^G.seedFor(id));
-    G.cancelTouchGestures?.();G.panels.closePanel();
+    G.cancelTouchGestures?.();G.stopFishing();G.panels.closePanel();
     G.world.lastVisit=G.worldTime;G.world.drops=G.drops;
     G.regions[id]=next;G.bindRegion(id,next);
     const elapsed=G.worldTime-next.lastVisit;
@@ -57,7 +57,7 @@
     [p.x,p.y]=G.regionArrival(next,x,y);p.mine=null;p.walking=false;
     G.view.x=p.x;G.view.y=p.y;
     G.rebuildRegion();G.tickWorld();G.explore();
-    G.resumeRegion?.(next,elapsed);G.onRegionEntered?.(id,first);
+    G.resumeLife(next,elapsed);G.resumeRegion?.(next,elapsed);G.onRegionEntered?.(id,first);
     G.banner={text:G.REGIONS[id].name,sub:first?'第一次到访':'',until:G.clock+2.5};
     if(save)G.saveGame();
   }

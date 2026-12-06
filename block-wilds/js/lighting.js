@@ -40,7 +40,7 @@
     const old=G.time;G.time+=dt;
     if(old<330&&G.time>=330)G.note('太阳快落山了，准备火把和住处');
     if(old<360&&G.time>=360){G.note('天快黑了，点起火把！');G.sound('dusk');}
-    if(G.time>=600){G.time-=600;G.day++;G.refreshDriftwood?.();G.note('天亮了');}
+    if(G.time>=600){G.time-=600;G.day++;G.dawn();G.note('天亮了');}
   };
   function circle(c,x,y,r,center){
     const gradient=c.createRadialGradient(x,y,0,x,y,r);

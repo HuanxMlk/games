@@ -44,7 +44,7 @@
       throw Error('物品数据无效');
     const d=G.ITEMS[s[0]],max=d.tool?.dur??d.dur;
     if(s[2]!=null&&!Number.isFinite(s[2]))throw Error('耐久数据无效');
-    return G.stack(s[0],s[1],max?G.clamp(s[2]??max,1,max):null);
+    return G.stack(s[0],s[1],max?G.clamp(s[2]??max,d.water?0:1,max):null);
   }
   const number=(v,fallback=0)=>Number.isFinite(v)?v:fallback;
   const array=value=>Array.isArray(value)?value:[];
@@ -54,8 +54,8 @@
   function packRegion(w,drops){
     return {w:w.w,h:w.h,seed:w.seed,spawn:w.spawn,ground:encode(w.ground),obj:encode(w.obj),
       explored:encode(w.explored),bridges:[...w.bridges],objData:Object.fromEntries(w.objData),
-      drops:drops.map(d=>[...packed(d.stack),d.x,d.y,d.expiresAt,!!d.mobDrop]),
-      boats:w.boats,animals:w.animals,lastVisit:w.lastVisit,lastSail:w.lastSail,structures:w.structures};
+      drops:drops.map(d=>[...packed(d.stack),d.x,d.y,d.expiresAt,!!d.mobDrop,!!d.laid]),
+      boats:w.boats,animals:w.animals,lastVisit:w.lastVisit,lastSail:w.lastSail,structures:w.structures,ratNight:w.ratNight};
   }
   function unpackRegion(id,s,time){
     const def=G.REGIONS[id],{w,h}=def;
@@ -64,7 +64,7 @@
     const world={w,h,seed:number(s.seed),spawn:s.spawn,
       ground:decode(s.ground,G.GROUNDS,size),obj:decode(s.obj,G.OBJECTS,size),
       ...G.regionState(w,h),lastVisit:G.clamp(number(s.lastVisit,time),0,time),
-      lastSail:validPoint(s.lastSail,def)?s.lastSail:null,structures:s.structures};
+      lastSail:validPoint(s.lastSail,def)?s.lastSail:null,structures:s.structures,ratNight:s.ratNight};
     if(s.explored!=null)world.explored=decode(s.explored,[0,1],size);
     for(const i of array(s.bridges)){
       if(!validCell(i,size))throw Error('桥梁数据无效');
@@ -80,10 +80,10 @@
       }
       world.objData.set(i,value);
     }
-    for(const [item,count,dur,x,y,expiresAt,mobDrop] of array(s.drops)){
+    for(const [item,count,dur,x,y,expiresAt,mobDrop,laid] of array(s.drops)){
       if(!validPoint([x,y],def)||!Number.isFinite(expiresAt))throw Error('掉落物无效');
       if(expiresAt>time)world.drops.push({stack:unpack([item,count,dur]),x,y,expiresAt,
-        age:G.clamp(300-(expiresAt-time),0,300),delay:0,vx:0,vy:0,phase:0,mobDrop:!!mobDrop});
+        age:G.clamp(300-(expiresAt-time),0,300),delay:0,vx:0,vy:0,phase:0,mobDrop:!!mobDrop,laid:!!laid});
     }
     world.boats=array(s.boats);world.animals=array(s.animals);
     return world;
@@ -103,12 +103,12 @@
     const equip=Object.fromEntries(['head','body','acc1','acc2','off'].map(id=>[id,unpack(p.equip?.[id])]));
     const maxHp=G.clamp(number(p.maxHp,20),1,999),maxMana=Math.max(0,number(p.maxMana));
     const player={...G.makePlayer([p.x,p.y]),maxHp,hp:G.clamp(p.hp,0,maxHp),food:G.clamp(p.food,0,20),
-      maxMana,mana:G.clamp(number(p.mana),0,maxMana),heat:number(p.heat),coins:Math.max(0,number(p.coins)),
+      maxMana,mana:G.clamp(number(p.mana),0,maxMana+(maxMana&&equip.head?.id==='star_helmet'&&equip.body?.id==='star_armor'?10:0)),heat:number(p.heat),coins:Math.max(0,number(p.coins)),
       respawn,inv:p.inv.map(unpack),equip,seen:new Set(array(p.seen)),tutorial:G.clamp(number(p.tutorial),0,10),
       stats:{...record(p.stats),playTime:number(p.stats?.playTime),deaths:number(p.stats?.deaths)},
       placed:new Set(array(p.placed)),crafted:new Set(array(p.crafted)),collected:record(p.collected),
       distance:number(p.distance),foodDebt:number(p.foodDebt),selected:(p.hotbarRow===1?9:0)+G.clamp(number(p.selected)|0,0,17)%9,
-      hotbarRow:p.hotbarRow===1?1:0,comfort:p.comfort,charmDay:p.charmDay,status:G.loadStatuses(array(p.buffs),worldTime),pet:p.pet??null};
+      hotbarRow:p.hotbarRow===1?1:0,comfort:p.comfort,charmDay:p.charmDay,foodBuff:p.foodBuff,status:G.loadStatuses(array(p.buffs),worldTime),pet:p.pet??null};
     return {regions,player,worldTime};
   }
   function readIndex(){
@@ -178,7 +178,7 @@
         heat:p.heat,coins:p.coins,respawn:p.respawn,inv:inv.map(packed),
         equip:Object.fromEntries(Object.entries(p.equip).map(([id,item])=>[id,packed(item)])),hotbarRow:p.hotbarRow,
         seen:[...p.seen],tutorial:p.tutorial,stats:p.stats,placed:[...p.placed],crafted:[...p.crafted],
-        collected:p.collected,distance:p.distance,selected:p.selected,foodDebt:p.foodDebt,comfort:p.comfort,charmDay:p.charmDay,buffs:G.storeStatuses(p),pet:p.pet},
+        collected:p.collected,distance:p.distance,selected:p.selected,foodDebt:p.foodDebt,comfort:p.comfort,charmDay:p.charmDay,foodBuff:p.foodBuff,buffs:G.storeStatuses(p),pet:p.pet},
       ...G.extraSave?.()
     };
   }

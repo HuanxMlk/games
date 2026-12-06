@@ -9,7 +9,7 @@
     G.godMode=false;G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
     G.paused=false;G.blockPlayer=false;G.titleMode=false;
     G.view.x=G.player.x;G.view.y=G.player.y;
-    G.rebuildRegion();G.resetExtra?.();
+    G.rebuildRegion();G.resetLife();G.resetExtra?.();
   };
   let acc=0,last=performance.now();
   function frame(now) {
@@ -17,7 +17,7 @@
     G.regionFrame(dt);
     if(!G.touchPortrait&&!G.regionTransition)G.handleUI?.();
     if(!G.paused&&!G.titleMode&&!G.touchPortrait&&!G.regionTransition){
-      acc+=dt;
+      acc+=dt*(G.gameSpeed??1);
       while(acc>=G.C.TICK&&!G.paused&&!G.regionTransition){update(G.C.TICK);acc-=G.C.TICK;}
     } else acc=0;
     if(dt>0)G.fps=G.fps?G.fps*.95+(1/dt)*.05:1/dt;
@@ -29,15 +29,25 @@
     G.clock+=dt;G.worldTime+=dt;
     if(!G.dead)G.tickStatuses(G.player);
     G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
-    G.tickWorld();G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
+    G.tickWorld();G.lifeStep(dt);G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
   }
   if(new URLSearchParams(location.search).get('debug')==='1'){
     G.debug={
+      speed(x){if(Number.isFinite(x))G.gameSpeed=G.clamp(x,1,20);return G.gameSpeed??1;},
+      setDay(n){
+        if(Number.isInteger(n)&&n>0){G.worldTime+=Math.max(0,n-G.day)*600;G.day=n;G.dawn();}
+      },
+      grow(){
+        for(const state of G.world.objData.values())if(G.CROPS[state.crop]){
+          state.stageDays=G.CROPS[state.crop].days;state.matureDay=G.day;state.wilted=false;
+        }
+      },
       region(id,x,y){return G.enterRegion(id,x,y,{instant:true});},
       god(){G.godMode=!G.godMode;return G.godMode;},
       giveSet(name){
         const kits={starter:['wood_axe','wood_pick','wood_sword',['torch',10]],iron:['iron_pick','iron_sword','iron_shield','iron_helmet','iron_armor'],
           crystal:['crystal_pick','crystal_sword','star_staff'],bosskit:['iron_shield','crystal_sword','crystal_spear','wood_bow',['wood_arrow',40],['heal_potion',5]],
+          farm:['wood_hoe','wood_can',['wheat_seed',20],['carrot',10],'cookpot','beehive','rain_barrel','compost','shears'],fish:['wood_rod','iron_rod','angler_glove'],
           build:[['wood_wall',30],['wood_floor',30],'door','bed','big_chest'],star:['star_sword','star_shield','star_helmet','star_armor']};
         for(const item of kits[name]??[])Array.isArray(item)?this.give(...item):this.give(item);
       },
@@ -47,14 +57,7 @@
         if(!G.inside(x,y))return;
         G.player.x=G.view.x=x;G.player.y=G.view.y=y;G.explore();
       },
-      spawn(key){
-        if(!Object.hasOwn(G.MOBS,key))return null;
-        for(let i=0;i<32;i++){
-          const a=i*Math.PI/16,x=G.player.x+Math.cos(a)*5,y=G.player.y+Math.sin(a)*5;
-          if(G.canMove(x,y,G.MOBS[key].radius,key==='watcher'?'fly':'mob'))return G.createMob(key,x,y);
-        }
-        return null;
-      },
+      spawn(key){return G.spawnNear(key,5);},
       heal(){G.player.hp=G.player.maxHp;G.player.food=20;G.player.foodDebt=G.player.regen=G.player.starve=0;},
       reveal(){G.world.explored.fill(1);G.resetMap();}
     };

@@ -1,5 +1,5 @@
 (() => {
-  G.stack=(id,count=1,dur=G.ITEMS[id]?.tool?.dur??G.ITEMS[id]?.dur??null)=>({id,count,dur});
+  G.stack=(id,count=1,dur=G.ITEMS[id]?.water?0:G.ITEMS[id]?.tool?.dur??G.ITEMS[id]?.dur??null)=>({id,count,dur});
   G.count=id=>G.player.inv.reduce((sum,s)=>sum+(s?.id===id?s.count:0),0);
   G.sameStack=(a,b)=>a?.id===b?.id&&a?.dur===b?.dur;
   G.store=(slots,stack,start=0,end=slots.length)=>{
@@ -46,10 +46,10 @@
     const left=G.acquire(stack);
     if(left)G.drop({...stack,count:left},x,y,{delay:1});
   };
-  G.drop=(stack,x,y,{angle=Math.random()*Math.PI*2,force=1.7,delay=.15,age=0,mobDrop=false}={})=>{
+  G.drop=(stack,x,y,{angle=Math.random()*Math.PI*2,force=1.7,delay=.15,age=0,mobDrop=false,laid=false}={})=>{
     for(let left=stack.count;left>0;){
       const count=Math.min(left,G.ITEMS[stack.id].stack);
-      G.drops.push({stack:{...stack,count},x,y,age,expiresAt:G.worldTime+300-age,vx:Math.cos(angle)*force,vy:Math.sin(angle)*force,delay,mobDrop,phase:Math.random()*6});
+      G.drops.push({stack:{...stack,count},x,y,age,laid,expiresAt:G.worldTime+(laid?660:300)-age,vx:Math.cos(angle)*force,vy:Math.sin(angle)*force,delay,mobDrop,phase:Math.random()*6});
       left-=count;
     }
   };
@@ -69,6 +69,13 @@
       if(e.age<.3||e.delay>0){
         G.move(e,e.vx*dt,e.vy*dt,.08,'player');
         continue;
+      }
+      if(e.laid&&e.expiresAt-G.worldTime<=60&&G.lightAt(e.x,e.y)>.28){
+        if(Math.random()<.1&&G.animals.length<30){
+          G.animals.push({key:'peepbird',x:e.x,y:e.y,radius:.34,tame:true,friendly:true,
+            grownAt:G.worldTime+600,productDay:G.day});G.drops.splice(i,1);continue;
+        }
+        e.laid=false;
       }
       if(G.dead)continue;
       const d=G.dist(e,p);

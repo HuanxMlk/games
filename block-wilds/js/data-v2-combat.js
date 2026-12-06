@@ -133,15 +133,15 @@
     stun:{name:'眩晕',icon:'★',color:'#ffdc79',duration:.5,stop:true},
     armor_break:{name:'破甲',icon:'裂',color:'#f9979d',duration:4},
     dark:{name:'黑暗',icon:'◐',color:'#bd98fc',duration:4},
-    regen:{name:'再生',icon:'＋',color:'#a2e895',tick:4,heal:1},
-    speed:{name:'迅捷',icon:'»',color:'#88e9d4',move:1.15},
-    strength:{name:'力量',icon:'力',color:'#fbb986',attack:1.2},
-    toughness:{name:'坚韧',icon:'坚',color:'#bfcce7',armor:.15},
+    regen:{name:'再生',icon:'＋',color:'#a2e895',tick:5,heal:1},
+    speed:{name:'迅捷',icon:'»',color:'#88e9d4',move:1.2},
+    strength:{name:'力量',icon:'力',color:'#fbb986',attack:1.25},
+    toughness:{name:'坚韧',icon:'坚',color:'#bfcce7',armor:.2},
     night_vision:{name:'夜视',icon:'瞳',color:'#b1b9ed'},
     warm:{name:'温暖',icon:'暖',color:'#ffb27d'},cool:{name:'清凉',icon:'凉',color:'#85e8f0'},
     fireproof:{name:'防火',icon:'火',color:'#f1bc81'},antidote:{name:'抗毒',icon:'叶',color:'#bedc92'},
     luck:{name:'幸运',icon:'✦',color:'#ece7a6'},mana:{name:'星能涌动',icon:'✧',color:'#a3e1ff'},
-    feast:{name:'盛宴',icon:'宴',color:'#fcbfcb'},comfort:{name:'舒适',icon:'⌂',color:'#dcbbda'},
+    feast:{name:'盛宴',icon:'宴',color:'#fcbfcb',tick:6,heal:1},comfort:{name:'舒适',icon:'⌂',color:'#dcbbda'},
     star_blessing:{name:'星火祝福',icon:'星',color:'#b4e2ff'}
   };
 })();

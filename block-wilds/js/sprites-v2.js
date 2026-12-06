@@ -27,9 +27,21 @@
     ['#222e4c','#4b5778','#a494c1','#f2e0be'],
     ['#676b66','#a8a36d','#d9c596','#fff5df']
   ];
+  G.drawCrop=(def,stage,r,oval)=>{
+    if(stage===4){r('#7f663c',5,6,1,8);r('#956f48',7,8,5,1);r('#715f3d',4,12,8,2);return;}
+    if(stage===0){r('#e1b77a',6,10,2);r('#d0a974',10,11);return;}
+    const stem=stage===1?5:8;
+    r('#385a30',7,13-stem,2,stem);
+    oval('#66ab52',5,10,3,2);
+    if(stage>=2)oval('#8fc668',10,9,3,2);
+    if(stage===3){
+      oval(def.color,8,5,def.name==='南瓜'?5:3,3);r('#fff1c67d',6,4,2,1);
+      if(def.name==='小麦'){r(def.color,4,3,2,5);r(def.color,10,4,2,5);}
+    }
+  };
   G.newObjectFrames=o=>({
     flower:4,pot:5,easel:6,bed:4,banner:4,lamp:o.key==='color_lamp'?4:1,
-    fence:o.door?2:1,door:2,pillar:2,altar:2
+    fence:o.door?2:1,door:2,pillar:2,altar:2,apiary:2
   })[o.shape]??1;
   G.drawNewObject=(o,f,r,oval)=>{
     const c=o.color,p='#e0b27e',d='#59433c',s='#4c4e61',ink='#292c3e';
@@ -114,6 +126,20 @@
         oval('#a8cad3',8,10,6,5);oval(c,8,10,5,4);oval(c,8,4,4,3);r(ink,6,4);r(ink,10,4);r('#f0a053',8,5,3);r('#be5576',5,7,6);break;
       case 'clock':
         r(d,3,1,10,14);r(c,4,2,8,12);oval('#ead5a4',8,6,3,3);r(ink,8,4,1,3);r(ink,8,6,2);r(p,7,11,2,2);break;
+      case 'scarecrow':
+        r(d,7,3,2,12);r(p,1,7,14,2);r(c,5,6,6,6);oval('#edc378',8,4,4,3);r(d,4,2,8,2);break;
+      case 'apiary':
+        r(d,2,4,12,11);r(p,3,3,10,10);
+        for(let i=5;i<13;i+=3)r(c,3,i,10);
+        r('#635249',7,9,3,2);if(f)r('#ffe572',9,8,2,5);break;
+      case 'feeder':
+        r(d,1,6,14,8);r(c,2,7,12,6);r('#dfbb78',3,7,10,2);break;
+      case 'barrel':
+        r(d,3,3,10,12);oval('#5a5468',8,4,5,3);oval('#749ab0',8,4,4,2);r(c,3,8,10,2);break;
+      case 'compost':
+        r(d,2,5,12,10);r(c,3,6,10,3);r('#6e9870',4,4,7,3);r(p,3,11,10,1);break;
+      case 'stove':
+        r(s,2,6,12,9);oval(c,8,6,6,4);oval('#b67846',8,6,4,2);r('#ffb579',7,12,3,2);break;
       case 'alchemy':
         r(d,2,9,12,6);r(c,1,8,14,3);r('#9be0da',3,4,4,5);r('#dfa8e8',10,4,3,5);
         r('#b2dae2',4,2,2,5);r('#edd0e7',11,2,1,5);break;
