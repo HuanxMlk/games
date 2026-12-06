@@ -87,8 +87,18 @@
   function entity(e,kind){
     const {tile,left,top}=view,x=e.x*tile-left,y=e.y*tile-top;
     if(kind==='projectile'){
-      ctx.fillStyle='#c06bff';ctx.fillRect(x-4,y-5,8,8);
-      ctx.fillStyle='#f4caff';ctx.fillRect(x-2,y-4,4,4);return;
+      if(e.bullet==='throw'){
+        const phase=G.clamp(e.age/(e.fuse*.6),0,1),lift=Math.sin(phase*Math.PI)*tile*.7;
+        sprite(G.ITEMS[e.item].icon,x-tile*.22,y-tile*.22-lift,.45);return;
+      }
+      if(e.bullet==='arrow'||e.bullet==='return'){
+        ctx.save();ctx.translate(x,y);
+        ctx.rotate(e.bullet==='return'?G.clock*22:Math.atan2(e.vy,e.vx));
+        ctx.fillStyle=e.color??'#d7b58b';ctx.fillRect(-7,-2,14,3);
+        ctx.fillStyle='#fff3d0';ctx.fillRect(4,-3,4,5);ctx.restore();return;
+      }
+      ctx.fillStyle=e.color??(e.ours?'#a4ecff':'#c06bff');ctx.fillRect(x-4,y-5,8,8);
+      ctx.fillStyle='#f4eaff';ctx.fillRect(x-2,y-4,4,4);return;
     }
     shadow(x,y+tile*.23,tile*(kind==='drop'?.17:.27));
     if(kind==='drop'){
@@ -97,10 +107,37 @@
     }
     if(kind==='player'){
       const f=e.walking?Math.floor(G.visualTime*10)%3:0;
+      const frame='p'+e.facing+':'+f;
+      if(e.roll){
+        for(const [i,mark] of e.roll.trail.entries()){
+          ctx.globalAlpha=.12+i*.1;sprite(frame,mark.x*tile-left-tile/2,mark.y*tile-top-tile*.63);
+        }
+        ctx.globalAlpha=1;ctx.save();ctx.translate(x,y);
+        ctx.rotate((1-(e.roll.until-G.clock)/.35)*Math.PI*2);ctx.scale(1,.66);
+        sprite(frame,-tile/2,-tile*.63);ctx.restore();return;
+      }
       ctx.globalAlpha=e.invUntil>G.clock&&Math.floor(G.clock*16)%2?.55:1;
-      sprite('p'+e.facing+':'+f,x-tile/2,y-tile*.63);ctx.globalAlpha=1;
+      sprite(frame,x-tile/2,y-tile*.63);
+      const head=G.ITEMS[e.equip.head?.id],body=G.ITEMS[e.equip.body?.id];
+      if(head){ctx.fillStyle=head.color;ctx.fillRect(x-tile*.22,y-tile*.55,tile*.44,tile*.15);}
+      if(body){
+        ctx.fillStyle=body.color;ctx.fillRect(x-tile*.23,y-tile*.14,tile*.46,tile*.23);
+        ctx.fillStyle='#ffffff47';ctx.fillRect(x-tile*.25,y-tile*.14,tile*.5,tile*.06);
+      }
+      const off=G.ITEMS[e.equip.off?.id],direction=[Math.PI/2,Math.PI,0,-Math.PI/2][e.facing];
+      if(off){
+        const dir=e.guarding?direction:direction+Math.PI/2;
+        sprite(off.icon,x+Math.cos(dir)*tile*.43-tile*.25,y+Math.sin(dir)*tile*.34-tile*.26,.5);
+      }
+      ctx.globalAlpha=1;
+      if(e.charge){
+        ctx.beginPath();ctx.strokeStyle='#ffe292';ctx.lineWidth=2;
+        const until=G.clamp((G.clock-e.charge.at)/e.charge.seconds,0,1);
+        ctx.arc(x,y,tile*.5,-Math.PI/2,-Math.PI/2+until*2*Math.PI);ctx.stroke();
+      }
+      statusVisual(e,x,y);
       const progress=(G.clock-e.swingAt)/.2, held=e.inv[e.selected];
-      if((held&&(e.mine||progress<1||['torch','lantern'].includes(held.id)))||(G.touchMode&&(e.mine||progress<1))){
+      if((held&&(e.mine||e.charge||e.windup||progress<1||['torch','lantern'].includes(held.id)))||(G.touchMode&&(e.mine||progress<1))){
         const direction=[Math.PI/2,Math.PI,0,-Math.PI/2][e.facing];
         const swing=e.mine?(G.clock*5)%1:Math.min(1,progress);
         const arc=e.mine||progress<1?direction+(swing-.5)*Math.PI/2:direction;
@@ -118,6 +155,22 @@
       ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.75;
       sprite(e.key+':'+f,x-tile/2,y-tile*.65-offset);
       ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+    }
+    statusVisual(e,x,y-offset);
+  }
+  function statusVisual(e,x,y){
+    const size=view.zoom;
+    if(G.hasStatus(e,'poison')||G.hasStatus(e,'burn')){
+      ctx.fillStyle=G.hasStatus(e,'burn')?'#ffae71':'#a9e976';
+      for(let i=0;i<3;i++)ctx.fillRect(x+(i-1)*4*size,y-((Math.floor(G.visualTime*10)+i*4)%13)*size,size,size*2);
+    }
+    if(G.hasStatus(e,'frozen')||G.hasStatus(e,'chill')){
+      ctx.fillStyle=G.hasStatus(e,'frozen')?'#91dcff78':'#a2e8ff2b';
+      ctx.fillRect(x-5*size,y-7*size,10*size,12*size);
+    }
+    if(G.hasStatus(e,'stun')){
+      ctx.fillStyle='#ffd681';
+      for(let i=0;i<3;i++)ctx.fillRect(x+Math.sin(G.visualTime*6+i*2)*10*size,y-10*size,size,size);
     }
   }
   function touchOutline(t,ordered){
@@ -190,6 +243,17 @@
     if(showTarget&&G.touchMode&&p.mine){
       const i=p.mine.i;
       sprite('crack'+Math.min(3,Math.floor(p.mine.progress*4)),(i%W)*tile-view.left,Math.floor(i/W)*tile-view.top);
+    }
+    if(!G.titleMode){
+      const throwDef=!G.touchMode&&!G.blockPlayer&&G.heldItem()?.throwable;
+      if(throwDef){
+        const t=G.target(),p=G.throwPoint(t.x+.5,t.y+.5);
+        G.drawWarning(ctx,{x:p.x,y:p.y,radius:throwDef==='return'?.35:1.5},.12);
+      }
+      for(const shot of G.projectiles)if(shot.bullet==='throw')
+        G.drawWarning(ctx,{x:shot.tx,y:shot.ty,radius:shot.radius},shot.age/shot.fuse);
+      for(const m of G.mobs)if(m.warning)
+        G.drawWarning(ctx,m.warning,1-(m.warning.until-G.clock)/m.warning.duration);
     }
     G.drawEffects?.(ctx);
     G.drawLighting?.(ctx);

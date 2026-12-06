@@ -6,8 +6,8 @@
   G.createMob=(key,x,y)=>{
     const d=G.MOBS[key];
     if(!d)return null;
-    const hp=d.damage?Math.round(d.hp*G.difficultyRules().hp*10)/10:d.hp;
-    const mob={key,x,y,hp,maxHp:hp,radius:d.radius,phase:Math.random()*6,hopAt:G.clock-.8,
+    const hp=d.damage?Math.round(d.hp*G.difficultyRules().hp*(1+.04*Math.min(G.day-1,20))*(1+.1*(G.litPillarCount?.()??0))*10)/10:d.hp;
+    const mob={key,x,y,hp,maxHp:hp,status:Object.create(null),radius:d.radius,phase:Math.random()*6,hopAt:G.clock-.8,
       shotAt:G.clock+2.5,attackAt:G.clock,shellUntil:0,dirAt:0,dir:0,fleeUntil:0,flashUntil:0};
     G.mobs.push(mob);return mob;
   };
@@ -103,7 +103,7 @@
       move(m,x,y,def.speed,dt,true,true);
       if(m.shotAt<=G.clock){
         m.shotAt=G.clock+2.5;
-        if(d<=14&&d>.01)G.projectiles.push({x:m.x,y:m.y,vx:dx/d*5,vy:dy/d*5,age:0});
+        if(d<=14&&d>.01)G.projectiles.length<120&&G.projectiles.push({x:m.x,y:m.y,vx:dx/d*5,vy:dy/d*5,age:0,enemyShot:true,damage:def.damage});
       }
       return;
     }
@@ -128,18 +128,32 @@
     }
   }
   function death(m,drop){
-    if(drop)G.rollDrops(G.MOBS[m.key].drops,m.x,m.y,{force:.55,mobDrop:true});
+    if(drop){
+      const luck=(G.hasAccessory('lucky_shell')?.2:0)+(G.hasStatus(G.player,'luck')?.25:0);
+      G.rollDrops(G.MOBS[m.key].drops,m.x,m.y,{force:.55,mobDrop:true,bonus:luck});
+    }
     G.burst?.(m.x,m.y,G.MOBS[m.key].color,14);
     G.burst?.(m.x,m.y,'#c1a3cc',7,'smoke');G.sound('mob');
   }
-  G.attackMob=(m,amount)=>{
+  G.attackMob=(m,amount,{elem='physical',quiet=false,knockback=.6,crit=false}={})=>{
+    if(!m||m.hp<=0)return 0;
+    const def=G.MOBS[m.key];
+    amount*=m.elem?.[elem]??def.elem?.[elem]??1;
+    if(G.hasStatus(m,'armor_break'))amount*=1.3;
     if(m.shellUntil>G.clock)amount*=.5;
+    amount=G.roundDamage?.(m,amount,elem)??Math.max(1,Math.round(amount*10)/10);
+    if(amount<=0)return 0;
     m.hp-=amount;m.flashUntil=G.clock+.1;
-    if(m.key==='rockshell')m.shellUntil=G.clock+1;
-    const p=G.player,d=G.dist(p,m)||1;
-    for(let i=0;i<6;i++)G.move(m,(m.x-p.x)/d*.1,(m.y-p.y)/d*.1,m.radius,m.key==='watcher'?'fly':'mob');
-    G.floatText?.(m.x,m.y,'−'+amount,'#ff777b');G.sound('hit');
-    if(m.hp<=0){death(m,true);G.mobs.splice(G.mobs.indexOf(m),1);}
+    if(m.key==='rockshell'&&!quiet)m.shellUntil=G.clock+1;
+    const p=G.player,d=G.dist(p,m)||1,step=knockback*(1-(m.kbResist??def.kbResist??0))/6;
+    if(step)for(let i=0;i<6;i++)G.move(m,(m.x-p.x)/d*step,(m.y-p.y)/d*step,m.radius,m.key==='watcher'?'fly':'mob');
+    if(!quiet){G.floatText?.(m.x,m.y,'−'+amount+(crit?'！':''),crit?'#ffe198':'#ff777b');G.sound('hit');}
+    const index=G.mobs.indexOf(m);
+    if(m.hp<=0&&index>=0){
+      if(def.damage)p.stats.kills=(p.stats.kills||0)+1;
+      death(m,true);G.mobs.splice(index,1);G.onMobDefeat?.(m);
+    }
+    return amount;
   };
   G.updateMobs=dt=>{
     if(G.dead||G.sleepUntil)return;
@@ -151,23 +165,20 @@
       if(d>40){G.mobs.splice(i,1);continue;}
       const dawn=nightMob&&(G.time>=570||G.time<360);
       if(dawn){m.hp-=2*dt;if(Math.random()<dt*4)G.burst?.(m.x,m.y,'#9175ba',1,'smoke');}
-      behavior(m,d,dt);
+      if(m.hp>0)G.tickStatuses(m);
+      if(G.mobs[i]!==m)continue;
+      const movement=G.statusMove(m),x=m.x,y=m.y;
+      if(m.hp>0&&movement)behavior(m,d,dt*movement);
+      const length=Math.hypot(m.x-x,m.y-y);
+      if(length)m.heading=[(m.x-x)/length,(m.y-y)/length];
       if(m.hp<=0){death(m,!dawn);G.mobs.splice(i,1);}
     }
     for(let i=0;i<G.mobs.length;i++)for(let j=i+1;j<G.mobs.length;j++){
       const a=G.mobs[i],b=G.mobs[j],d=G.dist(a,b);
       if(d>=.6)continue;
       const x=d?(a.x-b.x)/d:1,y=d?(a.y-b.y)/d:0;
-      if(a.shellUntil<=G.clock)move(a,x,y,1.2,dt,a.key==='gloomblob'||a.key==='watcher',a.key==='watcher');
-      if(b.shellUntil<=G.clock)move(b,-x,-y,1.2,dt,b.key==='gloomblob'||b.key==='watcher',b.key==='watcher');
-    }
-  };
-  G.updateProjectiles=dt=>{
-    if(G.dead||G.sleepUntil)return;
-    for(let i=G.projectiles.length-1;i>=0;i--){
-      const s=G.projectiles[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.age+=dt;
-      if(s.age>=3||G.blocked(Math.floor(s.x),Math.floor(s.y),'fly'))G.projectiles.splice(i,1);
-      else if(G.dist(s,G.player)<.43){G.damagePlayer?.(3,s);G.projectiles.splice(i,1);}
+      if(a.shellUntil<=G.clock&&G.statusMove(a))move(a,x,y,1.2,dt,a.key==='gloomblob'||a.key==='watcher',a.key==='watcher');
+      if(b.shellUntil<=G.clock&&G.statusMove(b))move(b,-x,-y,1.2,dt,b.key==='gloomblob'||b.key==='watcher',b.key==='watcher');
     }
   };
 })();

@@ -139,3 +139,10 @@ button:disabled{opacity:.54;cursor:default}
 .touch-mode .chest-actions button{padding:4px 8px}
 .touch-mode .inventory .pack>div:first-child{min-height:0;overflow:auto}
 .reading,.sign-edit,.tomb{width:min(420px,95vw)}
+.gear-grid{display:grid;grid-template-columns:repeat(4,minmax(50px,1fr));gap:5px}
+.gear-grid .slot-grid{grid-template-columns:minmax(0,44px)}
+.touch-roll,.touch-shield{height:48px;width:48px;bottom:calc(env(safe-area-inset-bottom) + 68px);font-size:10px}
+.touch-roll{right:calc(env(safe-area-inset-right) + 131px)}
+.touch-shield{right:calc(env(safe-area-inset-right) + 187px)}
+.touch-roll .touch-icon,.touch-shield .touch-icon{height:auto;font-size:17px;line-height:1}
+.touch-mode .panel :is(input,textarea){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}

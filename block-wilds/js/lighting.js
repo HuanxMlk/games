@@ -11,7 +11,7 @@
     const o=G.OBJECTS[G.world.obj[i]],state=G.world.objData.get(i);
     if(!o?.light){buckets.get(key)?.delete(i);return;}
     if(!buckets.has(key))buckets.set(key,new Map());
-    buckets.get(key).set(i,{x:x+.5,y:y+.5,r:o.light,color:o.key==='color_lamp'?G.buildColors.lamps[state?.c??0]:o.lightColor,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
+    buckets.get(key).set(i,{x:x+.5,y:y+.5,r:o.light+(state?.keeper?2:0),color:o.key==='color_lamp'?G.buildColors.lamps[state?.c??0]:o.lightColor,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
   };
   function nearby(x0,y0,x1,y1,visit){
     const bx0=Math.max(0,Math.floor(x0/BW)), by0=Math.max(0,Math.floor(y0/BW));
@@ -23,9 +23,9 @@
     }
   }
   function heldLight(){
-    const p=G.player,key=p.inv[p.selected]?.id;
-    if(G.dead||!(key==='torch'||key==='lantern'))return null;
-    return {x:p.x,y:p.y,r:key==='torch'?4:5,cold:key==='lantern',flicker:key==='torch',phase:0};
+    const p=G.player,key=['torch','lantern','firefly_jar'].includes(p.equip.off?.id)?p.equip.off.id:p.inv[p.selected]?.id;
+    if(G.dead||!(key==='torch'||key==='lantern'||key==='firefly_jar'))return null;
+    return {x:p.x,y:p.y,r:key==='torch'?4:key==='firefly_jar'?3:5,cold:key==='lantern',flicker:key==='torch',phase:0};
   }
   G.lightAt=(x,y)=>{
     let value=0;
@@ -48,8 +48,8 @@
     c.fillStyle=gradient;c.fillRect(x-r,y-r,r*2,r*2);
   }
   G.drawLighting=ctx=>{
-    const {width,height,left,top,tile,dpr}=G.view, dark=Math.max(0,G.darkness()-G.settings.nightBrightness);
-    if(!dark)return;
+    const {width,height,left,top,tile,dpr}=G.view, dark=Math.max(0,G.darkness()-G.settings.nightBrightness-((G.hasAccessory('night_eye')||G.hasStatus(G.player,'night_vision')||G.player.equip.head?.id==='tide_crown')?.23:0));
+    if(!dark&&!G.hasStatus(G.player,'dark')&&!G.hasAccessory('glow_pendant'))return;
     const w=Math.max(1,Math.ceil(width*dpr/4)),h=Math.max(1,Math.ceil(height*dpr/4));
     if(!mask||mask.width!==w||mask.height!==h){mask=G.canvas(w,h);mc=mask.getContext('2d');}
     mc.resetTransform();
@@ -70,6 +70,13 @@
     for(const l of visible)circle(ctx,l.x*tile-left,l.y*tile-top,shimmer(l),
       'rgba('+(l.color??(l.cold?[120,200,255]:[255,150,60])).join(',')+','+dark*.20+')');
     ctx.globalCompositeOperation='source-over';
+    if(G.hasAccessory('glow_pendant'))circle(ctx,G.player.x*tile-left,G.player.y*tile-top,3*tile,'#8fffbd2b');
+    if(G.hasStatus(G.player,'dark')){
+      const x=G.player.x*tile-left,y=G.player.y*tile-top;
+      const shade=ctx.createRadialGradient(x,y,2*tile,x,y,5*tile);
+      shade.addColorStop(0,'transparent');shade.addColorStop(1,'#110c23ed');
+      ctx.fillStyle=shade;ctx.fillRect(0,0,width,height);
+    }
     if(G.time>=360&&G.time<390){ctx.fillStyle='rgba(255,120,40,'+Math.sin((G.time-360)/30*Math.PI)*.15+')';ctx.fillRect(0,0,width,height);}
     if(G.time>=570){ctx.fillStyle='rgba(255,190,140,'+Math.sin((G.time-570)/30*Math.PI)*.10+')';ctx.fillRect(0,0,width,height);}
   };

@@ -130,12 +130,17 @@
       if(def.floor){const g=G.GROUNDS[G.groundId[def.floor]];if(g.id>8)G.drawNewGround(g,0,r,rng);else boards(r,g.colors,g.id===8);return;}
       const c=def.color;
       if(def.tool){
-        for(let j=0;j<9;j++)r('#9b653a',3+j,12-j,2);
+        if(def.tool.type!=='boomerang')for(let j=0;j<9;j++)r('#9b653a',3+j,12-j,2);
         if(def.tool.type==='pick'){r(c,6,3,7,2);r(c,11,4,3,3);r(c,12,7,2,2);}
         if(def.tool.type==='axe'){r(c,8,2,5,5);r(c,6,3,3,5);r('#f0e7d9',6,4,1,3);}
         if(def.tool.type==='shovel'){r(c,7,2,6,7);r('#ffffff40',8,3,1,4);}
         if(def.tool.type==='hoe'){r(c,8,2,6,2);r(c,12,3,2,4);}
         if(def.tool.type==='bow'){for(let j=0;j<10;j++)r(c,6+Math.round(Math.sin(j*Math.PI/9)*4),3+j);r('#e8d7ae',6,3,1,10);}
+        if(def.tool.type==='spear'){for(let i=0;i<6;i++)r(c,8+i,7-i,2,2);r('#edecd7',12,2,2,2);}
+        if(def.tool.type==='hammer'){r(c,7,2,7,5);r('#ffffff50',7,2,7);}
+        if(def.tool.type==='staff'){o(c,12,3,3,3);r('#e9fbff',12,2,1,3);}
+        if(def.tool.type==='sling'){r(c,7,2,2,5);r(c,12,2,2,6);r('#eac6a3',8,3,5);}
+        if(def.tool.type==='boomerang'){r(c,1,8,11,3);r(c,9,6,4,3);r(c,10,4,4,2);}
         if(def.tool.type==='sword'){for(let j=0;j<7;j++)r(c,7+j,8-j,2,2);r('#e4c381',5,8,2,4);r('#e4c381',7,10,2,2);}
         return;
       }
@@ -144,6 +149,9 @@
       if(def.id==='log'||def.id==='plank'){r('#604132',2,5,12,8);r(c,3,4,10,7);r('#e1b47e',3,5,7);r('#92623f',5,8,8);return;}
       if(def.id==='fiber'||def.id==='stick'){for(let j=0;j<9;j++){r(c,3+j,12-j,2);r(c,5+j,13-j);}return;}
       if(def.id==='crystal'||def.id==='eye_shard'){o('#565893',8,8,4,6);o(c,8,7,3,5);r('#fff',7,4,1,4);return;}
+      if(def.kind==='shield'){o('#453b52',8,8,6,7);o(c,8,8,5,6);r('#fff4cd',7,6,2,4);return;}
+      if(def.arrow){for(let j=0;j<9;j++)r(c,3+j,12-j);r(c,10,3,3,3);r('#fff2ca',2,11,2,3);return;}
+      if(def.equip==='head'){o(c,8,8,6,5);r('#3b4257',4,8,8,2);r(c,3,9,2,3);r(c,11,9,2,3);return;}
       if(def.kind==='armor'){r('#635446',3,4,10,9);r(c,2,4,4,5);r(c,10,4,4,5);r(c,5,6,6,7);r('#dac9a4',6,7,4,2);return;}
       o('#4f4651',8,10,6,3);o(c,8,8,5,3);r('#eee4d4',6,6,3);
     });

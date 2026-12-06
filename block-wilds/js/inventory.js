@@ -19,6 +19,7 @@
     const p=G.player,left=G.store(p.inv,stack),n=stack.count-left;
     if(n){
       p.seen.add(stack.id);
+      if(G.ITEMS[stack.id].ranged?.mp&&!p.maxMana){p.maxMana=20;p.mana=20;}
       if(countCollected)p.collected[stack.id]=(p.collected[stack.id]||0)+n;
       G.inventoryChanged();
     }
@@ -53,8 +54,12 @@
     }
   };
   G.rollDrops=(table,x,y,options)=>{
-    for(const [id,min,max=min,chance=1] of table)
-      if(Math.random()<chance)G.drop(G.stack(id,min+Math.floor(Math.random()*(max-min+1))),x,y,options);
+    const bonus=options?.bonus??0;
+    for(const [id,min,max=min,chance=1] of table){
+      if(Math.random()>=Math.min(1,chance*(1+bonus)))continue;
+      const count=min+Math.floor(Math.random()*(max-min+1));
+      G.drop(G.stack(id,count+(chance===1&&bonus&&Math.random()<bonus?1:0)),x,y,options);
+    }
   };
   G.updateDrops=dt=>{
     const p=G.player;
@@ -75,7 +80,7 @@
           e.stack.count=left;e.delay=.35;e.vx=e.vy=0;
           if((p.fullAt??-Infinity)<G.clock){G.note('背包满了');p.fullAt=G.clock+3;}
         }
-      }else if(d<(e.mobDrop?3.2:1.5)){
+      }else if(d<(e.mobDrop?3.2:1.5)*(G.hasAccessory('magnet')?2:1)){
         const amount=Math.min(1,dt*11),dx=(p.x-e.x)*amount,dy=(p.y-e.y)*amount;
         if(e.mobDrop){
           const {x,y}=e;

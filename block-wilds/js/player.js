@@ -1,6 +1,6 @@
 (() => {
   const C=G.C;
-  G.makePlayer=([x,y])=>({x,y,radius:C.PLAYER_RADIUS,hp:20,maxHp:20,food:20,mana:0,maxMana:0,heat:0,coins:0,respawn:{region:G.currentRegion,x,y},
+  G.makePlayer=([x,y])=>({x,y,radius:C.PLAYER_RADIUS,hp:20,maxHp:20,food:20,mana:0,maxMana:0,heat:0,status:Object.create(null),coins:0,respawn:{region:G.currentRegion,x,y},
     facing:0,distance:0,walking:false,selected:0,inv:Array(C.INV_SIZE).fill(null),equip:{head:null,body:null,acc1:null,acc2:null,off:null},hotbarRow:0,
     seen:new Set(),placed:new Set(),crafted:new Set(),collected:{},tutorial:0,
     stats:{playTime:0,deaths:0},mine:null,attackAt:0,swingAt:-10,invUntil:0,foodDebt:0,regen:0,starve:0});
@@ -15,14 +15,19 @@
   };
   G.updatePlayer=dt=>{
     const p=G.player,input=G.input;
-    if(G.blockPlayer||G.dead||G.sleepUntil){p.mine=null;p.walking=false;return;}
+    if(G.blockPlayer||G.dead||G.sleepUntil){p.mine=p.charge=null;p.guarding=false;p.walking=false;return;}
     const isDown=(...keys)=>keys.some(k=>input.keys.has(k));
     if(G.touchMode)G.prepareTouchMove();
     const move=G.touchMode?input.move:null;
     let dx=move?.x??(+isDown('KeyD','ArrowRight')-isDown('KeyA','ArrowLeft'));
     let dy=move?.y??(+isDown('KeyS','ArrowDown')-isDown('KeyW','ArrowUp'));
+    if(G.updateCombat(dt,dx,dy)){p.walking=false;return;}
+    const movement=G.statusMove(p);
     const tile=G.world.ground[G.index(Math.floor(p.x),Math.floor(p.y))];
-    const speed=C.PLAYER_SPEED*(G.GROUNDS[tile]?.speed??(tile===1?.5:1))*(p.bandage?.4:1);
+    const set=G.armorSet(),wet=G.isWet(p);
+    const terrain=set==='coral'&&wet?1:G.GROUNDS[tile]?.speed??(tile===1?.5:1);
+    const speed=C.PLAYER_SPEED*terrain*(p.bandage?.4:1)*(p.guarding?.5:1)*movement*
+      (set==='leather'?1.05:1)*(G.hasAccessory('wind_feather')?1.1:1);
     const oldX=p.x,oldY=p.y;
     if(dx||dy){
       p.seated=null;
@@ -35,8 +40,8 @@
     if(!G.touchMode&&!viewingMap&&G.clock-input.mouseAt<1){
       dx=(input.x+G.view.left)/G.view.tile-p.x;dy=(input.y+G.view.top)/G.view.tile-p.y;
     }
-    if(dx||dy)p.facing=Math.abs(dx)>Math.abs(dy)?(dx>0?2:1):(dy>0?0:3);
-    if(viewingMap)p.mine=null;
+    if(dx||dy){const length=Math.hypot(dx,dy);G.faceDirection(dx/length,dy/length);}
+    if(viewingMap||!movement)p.mine=null;
     else if(G.touchMode)G.updateTouchActions(dt,oldX,oldY);
     else G.playerActions?.(dt);
   };
@@ -102,7 +107,8 @@
       if(g===1)G.world.bridges.add(t.i);
       G.world.ground[t.i]=G.groundId[def.floor];G.invalidateRooms();G.paintMapCell?.(t.i);
     }else{
-      const data=id===20?{growAt:G.worldTime+180+Math.random()*120}:G.initialBuildingState(t,def,id);
+      let data=id===20?{growAt:G.worldTime+180+Math.random()*120}:G.initialBuildingState(t,def,id);
+      if(G.OBJECTS[id].light&&G.hasAccessory('keeper_badge'))data={...data,keeper:true};
       G.setObject(t.i,id,data);
     }
     G.player.placed.add(def.id);G.consumeSelected();
@@ -133,15 +139,12 @@
   };
   G.workTarget=(t,dt)=>{
     const p=G.player;
-    if(t.mob){
-      p.mine=null;
-      if(G.dist(p,t.mob)<=G.C.ATTACK_REACH&&p.attackAt<=G.clock&&G.attackMob){
-        p.attackAt=G.clock+.4;p.swingAt=G.clock;
-        G.attackMob(t.mob,held()?.tool?.dmg||1);G.wearTool();
-      }
-      return;
+    if(p.guarding||p.windup){p.mine=null;return;}
+    if(t.mob){p.mine=null;G.melee(t);return;}
+    if(!G.useLandTool(t,dt)){
+      if(harvest(t))mine(t,dt);
+      else{p.mine=null;G.melee(t,true);}
     }
-    if(!G.useLandTool(t,dt))mine(t,dt);
   };
   G.playerActions=dt=>{
     const input=G.input,p=G.player;
@@ -150,8 +153,13 @@
     if(input.press.delete('Tab'))G.toggleHotbar();
     if(input.wheel){G.select(p.selected+Math.sign(input.wheel));input.wheel=0;}
     if(input.press.delete('KeyQ'))G.dropSelected();
+    const def=held();
+    if(def?.ranged)G.chargeShot(t,input.left);
+    else p.charge=null;
     if(input.right){
-      input.right=false;input.buildCell=t;G.interact(t,dt);
+      input.right=false;input.buildCell=t;
+      if(def?.throwable)G.throwHeld(t.x+.5,t.y+.5);
+      else G.interact(t,dt);
     }else if(input.rightHeld&&input.buildCell&&t.i!==input.buildCell.i){
       const def=held(),previous=input.buildCell;
       input.buildCell=t;
@@ -160,48 +168,58 @@
         if(cell.i!==previous.i&&G.canPlace(cell,def))place(cell,def);
       });
     }
-    if(G.blockPlayer||G.sleepUntil||!input.left){p.mine=null;return;}
+    if(G.blockPlayer||G.sleepUntil||!input.left||def?.ranged||def?.throwable){p.mine=null;return;}
     G.workTarget(t,dt);
   };
 })();
 
 (() => {
   const C=G.C;
-  function changeHp(amount){
+  const changeHp=G.changeHp=amount=>{
     const p=G.player,before=p.hp;
     p.hp=G.clamp(p.hp+amount,0,p.maxHp);
     if(p.hp>before)G.floatText?.(p.x,p.y,'+'+(p.hp-before).toFixed(1).replace(/\.0$/,''),'#a2e67e');
-  }
+  };
   G.useItem=def=>{
     const p=G.player;
+    if(def.kind==='upgrade'){
+      const n=def.id==='star_heart'?10:5;
+      p.maxHp=Math.min(55,p.maxHp+n);p.hp=Math.min(p.maxHp,p.hp+n);
+      G.consumeSelected();G.sound('goal');G.note('生命上限 '+p.maxHp);return;
+    }
     if(def.kind==='food'){
-      if(p.food>=C.MAX_FOOD){G.note('吃不下了');return;}
+      if(p.food>=C.MAX_FOOD&&!def.mana){G.note('吃不下了');return;}
       const before=p.food;p.food=Math.min(C.MAX_FOOD,p.food+def.food);
       G.floatText?.(p.x,p.y,'+'+(p.food-before)+' 饱食','#a2e67e');
       if(def.heal)changeHp(def.heal);
+      if(def.mana){p.maxMana||=20;p.mana=Math.min(p.maxMana,p.mana+def.mana);}
       G.consumeSelected();G.sound('pickup');
     }else if(def.kind==='heal'&&!p.bandage){
-      if(p.hp>=C.MAX_HP){G.note('血量已满');return;}
+      if(p.hp>=p.maxHp){G.note('血量已满');return;}
       G.consumeSelected();p.bandage={until:G.clock+1,heal:def.heal};
     }
   };
-  G.damagePlayer=(amount,source)=>{
+  G.damagePlayer=(amount,source,{periodic=false}={})=>{
     const p=G.player;
-    if(G.dead||G.sleepUntil||p.invUntil>G.clock)return false;
-    if(source)amount*=G.difficultyRules().damage;
-    if(source&&p.equip.body){
-      amount*=.7;
-      if(--p.equip.body.dur<=0){p.equip.body=null;G.note('甲壳护甲损坏了');}
-      G.inventoryChanged();
+    if(G.dead||G.sleepUntil||G.rollInvulnerable()||!periodic&&p.invUntil>G.clock||G.godMode)return false;
+    const set=G.armorSet();
+    if(source){
+      if(G.MOBS[source.key]?.damage||source.enemyShot)amount*=G.difficultyRules().damage*(1+.02*Math.min(G.day-1,20));
+      amount=G.guardDamage(amount,source);
+      if(!amount)return false;
+      amount=G.equipmentDamage(amount,source);
     }
     amount=Math.round(amount*10)/10;
     p.hp=Math.max(0,Math.round((p.hp-amount)*10)/10);
-    p.invUntil=G.clock+.6;p.flashUntil=G.clock+.15;
+    if(!p.hp&&G.hasAccessory('amber_charm')&&p.charmDay!==G.day){
+      p.hp=1;p.charmDay=G.day;p.invUntil=G.clock+2;G.note('琥珀护符挡住了致命伤害');
+    }else if(!periodic)p.invUntil=G.clock+.6;
+    p.flashUntil=G.clock+.15;p.bandage=null;p.windup=null;p.charge=null;
     G.shake={power:2,until:G.clock+.15};
     G.floatText?.(p.x,p.y,'−'+amount,'#ff686d');G.sound('hurt');
     if(source){
       const dx=p.x-source.x,dy=p.y-source.y,d=Math.hypot(dx,dy)||1;
-      for(let i=0;i<4;i++)G.move(p,dx/d*.1,dy/d*.1,C.PLAYER_RADIUS,'player');
+      for(let i=0;i<(set==='iron'?0:set==='shell'?2:4);i++)G.move(p,dx/d*.1,dy/d*.1,C.PLAYER_RADIUS,'player');
     }
     if(!p.hp){
       p.deathCause=G.MOBS[source?.key]?.name??(source?'被法球击中':'饥饿');
@@ -223,11 +241,11 @@
     const items=[];
     const split=s=>{
       if(!s)return null;
-      const n=s.count===1&&(G.ITEMS[s.id].tool||G.ITEMS[s.id].kind==='armor')?+(Math.random()<.5):Math.floor(s.count/2);
+      const n=s.count===1&&(G.ITEMS[s.id].tool||G.ITEMS[s.id].equip)?+(Math.random()<.5):Math.floor(s.count/2);
       if(n)items.push({...s,count:n});
       s.count-=n;return s.count?s:null;
     };
-    p.inv=p.inv.map(split);p.equip.body=split(p.equip.body);
+    p.inv=p.inv.map(split);for(const slot of Object.keys(p.equip))p.equip[slot]=split(p.equip[slot]);
     if(index>=0){
       const previous=G.world.objData.get(index)?.items||[];
       G.setObject(index,21,{items:[...previous,...items]});
@@ -248,7 +266,7 @@
     const spawn=p.respawn;
     if(spawn.region!==G.currentRegion)G.enterRegion(spawn.region,spawn.x,spawn.y,{instant:true,save:false});
     [p.x,p.y]=G.regionArrival(G.world,spawn.x,spawn.y);G.view.x=p.x;G.view.y=p.y;
-    p.hp=C.MAX_HP;p.food=12;p.invUntil=G.isNight()?G.clock+3:0;
+    p.hp=p.maxHp;p.food=12;p.status=Object.create(null);p.invUntil=G.isNight()?G.clock+3:0;
     p.regen=p.starve=p.foodDebt=0;G.dead=false;
     G.panels?.closePanel();G.saveGame?.();
   };
@@ -293,6 +311,8 @@
       return;
     }
     pickupBag();
+    if(G.armorSet()==='coral'&&G.isWet(p)&&(p.gearHealAt??0)<=G.worldTime){p.gearHealAt=G.worldTime+3;changeHp(1);}
+    if(G.armorSet()==='star'&&G.lightAt(p.x,p.y)>=.5&&(p.gearHealAt??0)<=G.worldTime){p.gearHealAt=G.worldTime+4;changeHp(1);}
     if(p.seated&&p.seated.next<=G.clock){
       p.seated.next=G.clock+2;changeHp(1);
     }

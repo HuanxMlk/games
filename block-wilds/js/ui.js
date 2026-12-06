@@ -2,7 +2,8 @@
   const overlay=document.querySelector('#overlay'), hand=document.querySelector('#hand'),tip=document.querySelector('#item-tip');
   const tipName=document.createElement('strong'),tipDetail=document.createElement('span');
   tip.append(tipName,tipDetail);
-  const labels={material:'材料',tool:'工具',place:'可放置',floor:'地板',food:'食物',heal:'消耗品',armor:'护甲'};
+  const slotsLabel={head:'头盔',body:'护甲',acc1:'饰品一',acc2:'饰品二',off:'副手'};
+  const labels={shield:'盾牌',accessory:'饰品',throwable:'投掷物',upgrade:'成长道具',material:'材料',tool:'工具',place:'可放置',floor:'地板',food:'食物',heal:'消耗品',armor:'护甲'};
   let mode='',carry=null,chest=null,station=null,category='全部',packView=null,hovered=null;
   let quickMove=false,packGesture=null,handInfo=null;
   const element=(tag,className='',text='')=>{
@@ -43,6 +44,7 @@
   }
   function panel(modeName,title,close){
     if(G.touchMode)G.cancelTouchGestures?.();
+    if(G.player){G.player.charge=null;G.player.guarding=false;}
     G.input.rightHeld=false;
     clearPack();
     mode=modeName;overlay.dataset.mode=mode;overlay.hidden=false;G.blockPlayer=mode!=='map';G.input.left=G.input.right=false;
@@ -72,11 +74,15 @@
   function description(s){
     const d=G.ITEMS[s.id], max=d.tool?.dur??d.dur;
     return [d.name,labels[d.kind],d.tool?'等级：'+G.tierNames[d.tool.tier]:'',max?'耐久 '+s.dur+'/'+max:'',
-      d.food?'饱食 +'+d.food:'',d.heal?'血量 +'+d.heal:'',d.kind==='armor'?'承受伤害 ×0.7':''].filter(Boolean);
+      d.food?'饱食 +'+d.food:'',d.heal?'血量 +'+d.heal:'',d.reduction?'伤害减免 '+Math.round(d.reduction*100)+'%':'',d.block?'正面格挡 '+Math.round(d.block*100)+'%':''].filter(Boolean);
   }
   function clickSlot(slots,i,right,shift,group){
-    const s=slots[i], p=G.player;
-    if(shift&&s&&group!=='armor'){
+    const s=slots[i], p=G.player,equip=group.startsWith('equip:')?group.slice(6):null;
+    if(shift&&s&&equip){
+      const left=G.store(p.inv,s);p.equip[equip]=left?{...s,count:left}:null;
+      G.inventoryChanged();return;
+    }
+    if(shift&&s){
       const destination=group==='chest'?p.inv:chest!==null?G.world.objData.get(chest)?.items:p.inv;
       if(!destination)return;
       let start=0,end=destination.length;
@@ -87,7 +93,7 @@
       const left=G.store(destination,s,start,end);
       if(left)s.count=left;else slots[i]=null;
       if(group==='chest')p.seen.add(s.id);
-    }else if(group!=='armor'||!carry||G.ITEMS[carry.id].kind==='armor'){
+    }else if(!equip||G.canEquip(equip,carry)){
       if(right){
         if(!carry&&s){
           const n=Math.ceil(s.count/2);carry={...s,count:n};s.count-=n;if(!s.count)slots[i]=null;
@@ -100,7 +106,7 @@
         if(!carry.count)carry=null;
       }else{slots[i]=carry;carry=s;}
     }
-    if(group==='armor')p.equip.body=slots[0];
+    if(equip)p.equip[equip]=slots[0];
     else if(slots===p.inv&&slots[i])p.seen.add(slots[i].id);
     G.inventoryChanged();updateHand();
   }
@@ -150,7 +156,7 @@
       updates.push(slots=>{
         const s=slots[i],details=s?description(s):[];
         slot.dataset.itemTip=details.join('\n');
-        slot.setAttribute('aria-label',s?details.join(' · '):(group==='armor'?'护甲':'空格'));
+        slot.setAttribute('aria-label',s?details.join(' · '):(group.startsWith('equip:')?slotsLabel[group.slice(6)]:'空格'));
         slot.classList.toggle('active',hot&&G.player.selected===i);
         picture.hidden=!s;count.hidden=!(s?.count>1);bar.hidden=s?.dur==null;
         if(!s)return;
@@ -208,7 +214,7 @@
     return ()=>{
       const stations=G.stations();
       for(const tab of tabButtons)tab.classList.toggle('active',tab.textContent===category);
-      const keys=['workbench','furnace','campfire',...['anvil','loom'].filter(key=>stations.has(key)||G.player.seen.has(key))];
+      const keys=['workbench','furnace','campfire',...['anvil','loom','alchemy','starforge'].filter(key=>stations.has(key)||G.player.seen.has(key))];
       stationLine.textContent='附近：'+keys
         .map(key=>G.ITEMS[key].name+' '+(stations.has(key)?'✓':'✗')).join('　');
       let visible=false;
@@ -242,7 +248,7 @@
         actions.append(button('整理',()=>G.sortSlots(contents())),button('存入同类',()=>G.storeMatching([contents()],0)));
         column.append(actions);pack.append(column);
       }
-      addGrid('护甲',()=>[G.player.equip.body],0,1,'armor');
+      addGrid('护甲',()=>[G.player.equip.body],0,1,'equip:body');
       if(G.player.hotbarRow){
         addGrid('背包',()=>G.player.inv,0,9,'bag');
         addGrid('',()=>G.player.inv,18,36,'bag');
@@ -250,6 +256,12 @@
       const offset=G.hotbarOffset();
       addGrid('物品栏 '+(G.player.hotbarRow+1)+'/2',()=>G.player.inv,offset,offset+9,'hotbar');
       if(chest===null){
+        const gear=element('div','gear-grid');
+        for(const key of ['head','acc1','acc2','off']){
+          const row=element('div');
+          addGrid(slotsLabel[key],()=>[G.player.equip[key]],0,1,'equip:'+key,row);gear.append(row);
+        }
+        left.append(gear);
         const actions=element('div','chest-actions');
         actions.append(button('整理背包',()=>G.sortSlots(G.player.inv,18)),
           button('存入附近箱子',()=>G.storeMatching(G.nearbyChests())));

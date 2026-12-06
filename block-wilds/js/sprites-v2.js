@@ -114,6 +114,9 @@
         oval('#a8cad3',8,10,6,5);oval(c,8,10,5,4);oval(c,8,4,4,3);r(ink,6,4);r(ink,10,4);r('#f0a053',8,5,3);r('#be5576',5,7,6);break;
       case 'clock':
         r(d,3,1,10,14);r(c,4,2,8,12);oval('#ead5a4',8,6,3,3);r(ink,8,4,1,3);r(ink,8,6,2);r(p,7,11,2,2);break;
+      case 'alchemy':
+        r(d,2,9,12,6);r(c,1,8,14,3);r('#9be0da',3,4,4,5);r('#dfa8e8',10,4,3,5);
+        r('#b2dae2',4,2,2,5);r('#edd0e7',11,2,1,5);break;
       case 'anvil':
         r(ink,4,10,8,4);r(c,1,3,14,4);r(c,5,7,6,4);r('#b8c3ce',2,3,12);break;
       case 'loom':

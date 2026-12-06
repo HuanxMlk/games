@@ -6,7 +6,7 @@
     G.time=10;G.day=1;G.clock=0;G.worldTime=10;G.notes=[];
     G.activeSlot=0;G.difficulty='normal';G.changedDifficulty=false;G.worldTitle='';
     G.echo=0;G.cleared=false;G.clearDay=null;G.tomb=null;G.migratedNotice=false;
-    G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
+    G.godMode=false;G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
     G.paused=false;G.blockPlayer=false;G.titleMode=false;
     G.view.x=G.player.x;G.view.y=G.player.y;
     G.rebuildRegion();G.resetExtra?.();
@@ -27,12 +27,20 @@
   }
   function update(dt){
     G.clock+=dt;G.worldTime+=dt;
+    if(!G.dead)G.tickStatuses(G.player);
     G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
     G.tickWorld();G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
   }
   if(new URLSearchParams(location.search).get('debug')==='1'){
     G.debug={
       region(id,x,y){return G.enterRegion(id,x,y,{instant:true});},
+      god(){G.godMode=!G.godMode;return G.godMode;},
+      giveSet(name){
+        const kits={starter:['wood_axe','wood_pick','wood_sword',['torch',10]],iron:['iron_pick','iron_sword','iron_shield','iron_helmet','iron_armor'],
+          crystal:['crystal_pick','crystal_sword','star_staff'],bosskit:['iron_shield','crystal_sword','crystal_spear','wood_bow',['wood_arrow',40],['heal_potion',5]],
+          build:[['wood_wall',30],['wood_floor',30],'door','bed','big_chest'],star:['star_sword','star_shield','star_helmet','star_armor']};
+        for(const item of kits[name]??[])Array.isArray(item)?this.give(...item):this.give(item);
+      },
       give(key,n=1){if(Object.hasOwn(G.ITEMS,key)&&Number.isSafeInteger(n)&&n>0)G.giveOrDrop(G.stack(key,n));},
       setTime(t){if(Number.isFinite(t))G.time=(t%600+600)%600;},
       tp(x,y){
@@ -47,7 +55,7 @@
         }
         return null;
       },
-      heal(){G.player.hp=G.player.food=20;G.player.foodDebt=G.player.regen=G.player.starve=0;},
+      heal(){G.player.hp=G.player.maxHp;G.player.food=20;G.player.foodDebt=G.player.regen=G.player.starve=0;},
       reveal(){G.world.explored.fill(1);G.resetMap();}
     };
   }

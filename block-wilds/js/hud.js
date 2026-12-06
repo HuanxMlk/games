@@ -88,27 +88,58 @@
     const left=safe?.left||0,top=safe?.top||0;
     p.hpGhost??=p.hp;
     p.hpGhost=p.hp>p.hpGhost?p.hp:Math.max(p.hp,p.hpGhost-dt*2);
-    const sets=[['血量',p.hp,p.hpGhost,'#e5484d','#3a1214'],['饱食',p.food,p.food,'#f59f3a','#3a2410']];
-    sets.forEach(([name,value,ghost,color,back],i)=>{
-      const y=top+14+i*26;
-      box(ctx,left+14,y,180,22);
-      ctx.fillStyle=back;ctx.fillRect(left+17,y+3,174,16);
-      ctx.fillStyle='#fff1d1';ctx.fillRect(left+17,y+3,174*ghost/20,16);
-      ctx.fillStyle=color;ctx.fillRect(left+17,y+3,174*value/20,16);
-      label(ctx,name,left+22,y+11,12);label(ctx,Math.ceil(value)+'/20',left+185,y+11,12,'#fff5e7','right');
+    const maxMana=p.maxMana+(p.maxMana&&G.armorSet()==='star'?10:0);
+    const sets=[
+      ['血量',p.hp,p.hpGhost,'#e5484d','#3a1214',p.maxHp,Math.min(290,180+(p.maxHp-20)*2)],
+      ['饱食',p.food,p.food,'#f59f3a','#3a2410',20,180]
+    ];
+    if(maxMana)sets.push(['星能',p.mana,p.mana,'#5aa8ff','#14233a',maxMana,137]);
+    const extra=maxMana?21:0;
+    sets.forEach(([name,value,ghost,color,back,max,w],i)=>{
+      const y=top+14+i*26,height=i===2?17:22;
+      if(safe&&i===0&&max>20)w=Math.round(w*.85);
+      box(ctx,left+14,y,w,height);
+      ctx.fillStyle=back;ctx.fillRect(left+17,y+3,w-6,height-6);
+      ctx.fillStyle='#fff1d1';ctx.fillRect(left+17,y+3,(w-6)*ghost/max,height-6);
+      ctx.fillStyle=color;ctx.fillRect(left+17,y+3,(w-6)*value/max,height-6);
+      label(ctx,name,left+22,y+height/2,12);
+      label(ctx,Math.ceil(value)+'/'+max,left+w+5,y+height/2,12,'#fff5e7','right');
     });
-    if(p.equip.body){
-      const c='#b5c6d2';
-      ctx.fillStyle=c;ctx.fillRect(left+204,top+16,12,8);ctx.fillRect(left+206,top+24,8,4);ctx.fillRect(left+208,top+28,4,2);
-    }
     const minutes=(360+Math.floor(G.time*2.4))%1440;
     const clock=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
     const moon=G.darkness()>.44;
-    ctx.fillStyle=moon?'#bcd5fc':'#ffc857';ctx.fillRect(left+17,top+70,10,10);
-    ctx.fillRect(left+15,top+73,14,4);
-    if(moon){ctx.fillStyle='#273348';ctx.fillRect(left+23,top+69,6,6);}
-    else {ctx.fillStyle='#ffe39b';ctx.fillRect(left+20,top+73,4,4);}
-    label(ctx,'第 '+G.day+' 天　'+clock,left+37,top+75);
+    ctx.fillStyle=moon?'#bcd5fc':'#ffc857';ctx.fillRect(left+17,top+70+extra,10,10);
+    ctx.fillRect(left+15,top+73+extra,14,4);
+    if(moon){ctx.fillStyle='#273348';ctx.fillRect(left+23,top+69+extra,6,6);}
+    else {ctx.fillStyle='#ffe39b';ctx.fillRect(left+20,top+73+extra,4,4);}
+    label(ctx,'第 '+G.day+' 天　'+clock,left+37,top+75+extra);
+  }
+  let statusHits=[],statusHint=null;
+  G.statusAtPoint=(x,y,tap=false)=>{
+    if(G.titleMode||G.panels.mode)return false;
+    const hit=statusHits.find(t=>x>=t.x&&x<=t.x+22&&y>=t.y&&y<=t.y+18);
+    if(hit&&tap)statusHint={key:hit.key,until:G.clock+2};
+    return hit;
+  };
+  function drawStatuses(ctx,p,layout){
+    const x=(layout?.safe.left??0)+14,y=(layout?.safe.top??0)+88+(p.maxMana?21:0);
+    statusHits=[];
+    for(const [key,status] of Object.entries(p.status)){
+      const def=G.statusData[key],seconds=Math.ceil(status.until-G.worldTime);
+      if(!def||seconds<1)continue;
+      const left=x+statusHits.length*34;
+      statusHits.push({x:left,y,key});box(ctx,left,y,22,18);
+      ctx.globalAlpha=seconds<=10&&Math.floor(G.visualTime*4)%2?.58:1;
+      label(ctx,def.icon,left+11,y+9,12,def.color,'center');
+      label(ctx,Math.min(99,seconds),left+23,y+10,9,def.color);
+      if(status.stacks>1)label(ctx,status.stacks,left+3,y+3,8);
+      ctx.globalAlpha=1;
+    }
+    const hover=layout?statusHint?.until>G.clock&&statusHint.key:G.statusAtPoint(G.input.x,G.input.y)?.key;
+    if(hover&&G.hasStatus(p,hover)){
+      box(ctx,x,y+21,112,20);label(ctx,G.statusData[hover].name,x+8,y+31,12,G.statusData[hover].color);
+    }
+    return (p.maxMana?21:0)+(statusHits.length?24:0)+(hover&&G.hasStatus(p,hover)?20:0);
   }
   function mini(ctx,layout){
     const {width}=G.view,p=G.player,{w:W,h:H}=G.world;
@@ -145,7 +176,7 @@
     const selected=p.inv[p.selected],remaining=1.5-(G.clock-p.selectedAt);
     if(selected&&remaining>0){ctx.globalAlpha=Math.min(1,remaining*3);label(ctx,G.ITEMS[selected.id].name,layout?start+slot*4.5:width/2,bottom-slot-32,15,'#ffc857','center');ctx.globalAlpha=1;}
   }
-  function objective(ctx,p,layout){
+  function objective(ctx,p,layout,extra){
     const tasks=G.tutorialTasks,done=p.tutorial===tasks.length;
     if(done&&!(p.tutorialDoneUntil>G.clock))return;
     const checking=p.tutorialUntil>G.clock&&!done;
@@ -153,7 +184,7 @@
     const message=done?'你已经学会了基本生存！':layout?task[2]:task[0];
     const {width,height}=G.view,w=Math.min(218,width-28),lines=[];
     const x=(layout?.safe.left||0)+14;
-    const y=layout?layout.safe.top+91:width<=640?(width<400?182:94):Math.round(height*.39);
+    const y=layout?layout.safe.top+91+extra:width<=640?(width<400?182:94+extra):Math.round(height*.39);
     for(let i=0;i<message.length;i+=14)lines.push(message.slice(i,i+14));
     box(ctx,x,y,w,36+lines.length*19);
     label(ctx,checking||done?'✓ 目标':'目标',x+12,y+17,14,'#ffc857');
@@ -182,7 +213,7 @@
       label(ctx,'Block Wilds',width/2,y+size*.68+(compact?3:0),compact?14:18,'#ffdb92','center');return;
     }
     const layout=G.touchMode?G.touchLayout():null;
-    bars(ctx,p,dt,layout?.safe);mini(ctx,layout);hotbar(ctx,p,layout);objective(ctx,p,layout);
+    bars(ctx,p,dt,layout?.safe);const extra=drawStatuses(ctx,p,layout);mini(ctx,layout);hotbar(ctx,p,layout);objective(ctx,p,layout,extra);
     const visible=G.notes.filter(n=>G.clock-n.at<4);
     visible.forEach(({message,at},i)=>{
       ctx.globalAlpha=Math.min(1,(4-(G.clock-at))*2);

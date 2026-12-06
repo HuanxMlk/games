@@ -108,7 +108,7 @@
       stats:{...record(p.stats),playTime:number(p.stats?.playTime),deaths:number(p.stats?.deaths)},
       placed:new Set(array(p.placed)),crafted:new Set(array(p.crafted)),collected:record(p.collected),
       distance:number(p.distance),foodDebt:number(p.foodDebt),selected:(p.hotbarRow===1?9:0)+G.clamp(number(p.selected)|0,0,17)%9,
-      hotbarRow:p.hotbarRow===1?1:0,comfort:p.comfort,buffs:array(p.buffs),pet:p.pet??null};
+      hotbarRow:p.hotbarRow===1?1:0,comfort:p.comfort,charmDay:p.charmDay,status:G.loadStatuses(array(p.buffs),worldTime),pet:p.pet??null};
     return {regions,player,worldTime};
   }
   function readIndex(){
@@ -178,7 +178,7 @@
         heat:p.heat,coins:p.coins,respawn:p.respawn,inv:inv.map(packed),
         equip:Object.fromEntries(Object.entries(p.equip).map(([id,item])=>[id,packed(item)])),hotbarRow:p.hotbarRow,
         seen:[...p.seen],tutorial:p.tutorial,stats:p.stats,placed:[...p.placed],crafted:[...p.crafted],
-        collected:p.collected,distance:p.distance,selected:p.selected,foodDebt:p.foodDebt,comfort:p.comfort,buffs:p.buffs,pet:p.pet},
+        collected:p.collected,distance:p.distance,selected:p.selected,foodDebt:p.foodDebt,comfort:p.comfort,charmDay:p.charmDay,buffs:G.storeStatuses(p),pet:p.pet},
       ...G.extraSave?.()
     };
   }
