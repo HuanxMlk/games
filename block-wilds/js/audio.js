@@ -17,7 +17,7 @@
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)return;
     try{
-      ctx=new Audio();master=ctx.createGain();master.gain.value=G.audio.muted?0:.4;master.connect(ctx.destination);
+      ctx=new Audio();master=ctx.createGain();G.audio.updateVolume();master.connect(ctx.destination);
       noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.25),ctx.sampleRate);
       const samples=noise.getChannelData(0);
       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
@@ -34,7 +34,8 @@
   G.audio={
     muted:false,
     init(){this.muted=G.storage.get(key)==='1';},
-    toggle(){this.muted=!this.muted;G.storage.set(key,this.muted?'1':'0');if(master)master.gain.value=this.muted?0:.4;},
+    toggle(){this.muted=!this.muted;G.storage.set(key,this.muted?'1':'0');this.updateVolume();},
+    updateVolume(){if(master)master.gain.value=this.muted?0:.4*G.settings.sound/70;},
     play(name){
       if(!ctx||ctx.state!=='running'||this.muted||!cues[name])return;
       const [tones,noiseTime,cutoff,volume]=cues[name],now=ctx.currentTime;

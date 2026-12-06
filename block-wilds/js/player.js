@@ -1,7 +1,7 @@
 (() => {
   const C=G.C;
-  G.makePlayer=([x,y])=>({x,y,radius:C.PLAYER_RADIUS,hp:20,food:20,respawn:[x,y],
-    facing:0,distance:0,walking:false,selected:0,inv:Array(C.INV_SIZE).fill(null),armor:null,
+  G.makePlayer=([x,y])=>({x,y,radius:C.PLAYER_RADIUS,hp:20,maxHp:20,food:20,mana:0,maxMana:0,heat:0,coins:0,respawn:{region:G.currentRegion,x,y},
+    facing:0,distance:0,walking:false,selected:0,inv:Array(C.INV_SIZE).fill(null),equip:{head:null,body:null,acc1:null,acc2:null,off:null},hotbarRow:0,
     seen:new Set(),placed:new Set(),crafted:new Set(),collected:{},tutorial:0,
     stats:{playTime:0,deaths:0},mine:null,attackAt:0,swingAt:-10,invUntil:0,foodDebt:0,regen:0,starve:0});
   G.target=()=>G.pointTarget(G.input.x,G.input.y);
@@ -73,7 +73,7 @@
     const state=G.world.objData.get(t.i);
     const x=t.x+.5,y=t.y+.5;
     G.rollDrops(o.drops,x,y);
-    if(o.key==='bush'&&!(state?.ripeAt>G.clock))G.drop(G.stack('berry',2),x,y);
+    if(o.key==='bush'&&!(state?.ripeAt>G.worldTime))G.drop(G.stack('berry',2),x,y);
     if(o.key==='chest')for(const s of state?.items||[])if(s)G.drop(s,x,y);
     if(o.floor){
       G.world.ground[t.i]=G.world.bridges.delete(t.i)?1:5;
@@ -98,7 +98,7 @@
       if(g===1)G.world.bridges.add(t.i);
       G.world.ground[t.i]=def.floor==='wood_floor'?7:8;G.paintMapCell?.(t.i);
     }else{
-      const data=id===17?{items:Array(G.C.CHEST_SIZE).fill(null)}:id===20?{growAt:G.clock+180+Math.random()*120}:null;
+      const data=id===17?{items:Array(G.C.CHEST_SIZE).fill(null)}:id===20?{growAt:G.worldTime+180+Math.random()*120}:null;
       G.setObject(t.i,id,data);
     }
     G.player.placed.add(def.id);G.consumeSelected();
@@ -108,8 +108,8 @@
     const id=t.near&&t.inside?G.world.obj[t.i]:0,def=held();
     if(id===2){
       const state=G.world.objData.get(t.i);
-      if(state?.ripeAt>G.clock){G.note('浆果还没成熟');return;}
-      G.world.objData.set(t.i,{ripeAt:G.clock+120});
+      if(state?.ripeAt>G.worldTime){G.note('浆果还没成熟');return;}
+      G.world.objData.set(t.i,{ripeAt:G.worldTime+120});
       G.giveOrDrop(G.stack('berry',2));G.note('+2 浆果');G.sound('pickup');return;
     }
     if(id===17){G.openInventory?.(t.i);return;}
@@ -174,11 +174,13 @@
   G.damagePlayer=(amount,source)=>{
     const p=G.player;
     if(G.dead||G.sleepUntil||p.invUntil>G.clock)return false;
-    if(source&&p.armor){
-      amount=Math.round(amount*.7*10)/10;
-      if(--p.armor.dur<=0){p.armor=null;G.note('甲壳护甲损坏了');}
+    if(source)amount*=G.difficultyRules().damage;
+    if(source&&p.equip.body){
+      amount*=.7;
+      if(--p.equip.body.dur<=0){p.equip.body=null;G.note('甲壳护甲损坏了');}
       G.inventoryChanged();
     }
+    amount=Math.round(amount*10)/10;
     p.hp=Math.max(0,Math.round((p.hp-amount)*10)/10);
     p.invUntil=G.clock+.6;p.flashUntil=G.clock+.15;
     G.shake={power:2,until:G.clock+.15};
@@ -187,13 +189,16 @@
       const dx=p.x-source.x,dy=p.y-source.y,d=Math.hypot(dx,dy)||1;
       for(let i=0;i<4;i++)G.move(p,dx/d*.1,dy/d*.1,C.PLAYER_RADIUS,'player');
     }
-    if(!p.hp)die();
+    if(!p.hp){
+      p.deathCause=G.MOBS[source?.key]?.name??(source?'被法球击中':'饥饿');
+      die();
+    }
     return true;
   };
   function dropBag(p){
     let index=-1;
     const x=Math.floor(p.x),y=Math.floor(p.y);
-    for(let r=0;r<C.W&&index<0;r++){
+    for(let r=0;r<Math.max(G.world.w,G.world.h)&&index<0;r++){
       let best=Infinity;
       for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
         if(Math.max(Math.abs(dx),Math.abs(dy))!==r||!G.inside(x+dx,y+dy))continue;
@@ -208,7 +213,7 @@
       if(n)items.push({...s,count:n});
       s.count-=n;return s.count?s:null;
     };
-    p.inv=p.inv.map(split);p.armor=split(p.armor);
+    p.inv=p.inv.map(split);p.equip.body=split(p.equip.body);
     if(index>=0){
       const previous=G.world.objData.get(index)?.items||[];
       G.setObject(index,21,{items:[...previous,...items]});
@@ -218,12 +223,17 @@
     const p=G.player;
     G.panels?.restoreHand();
     p.stats.deaths++;p.bandage=null;p.mine=null;p.walking=false;
-    dropBag(p);G.dead=true;G.openDeath?.();
+    if(G.difficultyRules().drop)dropBag(p);
+    G.dead=true;G.openDeath?.();
   }
   G.revive=()=>{
-    const p=G.player,[x,y]=p.respawn;
-    if(G.world.obj[G.index(Math.floor(x),Math.floor(y))]!==18)p.respawn=G.world.spawn.slice();
-    [p.x,p.y]=p.respawn;G.view.x=p.x;G.view.y=p.y;
+    const p=G.player,{region,x,y}=p.respawn,world=G.regions[region];
+    if(world?.obj[G.index(Math.floor(x),Math.floor(y),world)]!==18){
+      const [sx,sy]=G.regions.main.spawn;p.respawn={region:'main',x:sx,y:sy};
+    }
+    const spawn=p.respawn;
+    if(spawn.region!==G.currentRegion)G.enterRegion(spawn.region,spawn.x,spawn.y,{instant:true,save:false});
+    p.x=G.view.x=spawn.x;p.y=G.view.y=spawn.y;
     p.hp=C.MAX_HP;p.food=12;p.invUntil=G.isNight()?G.clock+3:0;
     p.regen=p.starve=p.foodDebt=0;G.dead=false;
     G.panels?.closePanel();G.saveGame?.();
@@ -232,7 +242,7 @@
     if(G.isNight()&&G.mobs.some(m=>G.MOBS[m.key].damage&&G.dist(m,G.player)<12)){
       G.note('附近有怪物，睡不着');return;
     }
-    G.player.respawn=[t.x+.5,t.y+.5];
+    G.player.respawn={region:G.currentRegion,x:t.x+.5,y:t.y+.5};
     if(G.isNight())G.sleepUntil=G.clock+1.5;
     else G.note('复活点已设置');
   };
@@ -252,13 +262,13 @@
     const p=G.player;p.stats.playTime+=dt;
     if(G.sleepUntil){
       if(G.sleepUntil<=G.clock){
-        G.sleepUntil=0;G.time=0;G.day++;p.food=Math.max(0,p.food-4);G.note('天亮了');G.saveGame?.();
+        G.sleepUntil=0;G.worldTime+=C.DAY_LENGTH-G.time;G.time=0;G.day++;p.food=Math.max(0,p.food-4);G.note('天亮了');G.saveGame?.();
       }
       return;
     }
     pickupBag();
     if(p.bandage?.until<=G.clock){changeHp(p.bandage.heal);p.bandage=null;G.sound('pickup');}
-    p.foodDebt+=dt/(p.walking?18:25);
+    p.foodDebt+=dt*G.difficultyRules().hunger/(p.walking?18:25);
     if(p.foodDebt+1e-8>=1){p.foodDebt--;p.food=Math.max(0,p.food-1);}
     if(p.food>=16){
       p.regen+=dt;

@@ -1,12 +1,13 @@
 (() => {
-  const BW=16, NIGHT_DARK=.93, {W,H}=G.C;
+  const BW=16;
+  const columns=()=>Math.ceil(G.world.w/BW);
   let buckets=new Map(),mask,mc;
   G.rebuildLights=()=>{
     buckets=new Map();
     for(let i=0;i<G.world.obj.length;i++)if(G.OBJECTS[G.world.obj[i]]?.light)G.updateLightCell(i);
   };
   G.updateLightCell=i=>{
-    const x=i%W,y=i/W|0,key=(y/BW|0)*(W/BW)+(x/BW|0);
+    const W=G.world.w,x=i%W,y=i/W|0,key=(y/BW|0)*columns()+(x/BW|0);
     const o=G.OBJECTS[G.world.obj[i]];
     if(!o?.light){buckets.get(key)?.delete(i);return;}
     if(!buckets.has(key))buckets.set(key,new Map());
@@ -14,9 +15,10 @@
   };
   function nearby(x0,y0,x1,y1,visit){
     const bx0=Math.max(0,Math.floor(x0/BW)), by0=Math.max(0,Math.floor(y0/BW));
-    const bx1=Math.min(W/BW-1,Math.floor(x1/BW)), by1=Math.min(H/BW-1,Math.floor(y1/BW));
+    const cols=columns();
+    const bx1=Math.min(cols-1,Math.floor(x1/BW)), by1=Math.min(Math.ceil(G.world.h/BW)-1,Math.floor(y1/BW));
     for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){
-      const bucket=buckets.get(y*(W/BW)+x);
+      const bucket=buckets.get(y*cols+x);
       if(bucket)for(const l of bucket.values())if(l.x>=x0&&l.x<=x1&&l.y>=y0&&l.y<=y1)visit(l);
     }
   }
@@ -32,7 +34,7 @@
     const held=heldLight();if(held)check(held);
     return value;
   };
-  G.darkness=(time=G.time)=>time<360?0:time<390?(time-360)/30*NIGHT_DARK:time<570?NIGHT_DARK:(600-time)/30*NIGHT_DARK;
+  G.darkness=(time=G.time)=>time<360?0:time<390?(time-360)/30*.93:time<570?.93:(600-time)/30*.93;
   G.isNight=()=>G.time>=390&&G.time<570;
   G.updateTime=dt=>{
     const old=G.time;G.time+=dt;
@@ -46,7 +48,7 @@
     c.fillStyle=gradient;c.fillRect(x-r,y-r,r*2,r*2);
   }
   G.drawLighting=ctx=>{
-    const {width,height,left,top,tile,dpr}=G.view, dark=G.darkness();
+    const {width,height,left,top,tile,dpr}=G.view, dark=Math.max(0,G.darkness()-G.settings.nightBrightness);
     if(!dark)return;
     const w=Math.max(1,Math.ceil(width*dpr/4)),h=Math.max(1,Math.ceil(height*dpr/4));
     if(!mask||mask.width!==w||mask.height!==h){mask=G.canvas(w,h);mc=mask.getContext('2d');}

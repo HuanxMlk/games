@@ -95,7 +95,7 @@
         if(!carry.count)carry=null;
       }else{slots[i]=carry;carry=s;}
     }
-    if(group==='armor')p.armor=slots[0];
+    if(group==='armor')p.equip.body=slots[0];
     else if(slots===p.inv&&slots[i])p.seen.add(slots[i].id);
     G.inventoryChanged();updateHand();
   }
@@ -233,7 +233,7 @@
         const column=element('div','chest-slots');
         addGrid('箱子',contents,0,18,'chest',column);pack.append(column);
       }
-      addGrid('护甲',()=>[G.player.armor],0,1,'armor');
+      addGrid('护甲',()=>[G.player.equip.body],0,1,'armor');
       addGrid('背包',()=>G.player.inv,9,36,'bag');
       addGrid('物品栏',()=>G.player.inv,0,9,'hotbar');
       pack.append(left);
@@ -272,7 +272,7 @@
   G.handleUI=()=>{
     const input=G.input,esc=input.press.delete('Escape'),pack=input.press.delete('KeyE'),map=input.press.delete('KeyM');
     if(mode==='inventory'){
-      const far=chest!==null&&Math.hypot(G.player.x-(chest%G.C.W+.5),G.player.y-((chest/G.C.W|0)+.5))>4;
+      const far=chest!==null&&Math.hypot(G.player.x-(chest%G.world.w+.5),G.player.y-((chest/G.world.w|0)+.5))>4;
       if(esc||pack||far)closePanel();
       else if(G.uiDirty||G.player.x!==packView.x||G.player.y!==packView.y)refreshPack();
     }else if(!mode&&pack)G.openInventory();
@@ -311,7 +311,8 @@
         node.append(element('p','hint','第 '+summary.day+' 天 · 上次保存'+(mins?' '+mins+' 分钟前':'于刚才')));
       }else node.append(element('p','hint','存档需要恢复'));
     }
-    node.append(button('新世界',()=>newWorld(titleMenu)),button('操作说明',()=>instructions(titleMenu)));
+    node.append(button('新世界',()=>newWorld(titleMenu)),button('存档',()=>G.openSlots(titleMenu)),button('操作说明',()=>instructions(titleMenu)));
+    if(G.migrationMessage)node.append(element('p','hint',G.migrationMessage));
     if(G.storage.unavailable)node.append(element('p','hint','无法存档'));
     if(navigator.standalone!==true&&!matchMedia('(display-mode: standalone)').matches){
       node.append(element('p','hint title-install-hint','想全屏玩？Safari 点「分享 → 添加到主屏幕」'));
@@ -326,25 +327,30 @@
     const pan=(t,range)=>range-Math.abs(t%(range*4)-range*2);
     return {x:x+pan(elapsed*.52+12,12),y:y+pan(elapsed*.30+8,8)};
   };
-  G.startWorld=seed=>{
-    restoreHand();G.storage.remove(G.C.SAVE_KEY);
-    G.resetGame(G.makeWorld(G.seedFor(seed)));closePanel();G.explore();G.saveGame();
+  G.startWorld=(seed,slot=G.activeSlot||1,difficulty='normal',name='')=>{
+    restoreHand();
+    const world=G.makeWorld(G.seedFor(seed));
+    G.resetGame(world);G.activeSlot=slot;G.difficulty=difficulty;
+    G.worldTitle=name||'世界 '+slot;
+    closePanel();G.explore();G.saveGame();
   };
-  function newWorld(parent){
-    if(G.saveSummary()){
+  function newWorld(parent,slot){
+    slot??=G.freeSlot()||G.activeSlot||1;
+    if(G.saveSummary(slot)){
       back=parent;
-      const node=panel('confirm','将覆盖当前世界，确定吗？',parent);
-      node.append(button('确定',()=>seedMenu(parent)),button('取消',parent));
-    }else seedMenu(parent);
+      const node=panel('confirm','覆盖存档位 '+slot+'？',parent);
+      node.append(button('确定',()=>seedMenu(parent,slot)),button('取消',parent));
+    }else seedMenu(parent,slot);
   }
-  function seedMenu(parent){
+  function seedMenu(parent,slot){
     back=parent;
     const node=panel('seed','新世界',parent),form=element('form','seed-form');
     const field=element('input');field.id='seed-input';field.placeholder='留空则随机生成';field.autocomplete='off';
     const label=element('label','','世界种子');label.htmlFor=field.id;
     const start=element('button','','开始');start.type='submit';
-    form.append(label,field,start);
-    form.addEventListener('submit',event=>{event.preventDefault();G.startWorld(field.value);});
+    const difficulty=G.difficultyControl('normal');
+    form.append(label,field,difficulty.label,start);
+    form.addEventListener('submit',event=>{event.preventDefault();G.startWorld(field.value,slot,difficulty.select.value);});
     node.append(form);
     if(!G.touchMode)field.focus();
   }
@@ -367,7 +373,7 @@
     G.paused=true;
     const node=panel('pause','暂停',resume);
     const buttons=element('div','menu-buttons');
-    buttons.append(button('继续',resume),button('操作说明',()=>instructions(pauseMenu)),
+    buttons.append(button('继续',resume),button('操作说明',()=>instructions(pauseMenu)),button('设置',()=>G.openSettings(pauseMenu)),
       button('音效：'+(G.audio?.muted?'关':'开'),()=>{
         G.audio?.toggle();pauseMenu();
       }),
@@ -389,6 +395,9 @@
     node.append(map,element('p','hint','白点：当前位置　绿旗：复活点　红叉：遗落包'),oreLegend);
     G.drawLargeMap(map);
   }
+  G.menuUI={element,button,panel(modeName,title,parent){
+    back=parent;return panel(modeName,title,parent);
+  },newWorld};
   G.openPause=pauseMenu;
   G.openMap=bigMap;
   G.panels.overlay.addEventListener('click',()=>{if(G.touchMode&&G.panels.mode==='map')closePanel();});
@@ -397,6 +406,11 @@
     const node=panel('death','你倒下了');
     node.append(element('p','','第 '+G.day+' 天 · 存活了 '+Math.floor(G.player.stats.playTime/60)+' 分钟'),
       button('复活',()=>{G.paused=false;G.revive();}));
+    if(G.difficulty==='hardcore'){
+      G.tomb={cause:G.player.deathCause||'在荒野中倒下'};G.saveGame();
+      G.openTomb({title:G.worldTitle,day:G.day,tomb:G.tomb,player:G.player});
+      return;
+    }
     G.saveGame();
   };
   G.handleMenus=({esc,map})=>{
@@ -405,7 +419,7 @@
       if(esc||map)closePanel();
       else G.drawLargeMap(document.querySelector('#world-map'));
     }else if(mode==='pause'&&esc)resume();
-    else if(['instructions','seed','confirm'].includes(mode)&&esc)back?.();
+    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm'].includes(mode))back?.();
     else if(!mode&&!G.sleepUntil){
       if(esc)pauseMenu();
       else if(map)bigMap();

@@ -1,6 +1,6 @@
 (() => {
   const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d',{alpha:false});
-  const {W,H}=G.C, view=G.view={width:0,height:0,tile:32,x:128,y:128,left:0,top:0};
+  const view=G.view={width:0,height:0,tile:32,x:128,y:128,left:0,top:0};
   const pixelRatio=()=>G.touchMode?Math.min(window.devicePixelRatio||1,2):window.devicePixelRatio||1;
   const resize=G.resizeGame=()=>{
     view.width=Math.max(1,G.touchMode?canvas.clientWidth:innerWidth);
@@ -24,7 +24,7 @@
     ctx.fillStyle='#171c2860';ctx.beginPath();ctx.ellipse(x,y,r,r*.37,0,0,Math.PI*2);ctx.fill();
   }
   function ground(i,x,y,sx,sy,tile){
-    const id=G.world.ground[i],z=view.zoom;
+    const id=G.world.ground[i],z=view.zoom,{w:W,h:H}=G.world;
     sprite('g'+id+':'+(G.hash2(x,y,1)*4|0),sx,sy);
     if(id<2){
       sprite('water'+id+':'+(Math.floor(G.visualTime*4)+((x+y)&3))%4,sx,sy);
@@ -40,9 +40,9 @@
   }
   function object(i,id,sx,sy,tile){
     if(!id)return;
-    const z=view.zoom,o=G.OBJECTS[id], state=G.world.objData.get(i), age=G.visualTime;
+    const z=view.zoom,o=G.OBJECTS[id], state=G.world.objData.get(i), age=G.visualTime,W=G.world.w;
     let f=0;
-    if(id===2)f=+(state?.ripeAt>G.clock);
+    if(id===2)f=+(state?.ripeAt>G.worldTime);
     if(id===3)f=(Math.floor(age*3)+i)%2;
     if(id===9||id===13||id===14)f=(Math.floor(age*8)+i)%3;
     if(id===12)f=+(Math.hypot(G.player.x-(i%W+.5),G.player.y-((i/W|0)+.5))<1);
@@ -116,12 +116,12 @@
   G.render=dt=>{
     if(!G.world)return;
     if(view.dpr!==pixelRatio())resize();
-    const {width,height,tile}=view,p=G.player;
+    const {width,height,tile}=view,p=G.player,{w:W,h:H}=G.world;
     G.visualTime=(G.visualTime||0)+(G.paused||G.touchPortrait?0:dt);
     const target=G.titleMode?G.previewCamera():p;
     view.x+=(target.x-view.x)*Math.min(1,dt*10);
     view.y+=(target.y-view.y)*Math.min(1,dt*10);
-    const shake=G.shake?.until>G.clock?G.shake.power:0;
+    const shake=G.settings.shake&&G.shake?.until>G.clock?G.shake.power:0;
     view.left=Math.round(G.clamp(view.x*tile-width/2,0,Math.max(0,W*tile-width))+Math.sin(G.visualTime*115)*shake);
     view.top=Math.round(G.clamp(view.y*tile-height/2,0,Math.max(0,H*tile-height))+Math.cos(G.visualTime*99)*shake);
     const x0=Math.max(0,Math.floor(view.left/tile)-2),y0=Math.max(0,Math.floor(view.top/tile)-2);
@@ -188,7 +188,9 @@
         color,kind,age:0,life:kind==='smoke'?.65:.4,size:1+Math.random()*2});
     }
   };
-  G.floatText=(x,y,text,color)=>letters.push({x,y,text,color,age:0});
+  G.floatText=(x,y,text,color)=>{
+    if(G.settings.damageNumbers||!text.startsWith("−"))letters.push({x,y,text,color,age:0});
+  };
   G.pickupTrail=e=>{
     if(Math.random()<.27&&particles.length<360)particles.push({
       x:e.x,y:e.y,z:.1,vx:0,vy:0,vz:-.2,color:'#ffe7a1',kind:'trail',age:0,life:.18,size:1
@@ -197,7 +199,7 @@
   function sparks(){
     const {left,top,width,height,tile}=G.view;
     const x0=Math.max(0,Math.floor(left/tile)),y0=Math.max(0,Math.floor(top/tile));
-    const x1=Math.min(G.C.W,Math.ceil((left+width)/tile)),y1=Math.min(G.C.H,Math.ceil((top+height)/tile));
+    const x1=Math.min(G.world.w,Math.ceil((left+width)/tile)),y1=Math.min(G.world.h,Math.ceil((top+height)/tile));
     const quarter=Math.floor(G.clock*4);
     if(quarter===lastSparks)return;
     lastSparks=quarter;

@@ -3,7 +3,7 @@
   const canvas=document.querySelector('#game');
   const controls=/^(Key[WASDEQM]|Arrow(Up|Down|Left|Right)|Digit[1-9]|Escape)$/;
   window.addEventListener('keydown',event=>{
-    if(event.target instanceof HTMLInputElement&&event.code!=='Escape')return;
+    if(event.target instanceof HTMLElement&&event.target.matches('input,textarea,select')&&event.code!=='Escape')return;
     if(!controls.test(event.code))return;
     G.setTouchMode?.(false);
     event.preventDefault();
@@ -26,7 +26,7 @@
   window.addEventListener('pointerup',event=>{if(event.pointerType!=='touch'&&event.button===0)input.left=false;});
   window.addEventListener('blur',()=>{input.keys.clear();input.press.clear();input.left=input.right=false;});
   document.addEventListener('contextmenu',event=>{
-    if(!G.touchMode||!(event.target instanceof HTMLInputElement))event.preventDefault();
+    if(!(event.target instanceof HTMLElement&&event.target.matches('input,textarea,select')))event.preventDefault();
   });
   window.addEventListener('wheel',event=>{
     const list=event.target.closest('.recipe-list,.panel');

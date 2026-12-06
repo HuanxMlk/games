@@ -118,3 +118,20 @@ button:disabled{opacity:.54;cursor:default}
   .touch-mode .pause .menu-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
   .touch-mode .pause .menu-buttons button{margin:0}
 }
+
+#region-fade{position:fixed;inset:0;background:#070a13;opacity:0;pointer-events:none}
+.panel{zoom:var(--ui-scale,1)}
+.touch-mode .settings button,.touch-mode .slots button,.touch-mode .transfer button,.touch-mode .rename button{min-height:40px}
+.settings,.slots,.transfer,.rename{width:min(570px,95vw)}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;border-bottom:1px solid #3a4560}
+.setting-row output{margin-left:auto}
+.panel select,.transfer textarea,.rename input{font:inherit;color:inherit;background:#111827;border:1px solid #61708e;padding:8px}
+.transfer textarea,.rename input{display:block;width:100%;margin-bottom:12px}
+.transfer textarea{height:100px;resize:vertical;overflow:auto}
+.save-slot{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 12px;border-bottom:1px solid #3a4560;padding:10px 0}
+.save-slot h3,.save-slot p{margin:0 0 4px}
+.save-slot img{width:64px;height:64px;image-rendering:pixelated}
+.save-slot-actions{display:flex;grid-column:1/-1;gap:6px;flex-wrap:wrap}
+.slots>.save-slot-actions{margin-top:12px}
+.panel{max-width:calc(95vw / var(--ui-scale,1));max-height:calc(94vh / var(--ui-scale,1))}
+.touch-mode .title button{min-height:36px}

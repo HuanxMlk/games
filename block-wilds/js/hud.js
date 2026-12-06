@@ -1,11 +1,11 @@
 (() => {
-  const {W,H}=G.C, map=G.canvas(W,H), mc=map.getContext('2d');
-  const largeMap=G.canvas(W*2,H*2), lc=largeMap.getContext('2d'), exploredOres=new Map();
+  const map=G.canvas(1,1), mc=map.getContext('2d');
+  const largeMap=G.canvas(1,1), lc=largeMap.getContext('2d'), exploredOres=new Map();
   let lastCell=-1,mapRevision=0,largeRevision=-1,largePoint='';
   const oreColors=G.mapOreColors={6:'#373742',7:'#d8a27e',8:'#ffd34d',9:'#6fe3ff'};
   const colors={1:'#235c29',2:'#477531',4:'#a8a5a1',5:'#9aa0a8',...oreColors};
   G.paintMapCell=i=>{
-    const w=G.world,id=w.obj[i];
+    const w=G.world,id=w.obj[i],W=w.w;
     const explored=w.explored[i];
     if(explored&&oreColors[id])exploredOres.set(i,oreColors[id]);
     else exploredOres.delete(i);
@@ -13,9 +13,16 @@
     mc.fillRect(i%W,i/W|0,1,1);mapRevision++;
   };
   G.resetMap=()=>{
+    const {w:W,h:H}=G.world;
+    map.width=W;map.height=H;largeMap.width=W*2;largeMap.height=H*2;
     exploredOres.clear();
     mc.fillStyle='#080c14';mc.fillRect(0,0,W,H);lastCell=-1;mapRevision++;largeRevision=-1;
     for(let i=0;i<W*H;i++)if(G.world.explored[i])G.paintMapCell(i);
+  };
+  G.mapThumbnail=()=>{
+    const thumb=G.canvas(64,64),ctx=thumb.getContext('2d');
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(map,0,0,64,64);
+    return thumb.toDataURL('image/png');
   };
   G.explore=()=>{
     const x=G.player.x|0,y=G.player.y|0,i=G.index(x,y);
@@ -28,19 +35,20 @@
     }
   };
   function marks(ctx,sx,sy,scale,ox,oy){
-    const p=G.player, x=a=>sx+(a-ox)*scale,y=b=>sy+(b-oy)*scale;
+    const p=G.player,W=G.world.w, x=a=>sx+(a-ox)*scale,y=b=>sy+(b-oy)*scale;
     for(const [i] of G.world.objData)if(G.world.obj[i]===21&&G.world.explored[i]){
       const px=x(i%W+.5),py=y((i/W|0)+.5);
       ctx.strokeStyle='#ff5661';ctx.lineWidth=2;ctx.beginPath();
       ctx.moveTo(px-3,py-3);ctx.lineTo(px+3,py+3);ctx.moveTo(px+3,py-3);ctx.lineTo(px-3,py+3);ctx.stroke();
     }
-    const [rx,ry]=p.respawn;
-    if(G.world.explored[G.index(rx|0,ry|0)]){
+    const {x:rx,y:ry,region}=p.respawn;
+    if(region===G.currentRegion&&G.world.explored[G.index(rx|0,ry|0)]){
       ctx.fillStyle='#78e89e';ctx.fillRect(x(rx),y(ry)-6,1,8);ctx.fillRect(x(rx)+1,y(ry)-6,5,3);
     }
     ctx.fillStyle=Math.floor(G.visualTime*3)%2?'#fff':'#b5dfee';ctx.fillRect(x(p.x)-2,y(p.y)-2,4,4);
   }
   function paintLargeMap(){
+    const {w:W,h:H}=G.world;
     lc.imageSmoothingEnabled=false;
     lc.drawImage(map,0,0,W*2,H*2);
     // Lay down the outlines first so adjacent outlines never cover ore colors.
@@ -51,10 +59,11 @@
     }
   }
   G.drawLargeMap=canvas=>{
-    const p=G.player,point=[p.x,p.y,...p.respawn].join(',');
+    const p=G.player,point=[p.x,p.y,p.respawn.region,p.respawn.x,p.respawn.y].join(',');
     if(largeRevision===mapRevision&&largePoint===point&&canvas.dataset.drawn)return;
     if(largeRevision!==mapRevision)paintLargeMap();
     largeRevision=mapRevision;largePoint=point;canvas.dataset.drawn='1';
+    canvas.width=largeMap.width;canvas.height=largeMap.height;
     const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
     ctx.drawImage(largeMap,0,0);marks(ctx,0,0,2,0,0);
   };
@@ -82,7 +91,7 @@
       ctx.fillStyle=color;ctx.fillRect(left+17,y+3,174*value/20,16);
       label(ctx,name,left+22,y+11,12);label(ctx,Math.ceil(value)+'/20',left+185,y+11,12,'#fff5e7','right');
     });
-    if(p.armor){
+    if(p.equip.body){
       const c='#b5c6d2';
       ctx.fillStyle=c;ctx.fillRect(left+204,top+16,12,8);ctx.fillRect(left+206,top+24,8,4);ctx.fillRect(left+208,top+28,4,2);
     }
@@ -96,7 +105,7 @@
     label(ctx,'第 '+G.day+' 天　'+clock,left+37,top+75);
   }
   function mini(ctx,layout){
-    const {width}=G.view,p=G.player;
+    const {width}=G.view,p=G.player,{w:W,h:H}=G.world;
     const {x,y,width:size}=layout?.mini??{x:width-165,y:15,width:150};
     const radius=Math.floor(size/4),sx=(p.x|0)-radius,sy=(p.y|0)-radius;
     box(ctx,x-3,y-3,size+6,size+6);
@@ -105,7 +114,8 @@
     ctx.drawImage(map,x-sx*2,y-sy*2,W*2,H*2);
     ctx.fillStyle='rgba(8,10,30,'+G.darkness()*.42+')';ctx.fillRect(x,y,size,size);
     marks(ctx,x,y,2,sx,sy);ctx.restore();
-    if(G.savedUntil>G.clock)label(ctx,'已保存',x+size,y+size+14,12,'#d1deb5','right');
+    label(ctx,G.REGIONS[G.currentRegion].name,x+size/2,y+size+14,12,'#e5efe1','center');
+    if(G.savedUntil>G.clock)label(ctx,'已保存',x+size,y+size+29,12,'#d1deb5','right');
   }
   function hotbar(ctx,p,layout){
     const {width,height}=G.view,slot=layout?.slot??Math.min(48,Math.floor((width-18)/9));
@@ -194,8 +204,8 @@
           label(ctx,notice.message,G.clamp(noticeX,layout.safe.left,edge-textWidth),noticeY,13,'#ff8585');
         }
         if(p.mine){
-          x=(p.mine.i%G.C.W+.5)*tile-left;
-          y=(Math.floor(p.mine.i/G.C.W)+.5)*tile-top;
+          x=(p.mine.i%G.world.w+.5)*tile-left;
+          y=(Math.floor(p.mine.i/G.world.w)+.5)*tile-top;
         }
         G.drawTouchHold(ctx);
       }else{
@@ -211,9 +221,10 @@
     if(G.banner?.until>G.clock){
       box(ctx,width/2-130,height*.35,260,38);
       label(ctx,G.banner.text,width/2,height*.35+19,20,'#ffc857','center');
+      if(G.banner.sub)label(ctx,G.banner.sub,width/2,height*.35+48,13,'#fff5e7','center');
     }
-    if(G.debug){
-      const debug='帧率 '+Math.round(G.fps||0)+' · 坐标 '+p.x.toFixed(1)+', '+p.y.toFixed(1);
+    if(G.debug||G.settings.showFps){
+      const debug='帧率 '+Math.round(G.fps||0)+(G.debug?' · '+G.currentRegion+' · '+p.x.toFixed(1)+', '+p.y.toFixed(1)+' · 世界秒 '+Math.floor(G.worldTime):'');
       if(layout)label(ctx,debug,layout.start+layout.slot*4.5,layout.bottom-7,12,'#b9d1da','center');
       else{
         ctx.font='700 12px "PingFang SC","Microsoft YaHei",sans-serif';

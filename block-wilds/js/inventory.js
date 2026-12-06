@@ -48,7 +48,7 @@
   G.drop=(stack,x,y,{angle=Math.random()*Math.PI*2,force=1.7,delay=.15,age=0,mobDrop=false}={})=>{
     for(let left=stack.count;left>0;){
       const count=Math.min(left,G.ITEMS[stack.id].stack);
-      G.drops.push({stack:{...stack,count},x,y,age,vx:Math.cos(angle)*force,vy:Math.sin(angle)*force,delay,mobDrop,phase:Math.random()*6});
+      G.drops.push({stack:{...stack,count},x,y,age,expiresAt:G.worldTime+300-age,vx:Math.cos(angle)*force,vy:Math.sin(angle)*force,delay,mobDrop,phase:Math.random()*6});
       left-=count;
     }
   };
@@ -60,7 +60,7 @@
     const p=G.player;
     for(let i=G.drops.length-1;i>=0;i--){
       const e=G.drops[i];e.age+=dt;e.delay-=dt;
-      if(e.age>=300){G.drops.splice(i,1);continue;}
+      if(G.worldTime>=e.expiresAt){G.drops.splice(i,1);continue;}
       if(e.age<.3||e.delay>0){
         G.move(e,e.vx*dt,e.vy*dt,.08,'player');
         continue;

@@ -1,7 +1,7 @@
 window.G = (() => {
-  const C = { W:256, H:256, TILE:16, TICK:1/60, REACH:3.5, ATTACK_REACH:2.2,
+  const C = { TILE:16, TICK:1/60, REACH:3.5, ATTACK_REACH:2.2,
     PLAYER_SPEED:4.5, PLAYER_RADIUS:.3, MAX_HP:20, MAX_FOOD:20, DAY_LENGTH:600,
-    INV_SIZE:36, HOTBAR:9, CHEST_SIZE:18, STACK:64, SAVE_KEY:'blockwilds.save.v1' };
+    INV_SIZE:36, HOTBAR:9, CHEST_SIZE:18, STACK:64, SAVE_KEY:'blockwilds.save.v2' };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const mulberry32 = a => () => {
     a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -25,10 +25,10 @@ window.G = (() => {
     for(let i=0;i<oct;i++,amp*=.5,f*=2) { sum+=valueNoise(x*f,y*f,s+i*1013)*amp; norm+=amp; }
     return sum/norm;
   }
-  const inside = (x,y) => x>=0 && y>=0 && x<C.W && y<C.H;
+  const inside = (x,y,world=G.world) => x>=0 && y>=0 && x<world.w && y<world.h;
   return { C, clamp, mulberry32, hash2, valueNoise, fbm, inside,
-    index:(x,y)=>y*C.W+x, dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
-    directions:[[0,1],[-1,0],[1,0],[0,-1]], time:10, day:1, clock:0,
+    index:(x,y,world=G.world)=>y*world.w+x, dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
+    directions:[[0,1],[-1,0],[1,0],[0,-1]], time:10, day:1, clock:0, worldTime:10,
     notes:[], mobs:[], projectiles:[], drops:[],
     note(message) { this.notes.push({message,at:this.clock}); if(this.notes.length>5)this.notes.shift(); },
     canvas(w,h) { const c=document.createElement('canvas'); c.width=w; c.height=h; return c; },

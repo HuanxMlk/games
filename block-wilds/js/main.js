@@ -1,20 +1,24 @@
 (() => {
   G.resetGame=world=>{
-    G.cancelTouchGestures?.();
-    G.world=world;G.player=G.makePlayer(world.spawn);
-    G.time=10;G.day=1;G.clock=0;G.drops=[];G.mobs=[];G.projectiles=[];G.notes=[];
-    G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;G.paused=false;G.blockPlayer=false;G.titleMode=false;
+    G.cancelTouchGestures?.();G.cancelRegionTransition();
+    G.regions={main:world};G.seed=world.seed;G.bindRegion('main',world);
+    G.player=G.makePlayer(world.spawn);
+    G.time=10;G.day=1;G.clock=0;G.worldTime=10;G.notes=[];
+    G.activeSlot=0;G.difficulty='normal';G.changedDifficulty=false;G.worldTitle='';
+    G.echo=0;G.cleared=false;G.clearDay=null;G.tomb=null;G.migratedNotice=false;
+    G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
+    G.paused=false;G.blockPlayer=false;G.titleMode=false;
     G.view.x=G.player.x;G.view.y=G.player.y;
-    G.resetMap();G.resetEffects();
-    G.rebuildLights?.();G.resetMobs?.();
+    G.rebuildRegion();G.resetExtra?.();
   };
   let acc=0,last=performance.now();
   function frame(now) {
     const dt=Math.min(.1,(now-last)/1000);last=now;
-    if(!G.touchPortrait)G.handleUI?.();
-    if(!G.paused&&!G.titleMode&&!G.touchPortrait){
+    G.regionFrame(dt);
+    if(!G.touchPortrait&&!G.regionTransition)G.handleUI?.();
+    if(!G.paused&&!G.titleMode&&!G.touchPortrait&&!G.regionTransition){
       acc+=dt;
-      while(acc>=G.C.TICK){update(G.C.TICK);acc-=G.C.TICK;}
+      while(acc>=G.C.TICK&&!G.paused&&!G.regionTransition){update(G.C.TICK);acc-=G.C.TICK;}
     } else acc=0;
     if(dt>0)G.fps=G.fps?G.fps*.95+(1/dt)*.05:1/dt;
     G.syncTouchUI?.();
@@ -22,12 +26,13 @@
     requestAnimationFrame(frame);
   }
   function update(dt){
-    G.clock+=dt;
+    G.clock+=dt;G.worldTime+=dt;
     G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
     G.tickWorld();G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
   }
   if(new URLSearchParams(location.search).get('debug')==='1'){
     G.debug={
+      region(id,x,y){return G.enterRegion(id,x,y,{instant:true});},
       give(key,n=1){if(Object.hasOwn(G.ITEMS,key)&&Number.isSafeInteger(n)&&n>0)G.giveOrDrop(G.stack(key,n));},
       setTime(t){if(Number.isFinite(t))G.time=(t%600+600)%600;},
       tp(x,y){
@@ -46,7 +51,7 @@
       reveal(){G.world.explored.fill(1);G.resetMap();}
     };
   }
-  G.audio.init();
+  G.audio.init();G.loadSettings();G.migrateSave();
   G.resetGame(G.makeWorld(G.seedFor('')));
   G.openTitle?.();
   requestAnimationFrame(frame);

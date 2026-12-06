@@ -1,6 +1,5 @@
 (() => {
-  const {W,H}=G.C, N=W*H;
-  const near=(i,fn)=>{
+  const near=(i,W,N,fn)=>{
     const x=i%W;
     if(x)fn(i-1);
     if(x<W-1)fn(i+1);
@@ -8,7 +7,8 @@
     if(i<N-W)fn(i+W);
   };
   const percentile=(list,p)=>list.sort((a,b)=>a-b)[Math.floor((list.length-1)*p)];
-  function terrain(seed, relaxed) {
+  function terrain(seed, relaxed, {w:W,h:H}) {
+    const N=W*H;
     const ground=new Uint8Array(N),obj=new Uint8Array(N), depth=new Uint8Array(N);
     const elevations=[], wet=new Float32Array(N), caves=new Float32Array(N);
     const land=[], mountain=[], caveValues=[];
@@ -29,8 +29,8 @@
       } else { ground[i]=3; wet[i]=G.fbm(x/40,y/40,seed+777); land.push(wet[i]); }
     }
     const forest=percentile(land,.60), hollow=percentile(caveValues,.92), queue=[];
-    for(const i of mountain) near(i,j=>{if(ground[j]!==6&&!depth[i]){depth[i]=1;queue.push(i);}});
-    for(let k=0;k<queue.length;k++) near(queue[k],j=>{
+    for(const i of mountain) near(i,W,N,j=>{if(ground[j]!==6&&!depth[i]){depth[i]=1;queue.push(i);}});
+    for(let k=0;k<queue.length;k++) near(queue[k],W,N,j=>{
       if(ground[j]===6&&!depth[j]){depth[j]=depth[queue[k]]+1;queue.push(j);}
     });
     for(const i of mountain)if(depth[i]>=3&&caves[i]>=hollow)obj[i]=0;
@@ -55,7 +55,7 @@
         obj[i]=id;
         while(path.length<length) {
           const next=[];
-          near(i,j=>{if(depth[j]>=required&&obj[j]===5)next.push(j);});
+          near(i,W,N,j=>{if(depth[j]>=required&&obj[j]===5)next.push(j);});
           if(!next.length)break;
           i=next[Math.floor(rng()*next.length)]; obj[i]=id; path.push(i);
         }
@@ -75,26 +75,28 @@
       else if(r>=tree+bush&&r<tree+bush+grass)obj[i]=3;
       else if(g===3&&r>=tree+bush+grass&&r<tree+bush+grass+.012)obj[i]=4;
     }
-    return {ground,obj,depth,veins};
+    return {w:W,h:H,ground,obj,depth,veins};
   }
   function findSpawn(world) {
+    const {w:W,h:H}=world;
+    const inside=(x,y)=>G.inside(x,y,world),index=(x,y)=>G.index(x,y,world);
     const cx=W/2,cy=H/2;
     function valid(x,y) {
-      if(!G.inside(x,y)||world.ground[G.index(x,y)]!==3)return false;
+      if(!inside(x,y)||world.ground[index(x,y)]!==3)return false;
       for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)
-        if(dx*dx+dy*dy<=9&&G.inside(x+dx,y+dy)&&world.ground[G.index(x+dx,y+dy)]===6)return false;
+        if(dx*dx+dy*dy<=9&&inside(x+dx,y+dy)&&world.ground[index(x+dx,y+dy)]===6)return false;
       let trees=0;
       for(let dy=-15;dy<=15;dy++)for(let dx=-15;dx<=15;dx++)
-        if(dx*dx+dy*dy<=225&&G.inside(x+dx,y+dy)&&world.obj[G.index(x+dx,y+dy)]===1)trees++;
+        if(dx*dx+dy*dy<=225&&inside(x+dx,y+dy)&&world.obj[index(x+dx,y+dy)]===1)trees++;
       if(trees<10)return false;
       for(let dy=-60;dy<=60;dy++)for(let dx=-60;dx<=60;dx++)
-        if(dx*dx+dy*dy<=3600&&G.inside(x+dx,y+dy)&&world.depth[G.index(x+dx,y+dy)])return true;
+        if(dx*dx+dy*dy<=3600&&inside(x+dx,y+dy)&&world.depth[index(x+dx,y+dy)])return true;
       return false;
     }
     for(let r=0;r<=Math.max(cx,cy);r++)for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++) {
       if(Math.max(Math.abs(x-cx),Math.abs(y-cy))!==r||!valid(x,y))continue;
       for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)
-        if(dx*dx+dy*dy<=9&&G.inside(x+dx,y+dy))world.obj[G.index(x+dx,y+dy)]=0;
+        if(dx*dx+dy*dy<=9&&inside(x+dx,y+dy))world.obj[index(x+dx,y+dy)]=0;
       return [x+.5,y+.5];
     }
     return null;
@@ -109,11 +111,10 @@
   };
   G.makeWorld = seed => {
     for(let tries=0;;tries++) {
-      const world=terrain(seed+tries|0,tries>=10);
+      const world=terrain(seed+tries|0,tries>=10,G.REGIONS.main);
       if(world.veins[8]<3||!world.veins[9])continue;
       const spawn=findSpawn(world);
-      if(spawn)return {...world,seed:seed+tries|0,spawn,explored:new Uint8Array(N),
-        bridges:new Set(),objData:new Map()};
+      if(spawn)return {...world,seed:seed+tries|0,spawn,...G.regionState(world.w,world.h)};
     }
   };
   G.setObject=(i,id,data)=>{
@@ -143,10 +144,11 @@
     return e.x+r>x&&e.x-r<x+1&&e.y+r>y&&e.y-r<y+1;
   });
   G.tickWorld=()=>{
+    const {w:W}=G.world;
     for(const [i,state] of G.world.objData) {
       const x=i%W,y=Math.floor(i/W);
-      if(state.growAt<=G.clock&&!G.occupied(x,y))G.setObject(i,1);
-      else if(state.ripeAt<=G.clock)G.world.objData.delete(i);
+      if(state.growAt<=G.worldTime&&!G.occupied(x,y))G.setObject(i,1);
+      else if(state.ripeAt<=G.worldTime)G.world.objData.delete(i);
     }
   };
 })();

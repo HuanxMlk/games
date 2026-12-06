@@ -5,11 +5,14 @@
   G.createMob=(key,x,y)=>{
     const d=G.MOBS[key];
     if(!d)return null;
-    const mob={key,x,y,hp:d.hp,radius:d.radius,phase:Math.random()*6,hopAt:G.clock-.8,
+    const hp=d.damage?Math.round(d.hp*G.difficultyRules().hp*10)/10:d.hp;
+    const mob={key,x,y,hp,maxHp:hp,radius:d.radius,phase:Math.random()*6,hopAt:G.clock-.8,
       shotAt:G.clock+2.5,attackAt:G.clock,shellUntil:0,dirAt:0,dir:0,fleeUntil:0,flashUntil:0};
     G.mobs.push(mob);return mob;
   };
   function spawn(){
+    if(G.currentRegion!=='main')return;
+    const rules=G.difficultyRules();
     const p=G.player,view=G.view,counts={fluffbun:0,rockshell:0,night:0};
     for(const m of G.mobs)counts[m.key==='fluffbun'||m.key==='rockshell'?m.key:'night']++;
     for(let n=0;n<10;n++){
@@ -21,8 +24,8 @@
       const i=G.index(x,y),g=G.world.ground[i];
       if(g>=7||G.lightAt(x+.5,y+.5)>=.15||G.occupied(x,y))continue;
       let key;
-      if(g===6&&counts.rockshell<4)key='rockshell';
-      else if(G.time<570&&G.darkness()>=.6&&counts.night<Math.min(4+2*G.day,16))
+      if(rules.night&&g===6&&counts.rockshell<4)key='rockshell';
+      else if(G.time<570&&G.darkness()>=.6&&counts.night<Math.ceil(Math.min(4+2*G.day,16)*rules.night)+rules.extra)
         key=G.day>=2&&Math.random()<.35?'watcher':'gloomblob';
       else if(G.time<360&&(g===3||g===4)&&counts.fluffbun<8)key='fluffbun';
       if(key){G.createMob(key,x+.5,y+.5);return;}

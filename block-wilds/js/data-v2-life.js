@@ -1,0 +1,2 @@
+G.CROPS={};
+G.FISH={};

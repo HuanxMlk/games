@@ -46,7 +46,7 @@
   G.touchFeedback=null;
   const coarse=matchMedia('(hover: none) and (pointer: coarse)');
   G.touchMode=coarse.matches;
-  const active=()=>G.player&&!G.titleMode&&!G.dead&&!G.panels.mode&&!G.touchPortrait&&!G.paused&&!G.sleepUntil;
+  const active=()=>G.player&&!G.titleMode&&!G.dead&&!G.panels.mode&&!G.touchPortrait&&!G.paused&&!G.sleepUntil&&!G.regionTransition;
 
   G.touchLayout=()=>{
     const {width,height}=G.view;
@@ -81,7 +81,7 @@
     if(enabled){G.input.keys.clear();G.input.press.clear();}
     else G.cancelTouchGestures();
     G.resizeGame();
-    G.refreshControlMode?.();
+    G.refreshControlMode?.();G.refreshSettingsLayout?.();
     G.syncTouchUI();
   };
   document.documentElement.classList.toggle('touch-mode',G.touchMode);
@@ -101,7 +101,7 @@
   const canHoldUse=def=>def?.kind==='food'||def?.kind==='heal';
   const objectAt=t=>G.world.obj[t.i];
   const actionLabel=t=>actionLabels[G.OBJECTS[objectAt(t)]?.key];
-  const ripeBush=t=>objectAt(t)===bush&&(G.world.objData.get(t.i)?.ripeAt??0)<=G.clock;
+  const ripeBush=t=>objectAt(t)===bush&&(G.world.objData.get(t.i)?.ripeAt??0)<=G.worldTime;
   const natural=t=>t.inside&&G.world.ground[t.i]<7&&(Boolean(actionLabel(t))||ripeBush(t));
   const cellDistance=t=>Math.hypot(t.x+.5-G.player.x,t.y+.5-G.player.y);
 
@@ -230,7 +230,7 @@
       if(message)feedback(t,message);
       else startOrder('harvest',t);
     }else if(id===bush){
-      if(G.world.objData.get(t.i)?.ripeAt>G.clock)feedback(t,'浆果还没成熟');
+      if(G.world.objData.get(t.i)?.ripeAt>G.worldTime)feedback(t,'浆果还没成熟');
       else startOrder('interact',t);
     }else if(id>=campfire&&id<=bedroll){
       startOrder('interact',t);
@@ -465,7 +465,7 @@
   window.addEventListener('pointercancel',release);
   window.addEventListener('blur',()=>{if(G.touchMode)G.cancelTouchGestures();});
   document.addEventListener('gesturestart',event=>{
-    if(G.touchMode&&!(event.target instanceof HTMLInputElement))event.preventDefault();
+    if(G.touchMode&&!(event.target instanceof HTMLElement&&event.target.matches('input,textarea,select')))event.preventDefault();
   },{passive:false});
   G.pauseTouchOnBackground=()=>{
     if(!G.touchMode||G.titleMode||!G.player)return;
