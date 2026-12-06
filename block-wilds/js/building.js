@@ -132,6 +132,8 @@
     if(!t.inside)return '';
     const def=tileDef(t);
     if(G.eventNPC(t.x+.5,t.y+.5))return '与阿蔓交易';
+    if(G.residentAt(t.x+.5,t.y+.5))return '对话';
+    if(def?.key==='star_pillar')return '星火柱';
     if(def?.key==='lightning_rod')return '收集雷晶';
     if(!def)return '';
     if(G.canRepair(t,held))return '修理';
@@ -151,7 +153,8 @@
     if(G.canRepair(t,held)){repair(t);return true;}
     switch(def.key){
       case 'sign':editSign(t);return true;
-      case 'stele':read('古代石碑',G.STORY.steles[state?.page??0]);return true;
+      case 'board':G.openCommission();return true;
+      case 'stele':G.questReadStele(state?.page??0);read('古代石碑',G.STORY.steles[state?.page??0]);return true;
       case 'chair':
         G.player.seated=G.player.seated?null:{x:G.player.x,y:G.player.y,next:G.clock+2};
         G.note(G.player.seated?'坐下来歇一会儿':'站起来了');return true;

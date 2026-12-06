@@ -18,7 +18,7 @@
     G.weather={key,until:G.worldTime+seconds,at:G.worldTime-(instant?15:0),previous,repeated,region:G.currentRegion};
     G.thunder=null;G.thunderSoundAt=null;G.lastFlash=0;
     G.nextLightning=G.worldTime+(instant?2:10+Math.random()*15);
-    if(data[key].rain)G.rainOnFarm();
+    if(data[key].rain){G.rainOnFarm();G.tip('rain','下雨会灌溉耕地，夜里的影团也会变多。');}
     return true;
   };
   G.chooseWeather=(instant=false)=>{

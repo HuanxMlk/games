@@ -114,6 +114,13 @@
       const bounce=e.age<.3?Math.sin(e.age/.3*Math.PI)*9:Math.sin(G.visualTime*5+e.phase)*3;
       sprite(G.ITEMS[e.stack.id].icon,x-tile*.25,y-tile*.27-bounce,.5);return;
     }
+    if(kind==='boat'){G.drawBoat(ctx,e,x,y,tile);return;}
+    if(kind==='resident'){
+      sprite('npc:'+e.key,x-tile/2,y-tile*.63);
+      ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.fillStyle='#ffde9e';
+      ctx.fillText(e.sleeping?'Zz':!e.state.rescued?'？':!e.state.met?'！':G.NPC_DATA[e.key].name,x,y-tile*.7);
+      return;
+    }
     if(kind==='merchant'){
       ctx.fillStyle='#56404e';ctx.fillRect(x-8,y+6,16,5);
       sprite('merchant',x-tile/2,y-tile*.63);return;
@@ -163,13 +170,14 @@
     if(e.key==='watcher'){f=e.shotAt-G.clock<=.5?2:f%2;offset=6+Math.sin(G.visualTime*5)*3;}
     if(e.key==='gloomblob')offset=Math.sin(G.clamp((G.clock-e.hopAt)/.35,0,1)*Math.PI)*8;
     if(e.key==='rockshell')f=e.shellUntil>G.clock?2:f%2;
-    const scale=e.grownAt?.6:1;
+    if(e.underground){ctx.fillStyle='#af8d70';ctx.fillRect(x-4,y+2,8,3);return;}
+    const scale=e.boss?(e.mode==='sleep'?1.48:2):e.grownAt?.6:1;
     sprite(e.key+':'+f,x-tile*scale/2,y-tile*.65*scale-offset,scale);
     if(e.tame){ctx.fillStyle='#94ea92';ctx.fillRect(x-3,y+2,6,3);}
     if(e.birthAt>G.worldTime){ctx.fillStyle='#f48ba7';ctx.fillRect(x-2,y-tile*.72,4,3);}
     if(e.flashUntil>G.clock){
       ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.75;
-      sprite(e.key+':'+f,x-tile/2,y-tile*.65-offset);
+      sprite(e.key+':'+f,x-tile*scale/2,y-tile*.65*scale-offset,scale);
       ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
     }
     statusVisual(e,x,y-offset);
@@ -229,7 +237,9 @@
       if(row&&e.x>=x0&&e.x<x1)row.push([e,kind]);
     }
     if(!G.titleMode){
+      for(const e of G.boats)add(e,'boat');
       if(!G.dead)add(p,'player');
+      for(const e of G.npcs)add(e,'resident');
       for(const e of G.drops)add(e,'drop');
       for(const e of G.mobs){
         if(e.key==='watcher'&&G.events.active.fog_night&&G.dist(p,e)>6&&e.shotAt-G.clock>.5)continue;
@@ -297,7 +307,8 @@
       touchOutline(G.touchActionTarget,false);
       touchOutline(G.touchOrder?.target,true);
     }
-    G.drawDefenses(ctx);G.drawEvents(ctx);G.drawWeather(ctx);G.drawFishing(ctx);G.drawHud?.(ctx,dt);
+    G.drawDefenses(ctx);G.drawEvents(ctx);G.drawWeather(ctx);G.drawBossExtras(ctx);G.drawFishing(ctx);G.drawHud?.(ctx,dt);
+    G.drawQuestArrow(ctx);G.drawVoyage(ctx);
   };
 })();
 

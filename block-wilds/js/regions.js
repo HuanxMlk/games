@@ -38,7 +38,7 @@
     G.currentRegion=id;G.world=world;G.drops=world.drops;G.animals=world.animals;G.boats=world.boats;
   };
   G.rebuildRegion=()=>{
-    G.mobs=[];G.projectiles=[];G.effects=[];G.bosses=[];G.npcs=[];
+    G.activeBoss=null;G.mobs=[];G.projectiles=[];G.effects=[];G.bosses=[];G.npcs=[];
     G.invalidateRooms?.();G.resetMap();G.resetEffects();G.rebuildLights();G.resetMobs();G.resetDefenses();
   };
   function switchRegion(id,x,y,save){
@@ -53,16 +53,16 @@
     for(const drop of G.drops){
       drop.age=Math.max(0,300-(drop.expiresAt-G.worldTime));drop.delay=0;drop.vx=drop.vy=0;
     }
-    const p=G.player;
+    const p=G.player;p.boat=null;
     [p.x,p.y]=G.regionArrival(next,x,y);p.mine=null;p.walking=false;
     G.view.x=p.x;G.view.y=p.y;
     G.rebuildRegion();G.chooseWeather(true);G.tickWorld();G.explore();
-    G.resumeLife(next,elapsed);G.resumeRegion?.(next,elapsed);G.onRegionEntered?.(id,first);
+    G.resumeLife(next,elapsed);G.resumeRegion?.(next,elapsed);G.questVisit(id,first);G.onRegionEntered?.(id,first);
     G.banner={text:G.REGIONS[id].name,sub:first?'第一次到访':'',until:G.clock+2.5};
     if(save)G.saveGame();
   }
   G.enterRegion=(id,x,y,{instant=false,save=true}={})=>{
-    if(!Object.hasOwn(G.REGIONS,id)||G.titleMode||G.regionTransition)return false;
+    if(!Object.hasOwn(G.REGIONS,id)||G.titleMode||G.regionTransition||G.activeBoss)return false;
     if(save)G.saveGame();
     if(instant){switchRegion(id,x,y,save);return true;}
     G.cancelTouchGestures?.();

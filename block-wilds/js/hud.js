@@ -67,6 +67,10 @@
     const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
     ctx.drawImage(largeMap,0,0);marks(ctx,0,0,2,0,0);
     G.structureMarks(ctx,2);
+    ctx.fillStyle='#9eeac5';
+    for(const npc of G.npcs)ctx.fillRect(npc.x*2-2,npc.y*2-2,4,4);
+    ctx.fillStyle='#c79569';
+    for(const boat of G.boats)ctx.fillRect(boat.x*2-2,boat.y*2-1,5,3);
     const merchant=G.events.merchant;
     if(merchant?.region===G.currentRegion){
       ctx.fillStyle='#ffe4a3';ctx.font='11px sans-serif';ctx.fillText('阿蔓',merchant.x*2+4,merchant.y*2);
@@ -191,19 +195,32 @@
     const selected=p.inv[p.selected],remaining=1.5-(G.clock-p.selectedAt);
     if(selected&&remaining>0){ctx.globalAlpha=Math.min(1,remaining*3);label(ctx,G.ITEMS[selected.id].name,layout?start+slot*4.5:width/2,bottom-slot-32,15,'#ffc857','center');ctx.globalAlpha=1;}
   }
+  let questBox=null;
+  G.questAtPoint=(x,y)=>!!questBox&&x>=questBox.x&&x<=questBox.x+questBox.w&&y>=questBox.y&&y<=questBox.y+questBox.h;
   function objective(ctx,p,layout,extra){
-    const tasks=G.tutorialTasks,done=p.tutorial===tasks.length;
-    if(done&&!(p.tutorialDoneUntil>G.clock))return;
-    const checking=p.tutorialUntil>G.clock&&!done;
+    questBox=null;
+    const tasks=G.tutorialTasks,story=G.quest.active,done=p.tutorial===tasks.length;
+    if(!story&&done&&!(p.tutorialDoneUntil>G.clock))return;
+    const checking=!story&&p.tutorialUntil>G.clock&&!done;
     const task=tasks[p.tutorial-(checking?1:0)];
-    const message=done?'你已经学会了基本生存！':layout?task[2]:task[0];
+    const message=story?(G.questLine()?.[0]??'伊格在等你继续探索。'):done?'你已经学会了基本生存！':layout?task[2]:task[0];
     const {width,height}=G.view,w=Math.min(218,width-28),lines=[];
     const x=(layout?.safe.left||0)+14;
     const y=layout?layout.safe.top+91+extra:width<=640?(width<400?182:94+extra):Math.round(height*.39);
     for(let i=0;i<message.length;i+=14)lines.push(message.slice(i,i+14));
-    box(ctx,x,y,w,36+lines.length*19);
-    label(ctx,checking||done?'✓ 目标':'目标',x+12,y+17,14,'#ffc857');
+    const h=36+lines.length*19;
+    if(story)questBox={x,y,w,h};
+    box(ctx,x,y,w,h);label(ctx,story?'星海日志':checking||done?'✓ 目标':'目标',x+12,y+17,14,'#ffc857');
     lines.forEach((line,i)=>label(ctx,line,x+12,y+38+i*19,13,checking?'#a2e67e':'#fff5e7'));
+  }
+  function bossHud(ctx,layout){
+    const m=G.activeBoss;if(!m)return;
+    const width=G.view.width,w=Math.max(150,Math.min(480,width-420)),x=(width-w)/2,y=(layout?.safe.top??0)+12;
+    const fraction=Math.max(0,m.hp/m.maxHp),def=G.BOSS_DATA[m.key];
+    box(ctx,x,y,w,39);label(ctx,def.name+' · '+def.title,width/2,y+11,12,'#fff0cf','center');
+    ctx.fillStyle='#582342';ctx.fillRect(x+5,y+23,w-10,10);
+    ctx.fillStyle='#d87185';ctx.fillRect(x+5,y+23,(w-10)*fraction,10);
+    ctx.fillStyle='#f5d0b9';ctx.fillRect(width/2,y+23,1,10);
   }
   function effects(ctx,p){
     const {width,height}=G.view;
@@ -229,6 +246,7 @@
     }
     const layout=G.touchMode?G.touchLayout():null;
     bars(ctx,p,dt,layout?.safe);const extra=drawStatuses(ctx,p,layout);mini(ctx,layout);hotbar(ctx,p,layout);objective(ctx,p,layout,extra);
+    bossHud(ctx,layout);
     const visible=G.notes.filter(n=>G.clock-n.at<4);
     visible.forEach(({message,at},i)=>{
       ctx.globalAlpha=Math.min(1,(4-(G.clock-at))*2);

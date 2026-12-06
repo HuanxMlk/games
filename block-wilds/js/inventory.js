@@ -18,7 +18,10 @@
   G.acquire=(stack,{countCollected=false}={})=>{
     const p=G.player,left=G.store(p.inv,stack),n=stack.count-left;
     if(n){
+      const fresh=!p.seen.has(stack.id);
       p.seen.add(stack.id);
+      if(fresh&&stack.id==='wood_hoe')G.tip('hoe','用锄头翻地，播种后浇水，作物会长得更快。');
+      if(fresh&&stack.id==='raft')G.tip('raft','点岸边的水面放船，再点船上船。');
       if(G.ITEMS[stack.id].ranged?.mp&&!p.maxMana){p.maxMana=20;p.mana=20;}
       if(countCollected)p.collected[stack.id]=(p.collected[stack.id]||0)+n;
       G.inventoryChanged();
@@ -44,12 +47,12 @@
   };
   G.giveOrDrop=(stack,x=G.player.x,y=G.player.y)=>{
     const left=G.acquire(stack);
-    if(left)G.drop({...stack,count:left},x,y,{delay:1});
+    if(left)G.drop({...stack,count:left},x,y,{delay:1,persistent:!!G.ITEMS[stack.id].keyItem});
   };
-  G.drop=(stack,x,y,{angle=Math.random()*Math.PI*2,force=1.7,delay=.15,age=0,mobDrop=false,laid=false}={})=>{
+  G.drop=(stack,x,y,{angle=Math.random()*Math.PI*2,force=1.7,delay=.15,age=0,mobDrop=false,laid=false,persistent=false}={})=>{
     for(let left=stack.count;left>0;){
       const count=Math.min(left,G.ITEMS[stack.id].stack);
-      G.drops.push({stack:{...stack,count},x,y,age,laid,expiresAt:G.worldTime+(laid?660:300)-age,vx:Math.cos(angle)*force,vy:Math.sin(angle)*force,delay,mobDrop,phase:Math.random()*6});
+      G.drops.push({stack:{...stack,count},x,y,age,laid,persistent,expiresAt:persistent?Number.MAX_SAFE_INTEGER:G.worldTime+(laid?660:300)-age,vx:Math.cos(angle)*force,vy:Math.sin(angle)*force,delay,mobDrop,phase:Math.random()*6});
       left-=count;
     }
   };

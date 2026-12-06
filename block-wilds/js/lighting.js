@@ -4,14 +4,14 @@
   let buckets=new Map(),mask,mc;
   G.rebuildLights=()=>{
     buckets=new Map();
-    for(let i=0;i<G.world.obj.length;i++)if(G.OBJECTS[G.world.obj[i]]?.light)G.updateLightCell(i);
+    for(let i=0;i<G.world.obj.length;i++)if(G.OBJECTS[G.world.obj[i]]?.light||G.world.objData.get(i)?.lit)G.updateLightCell(i);
   };
   G.updateLightCell=i=>{
     const W=G.world.w,x=i%W,y=i/W|0,key=(y/BW|0)*columns()+(x/BW|0);
     const o=G.OBJECTS[G.world.obj[i]],state=G.world.objData.get(i);
-    if(!o?.light||state?.dark){buckets.get(key)?.delete(i);return;}
+    if((!o?.light&&!state?.lit)||state?.dark){buckets.get(key)?.delete(i);return;}
     if(!buckets.has(key))buckets.set(key,new Map());
-    buckets.get(key).set(i,{x:x+.5,y:y+.5,r:o.light+(state?.keeper?2:0),color:o.key==='color_lamp'?G.buildColors.lamps[state?.c??0]:o.lightColor,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
+    buckets.get(key).set(i,{x:x+.5,y:y+.5,r:(state?.lit?(o.key==='star_pillar'?7:5):o.light)+(state?.keeper?2:0),color:o.key==='color_lamp'?G.buildColors.lamps[state?.c??0]:o.lightColor,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
   };
   function nearby(x0,y0,x1,y1,visit){
     const bx0=Math.max(0,Math.floor(x0/BW)), by0=Math.max(0,Math.floor(y0/BW));
@@ -27,11 +27,12 @@
     if(G.dead||!(key==='torch'||key==='lantern'||key==='firefly_jar'))return null;
     return {x:p.x,y:p.y,r:key==='torch'?4:key==='firefly_jar'?3:5,cold:key==='lantern',flicker:key==='torch',phase:0};
   }
+  const shipLight=()=>G.player.boat?.type==='sailboat'?{x:G.player.x,y:G.player.y,r:3}:null;
   G.lightAt=(x,y)=>{
     let value=0;
     const check=l=>{value=Math.max(value,1-Math.hypot(x-l.x,y-l.y)/l.r);};
     nearby(x-8,y-8,x+8,y+8,check);
-    const held=heldLight();if(held)check(held);
+    const held=heldLight(),ship=shipLight();if(held)check(held);if(ship)check(ship);
     return value;
   };
   G.darkness=(time=G.time)=>G.maxDarkness()*(time<360?0:time<390?(time-360)/30:time<570?1:(600-time)/30);
@@ -60,7 +61,7 @@
     const visible=[];
     nearby(left/tile-9,top/tile-9,(left+width)/tile+9,(top+height)/tile+9,l=>visible.push(l));
     if(!G.titleMode&&!G.dead){
-      const held=heldLight();if(held)visible.push(held);
+      const held=heldLight(),ship=shipLight();if(held)visible.push(held);if(ship)visible.push(ship);
       circle(mc,G.player.x*tile-left,G.player.y*tile-top,1.6*tile,'#ffffff80');
     }
     const shimmer=l=>l.r*(l.flicker?1+Math.sin(G.visualTime*12+l.phase)*.05:1)*tile;

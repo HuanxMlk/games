@@ -54,8 +54,8 @@
   function packRegion(w,drops){
     return {w:w.w,h:w.h,seed:w.seed,spawn:w.spawn,ground:encode(w.ground),obj:encode(w.obj),
       explored:encode(w.explored),bridges:[...w.bridges],objData:Object.fromEntries(w.objData),
-      drops:drops.map(d=>[...packed(d.stack),d.x,d.y,d.expiresAt,!!d.mobDrop,!!d.laid]),
-      boats:w.boats,animals:w.animals,lastVisit:w.lastVisit,lastSail:w.lastSail,structures:w.structures,ratNight:w.ratNight};
+      drops:drops.map(d=>[...packed(d.stack),d.x,d.y,d.expiresAt,!!d.mobDrop,!!d.laid,!!d.persistent]),
+      boats:w.boats,animals:w.animals,lastVisit:w.lastVisit,lastSail:w.lastSail,structures:w.structures,ratNight:w.ratNight,dock:w.dock,arena:w.arena};
   }
   function unpackRegion(id,s,time){
     const def=G.REGIONS[id],{w,h}=def;
@@ -64,7 +64,7 @@
     const world={w,h,seed:number(s.seed),spawn:s.spawn,
       ground:decode(s.ground,G.GROUNDS,size),obj:decode(s.obj,G.OBJECTS,size),
       ...G.regionState(w,h),lastVisit:G.clamp(number(s.lastVisit,time),0,time),
-      lastSail:validPoint(s.lastSail,def)?s.lastSail:null,structures:s.structures,ratNight:s.ratNight};
+      lastSail:validPoint(s.lastSail,def)?s.lastSail:null,structures:s.structures,ratNight:s.ratNight,dock:s.dock,arena:s.arena};
     if(s.explored!=null)world.explored=decode(s.explored,[0,1],size);
     for(const i of array(s.bridges)){
       if(!validCell(i,size))throw Error('桥梁数据无效');
@@ -80,12 +80,14 @@
       }
       world.objData.set(i,value);
     }
-    for(const [item,count,dur,x,y,expiresAt,mobDrop,laid] of array(s.drops)){
+    for(const [item,count,dur,x,y,expiresAt,mobDrop,laid,persistent] of array(s.drops)){
       if(!validPoint([x,y],def)||!Number.isFinite(expiresAt))throw Error('掉落物无效');
       if(expiresAt>time)world.drops.push({stack:unpack([item,count,dur]),x,y,expiresAt,
-        age:G.clamp(300-(expiresAt-time),0,300),delay:0,vx:0,vy:0,phase:0,mobDrop:!!mobDrop,laid:!!laid});
+        age:G.clamp(300-(expiresAt-time),0,300),delay:0,vx:0,vy:0,phase:0,mobDrop:!!mobDrop,laid:!!laid,persistent:!!persistent});
     }
-    world.boats=array(s.boats);world.animals=array(s.animals);
+    world.boats=array(s.boats).filter(b=>b&&Object.hasOwn(G.BOATS,b.type)&&validPoint([b.x,b.y],def));
+    for(const b of world.boats)b.inv=array(b.inv);
+    for(let i=0;i<world.obj.length;i++)if(world.obj[i]===G.objectId.boss_seal)world.obj[i]=0;world.animals=array(s.animals);
     return world;
   }
   function readSnapshot(s){
@@ -172,12 +174,12 @@
       echo:G.echo||0,cleared:!!G.cleared,clearDay:G.clearDay,title:G.worldTitle,tomb:G.tomb,
       time:G.time,day:G.day,worldTime:G.worldTime,savedAt:Date.now(),current:G.currentRegion,
       weather:G.weather,lastBloodMoon:G.lastBloodMoon,bloodMoon:G.bloodMoon,bloodMoonDeaths:G.bloodMoonDeaths,
-      events:G.events,
+      events:G.events,npcs:G.npcData,quests:G.quest,
       thumb:G.mapThumbnail?.(),migratedNotice:G.migratedNotice,
       regions:Object.fromEntries(Object.entries(G.regions).map(([id,region])=>
         [id,packRegion(region,region===w?drops:region.drops)])),
       player:{x:p.x,y:p.y,hp:p.hp,maxHp:p.maxHp,food:p.food,mana:p.mana,maxMana:p.maxMana,
-        heat:p.heat,coins:p.coins,respawn:p.respawn,inv:inv.map(packed),
+        heat:p.heat,coins:p.coins,boat:p.boat?.id,respawn:p.respawn,inv:inv.map(packed),
         equip:Object.fromEntries(Object.entries(p.equip).map(([id,item])=>[id,packed(item)])),hotbarRow:p.hotbarRow,
         seen:[...p.seen],tutorial:p.tutorial,stats:p.stats,placed:[...p.placed],crafted:[...p.crafted],
         collected:p.collected,distance:p.distance,selected:p.selected,foodDebt:p.foodDebt,comfort:p.comfort,charmDay:p.charmDay,foodBuff:p.foodBuff,buffs:G.storeStatuses(p),pet:p.pet},
@@ -210,6 +212,8 @@
     G.changedDifficulty=!!s.changedDifficulty;G.cleared=!!s.cleared;G.echo=s.echo||0;G.clearDay=s.clearDay;
     G.worldTime=worldTime;G.day=s.day;G.time=G.clamp(s.time,0,DAY_LENGTH-.001);
     G.bindRegion(s.current,regions[s.current]);G.player=player;
+    player.boat=G.boats.find(boat=>boat.id===s.player.boat)??null;
+    G.loadQuest(s.quests);G.loadResidents(s.npcs);
     if(Object.hasOwn(G.WEATHER,s.weather?.key)&&Number.isFinite(s.weather.until))G.weather=s.weather;
     G.nextLightning=G.worldTime+10;G.weatherWaterAt=0;
     G.lastBloodMoon=number(s.lastBloodMoon,-10);G.bloodMoon=!!s.bloodMoon;G.bloodMoonDeaths=number(s.bloodMoonDeaths);

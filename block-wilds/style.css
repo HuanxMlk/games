@@ -149,3 +149,15 @@ button:disabled{opacity:.54;cursor:default}
 .merchant{width:min(540px,95vw)}
 .shop-offer{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #3a4560}
 .touch-mode .shop-offer button{min-height:40px}
+#sail-map{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:2;min-height:40px}
+.voyage-map{width:min(600px,95vw);color:#412f36;background:#e6cf9e;text-shadow:none}
+.voyage-map .hint{color:#51374a!important}
+.sea-chart{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:". north ." "west home east" ". south .";gap:8px;background:#b9d5cf;border:3px solid #907961;padding:12px}
+.sea-chart button{min-height:40px}
+.sea-north{grid-area:north}.sea-west{grid-area:west}.sea-home{grid-area:home}.sea-east{grid-area:east}.sea-south{grid-area:south}
+#overlay[data-mode="voyage"]{align-items:end;background:transparent;padding-bottom:16px}
+.voyage,.cargo,.dialogue,.quest{width:min(550px,95vw)}
+.dialogue button,.cargo button{min-height:40px}
+.trade-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-top:10px}
+.trade-columns button{display:block;width:100%;margin:3px 0;min-height:40px;text-align:left}
+.npc-speech{min-height:28px;color:#ffe2ad;cursor:pointer}

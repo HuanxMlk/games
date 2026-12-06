@@ -152,7 +152,7 @@
     const {w:W}=G.world;
     for(const [i,state] of G.world.objData) {
       const x=i%W,y=Math.floor(i/W);
-      if(state.growAt<=G.worldTime&&!G.occupied(x,y))G.setObject(i,1);
+      if(state.growAt<=G.worldTime&&!G.occupied(x,y))G.setObject(i,state.growInto??1);
       else if(state.ripeAt<=G.worldTime)G.world.objData.delete(i);
     }
   };

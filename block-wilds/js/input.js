@@ -1,7 +1,7 @@
 (() => {
   const input=G.input={keys:new Set(),press:new Set(),x:0,y:0,left:false,tapLeft:false,right:false,rightHeld:false,buildCell:null,wheel:0,mouseAt:-Infinity,serial:0};
   const canvas=document.querySelector('#game');
-  const controls=/^(Key[WASDEQM]|Arrow(Up|Down|Left|Right)|Digit[1-9]|Escape|Tab|Space|Shift(Left|Right))$/;
+  const controls=/^(Key[WASDEQMJ]|Arrow(Up|Down|Left|Right)|Digit[1-9]|Escape|Tab|Space|Shift(Left|Right))$/;
   window.addEventListener('keydown',event=>{
     if(event.target instanceof HTMLElement&&event.target.matches('input,textarea,select')&&event.code!=='Escape')return;
     if(!controls.test(event.code)||event.code==='Tab'&&(G.blockPlayer||G.titleMode||G.paused))return;

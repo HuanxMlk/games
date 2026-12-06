@@ -189,10 +189,11 @@
   G.structureMarks=(ctx,scale)=>{
     const entries=G.world.structures??{};
     for(const [key,[x,y]] of Object.entries(entries)){
-      const known=G.world.explored[G.index(x|0,y|0)];
+      const known=G.world.explored[G.index(x|0,y|0)]||key==='shaft'&&G.quest?.done.includes(11);
       const rumor=key==='ruin'&&(G.day>=4||G.player.tutorial>=10);
       if(!known&&!rumor)continue;
-      const mark=survey[key.startsWith('camp')?'camp':key];
+      const mark=survey[key.startsWith('camp')?'camp':key]??{name:G.NPC_DATA[key]?.name??({dock:'码头',arena:'守护者'}[key]??''),color:'#eacb95'};
+      if(!mark.name)continue;
       const dx=known?0:Math.round(G.hash2(x,y,G.seed)*12-6),dy=known?0:Math.round(G.hash2(y,x,G.seed)*12-6);
       ctx.fillStyle=mark.color;ctx.font='bold 11px sans-serif';
       ctx.fillText(known?mark.name:'？',(x+dx)*scale+3,(y+dy)*scale-4);

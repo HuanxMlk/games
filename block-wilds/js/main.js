@@ -9,26 +9,26 @@
     G.godMode=false;G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
     G.paused=false;G.blockPlayer=false;G.titleMode=false;
     G.view.x=G.player.x;G.view.y=G.player.y;
-    G.weatherReset();G.eventsReset();G.rebuildRegion();G.resetLife();G.resetExtra?.();
+    G.voyage=null;G.resetQuest();G.resetResidents();G.weatherReset();G.eventsReset();G.rebuildRegion();G.resetLife();G.resetExtra?.();
   };
   let acc=0,last=performance.now();
   function frame(now) {
     const dt=Math.min(.1,(now-last)/1000);last=now;
-    G.regionFrame(dt);
+    G.voyageFrame(now);G.regionFrame(dt);
     if(!G.touchPortrait&&!G.regionTransition)G.handleUI?.();
     if(!G.paused&&!G.titleMode&&!G.touchPortrait&&!G.regionTransition){
       acc+=dt*(G.gameSpeed??1);
       while(acc>=G.C.TICK&&!G.paused&&!G.regionTransition){update(G.C.TICK);acc-=G.C.TICK;}
     } else acc=0;
     if(dt>0)G.fps=G.fps?G.fps*.95+(1/dt)*.05:1/dt;
-    G.syncTouchUI?.();
+    G.syncTouchUI?.();G.syncBoatButton();
     G.render(dt);
     requestAnimationFrame(frame);
   }
   function update(dt){
     G.clock+=dt;G.worldTime+=dt;
     if(!G.dead)G.tickStatuses(G.player);
-    G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
+    G.questCheck();G.updateResidents();G.checkArena();G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
     G.tickWorld();G.lifeStep(dt);G.weatherStep();G.eventStep();G.updateDefenses();G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
   }
   if(new URLSearchParams(location.search).get('debug')==='1'){
@@ -41,6 +41,16 @@
         for(const state of G.world.objData.values())if(G.CROPS[state.crop]){
           state.stageDays=G.CROPS[state.crop].days;state.matureDay=G.day;state.wilted=false;
         }
+      },
+      boss(key){return G.spawnBoss(key,G.player.x+5,G.player.y);},
+      npc(key){
+        if(!G.npcData[key])return;
+        G.npcData[key].rescued=true;
+        return G.openResident({key,x:G.player.x,y:G.player.y});
+      },
+      hearts(key,n){if(G.npcData[key])G.npcData[key].points=G.clamp(n,0,10)*10;},
+      pillars(n){
+        for(let k=0;k<4;k++)G.quest.pillars[k]=k<n?['core_tide','core_mist','core_frost','core_ember'][k]:null;
       },
       weather(key){return G.setWeather(key,240,true);},
       event(key){return G.triggerEvent(key);},

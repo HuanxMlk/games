@@ -3,7 +3,7 @@
   const tipName=document.createElement('strong'),tipDetail=document.createElement('span');
   tip.append(tipName,tipDetail);
   const slotsLabel={head:'头盔',body:'护甲',acc1:'饰品一',acc2:'饰品二',off:'副手'};
-  const labels={shield:'盾牌',accessory:'饰品',throwable:'投掷物',upgrade:'成长道具',material:'材料',tool:'工具',place:'可放置',floor:'地板',food:'食物',heal:'消耗品',armor:'护甲'};
+  const labels={boat:'船',chart:'海图',core:'星核',shield:'盾牌',accessory:'饰品',throwable:'投掷物',upgrade:'成长道具',material:'材料',tool:'工具',place:'可放置',floor:'地板',food:'食物',heal:'消耗品',armor:'护甲'};
   let mode='',carry=null,chest=null,station=null,category='全部',packView=null,hovered=null;
   let quickMove=false,packGesture=null,handInfo=null;
   const element=(tag,className='',text='')=>{
@@ -303,6 +303,8 @@
   G.panels={panel,button,element,closePanel,restoreHand,get mode(){return mode;},get carry(){return carry;},overlay};
   G.handleUI=()=>{
     const input=G.input,esc=input.press.delete('Escape'),pack=input.press.delete('KeyE'),map=input.press.delete('KeyM');
+    if(!mode&&input.press.delete('KeyJ')){G.openQuest();return;}
+    if(!mode&&map&&G.openVoyageMap())return;
     if(mode==='inventory'){
       const far=chest!==null&&(!G.OBJECTS[G.world.obj[chest]]?.capacity||Math.hypot(G.player.x-(chest%G.world.w+.5),G.player.y-((chest/G.world.w|0)+.5))>4);
       if(esc||pack||far)closePanel();
@@ -453,7 +455,8 @@
       if(esc||map)closePanel();
       else G.drawLargeMap(document.querySelector('#world-map'));
     }else if(mode==='pause'&&esc)resume();
-    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm','reading','sign-edit','merchant'].includes(mode))back?.();
+    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm','reading','sign-edit','merchant','cargo','dialogue','voyage-map'].includes(mode))back?.();
+    else if(mode==='quest'&&esc)closePanel();
     else if(!mode&&!G.sleepUntil){
       if(esc)pauseMenu();
       else if(map)bigMap();

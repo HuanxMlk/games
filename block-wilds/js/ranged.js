@@ -185,7 +185,7 @@
         if(updatePlayerShot(s,dt))G.projectiles.splice(i,1);
       }else{
         s.x+=s.vx*dt;s.y+=s.vy*dt;s.enemyShot=true;
-        if(s.age>=3||G.blocked(Math.floor(s.x),Math.floor(s.y),'fly'))G.projectiles.splice(i,1);
+        if(s.age>=(s.expires??3)||G.blocked(Math.floor(s.x),Math.floor(s.y),'fly'))G.projectiles.splice(i,1);
         else if(G.dist(s,G.player)<.43){
           G.damagePlayer(s.damage??3,s);
           if(!s.ours)G.projectiles.splice(i,1);

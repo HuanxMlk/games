@@ -54,7 +54,7 @@
   const actionLabels={tree:'砍树',tallgrass:'割草',pebbles:'捡石子',stone:'挖石头',
     coal_ore:'挖煤',iron_ore:'挖铁',gold_ore:'挖金',crystal_ore:'挖星晶',driftwood:'拾漂流木',
     flower:'采野花',wild_hive:'采蜂巢',wreck:'拆残骸',urn:'打陶罐',meteor:'挖陨星',ash_tree:'砍焦木',bottle:'捡漂流瓶'};
-  const itemLabels={food:'吃',heal:'包扎',place:'放下',floor:'放下',throwable:'投掷',upgrade:'使用',readable:'阅读'};
+  const itemLabels={food:'吃',heal:'包扎',place:'放下',floor:'放下',throwable:'投掷',upgrade:'使用',readable:'阅读',boat:'放船'};
   const {bush,campfire,bedroll,bag}=G.objectId;
   const HOLD_MS=300;
   G.touchOrder=null;
@@ -205,6 +205,14 @@
   function useSelected(){
     const def=G.heldItem();
     if(canHoldUse(def)){G.useItem(def);return;}
+    if(def?.kind==='boat'){
+      const p=G.player,x=p.x|0,y=p.y|0;
+      for(const [dx,dy] of G.directions){
+        const t=G.cellTarget(x+dx,y+dy);
+        if(G.boatHint(t,def)){G.boatAction(t);return;}
+      }
+      G.note('在岸边点水面放船');return;
+    }
     if(def?.ranged?.healing){G.shoot(G.player.x,G.player.y);return;}
     if(def?.throwable){
       const p=G.player,t=G.touchActionTarget,m=t?.mob;
@@ -253,11 +261,13 @@
     cancelOrder();G.touchFeedback=null;
     if(joystick?.moving)return;
     if(G.fishAct())return;
+    if(G.questAtPoint(screenX,screenY)){G.openQuest();return;}
     const t=point(screenX,screenY),held=G.heldItem();
     if(t.mob&&G.animalHint(t.mob,held)){startOrder('animal',t,held.id);return;}
     if(t.mob?.tame){feedback(t,'拿饲料来喂食');return;}
     if(G.catchFirefly(t))return;
     if(G.fishingWater(t,held)){startOrder('fish',t,held.id);return;}
+    if(G.boatHint(t,held)){startOrder('boat',t);return;}
     if(held?.throwable&&(t.mob||t.inside)){startOrder('throw',t,held.id);return;}
     if(t.mob){startOrder(held?.ranged?'shot':'attack',t,held?.ranged?held.id:null);return;}
     if(!t.inside)return;
@@ -295,6 +305,7 @@
     scene.target=identity;
     cancelOrder();G.touchFeedback=null;
     if(t.mob){startOrder(G.heldItem()?.ranged?'shot':'attack',t,G.heldItem()?.ranged?G.heldItem().id:null);return;}
+    if(!t.mob&&G.boatAt(t.x+.5,t.y+.5)&&!G.player.boat){startOrder('boatRecover',t);return;}
     if(!G.harvestTarget(t)&&!G.tileWork(t))return;
     const message=G.requirement(t);
     if(message)feedback(t,message);
@@ -324,7 +335,7 @@
     const dx=(entity?.x??t.x+.5)-p.x,dy=(entity?.y??t.y+.5)-p.y;
     const distance=Math.hypot(dx,dy);
     const walkToPoint=order.kind==='walk'||order.kind==='pickup';
-    const reach=walkToPoint?.3:order.kind==='shot'?9.7:order.kind==='throw'?G.throwRange-.1:order.kind==='fish'?4.8:
+    const reach=walkToPoint?.3:order.kind==='shot'?9.7:order.kind==='throw'?G.throwRange-.1:order.kind==='fish'?4.8:['boat','boatRecover'].includes(order.kind)?1.4:
       (t.mob?G.meleeReach():REACH)-.3;
     return {x:dx/(distance||1),y:dy/(distance||1),moving:distance>reach};
   }
@@ -363,6 +374,10 @@
       else if(G.heldItem().ranged.mp&&G.player.mana<G.heldItem().ranged.mp&&G.player.ammoNote>G.clock)cancelOrder();
       return;
     }
+    if(order.kind==='boatRecover'){
+      if(!G.recoverBoat(G.boatAt(t.x+.5,t.y+.5),dt))cancelOrder();return;
+    }
+    if(order.kind==='boat'){G.boatAction(t);cancelOrder();return;}
     if(order.kind==='animal'){
       G.animalInteract(t.mob);cancelOrder();return;
     }

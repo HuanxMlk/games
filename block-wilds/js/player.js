@@ -29,7 +29,8 @@
     const speed=C.PLAYER_SPEED*terrain*(p.bandage?.4:1)*(p.guarding?.5:1)*movement*(G.WEATHER[G.weather.key].move??1)*
       (set==='leather'?1.05:1)*(G.hasAccessory('wind_feather')?1.1:1);
     const oldX=p.x,oldY=p.y;
-    if(dx||dy){
+    if(p.boat)G.moveBoat(dx,dy,dt);
+    else if(dx||dy){
       p.seated=null;
       const len=move?1:Math.hypot(dx,dy);
       G.move(p,dx/len*speed*dt,dy/len*speed*dt,C.PLAYER_RADIUS,'player');
@@ -103,7 +104,7 @@
     const o=G.OBJECTS[id];
     return t.inside&&t.near&&!G.world.obj[t.i]&&
       (floor?(g===1||G.GROUNDS[g]?.place&&G.ITEMS[G.GROUNDS[g].key]?.kind!=='floor'):(G.GROUNDS[g]?.place&&
-        (id!==20||[3,4,5].includes(g))&&(!o.solid||!G.occupied(t.x,t.y))));
+        (id!==20||[3,4,5,G.groundId.coral_sand].includes(g))&&(!o.solid||!G.occupied(t.x,t.y))));
   };
   const place=G.place=(t,def)=>{
     if(!G.canPlace(t,def)){G.player.placeError=G.clock+.6;return;}
@@ -112,7 +113,7 @@
       if(g===1)G.world.bridges.add(t.i);
       G.world.ground[t.i]=G.groundId[def.floor];G.invalidateRooms();G.paintMapCell?.(t.i);
     }else{
-      let data=id===20?{growAt:G.worldTime+180+Math.random()*120}:G.initialBuildingState(t,def,id);
+      let data=id===20?{growAt:G.worldTime+180+Math.random()*120,growInto:def.growInto}:G.initialBuildingState(t,def,id);
       if(G.OBJECTS[id].light&&G.hasAccessory('keeper_badge'))data={...data,keeper:true};
       G.setObject(t.i,id,data);
     }
@@ -122,6 +123,11 @@
   };
   G.interact=(t,dt)=>{
     const id=t.near&&t.inside?G.world.obj[t.i]:0,def=held();
+    if(G.boatAction(t))return;
+    const npc=G.residentAt(t.x+.5,t.y+.5);
+    if(npc&&t.near){G.openResident(npc);return;}
+    if(G.pillarInteract(t,def))return;
+    if(G.player.boat){if(def)G.useItem(def);return;}
     if(id===2){
       const state=G.world.objData.get(t.i);
       if(state?.ripeAt>G.worldTime){G.note('浆果还没成熟');return;}
@@ -138,7 +144,7 @@
   };
   G.dropInFront=stack=>{
     const p=G.player,[dx,dy]=G.directions[p.facing];
-    G.drop(stack,p.x,p.y,{angle:Math.atan2(dy,dx),force:1.5,delay:1,laid:stack.id==='egg'&&G.lightAt(p.x,p.y)>.28});
+    G.drop(stack,p.x,p.y,{angle:Math.atan2(dy,dx),force:1.5,delay:1,laid:stack.id==='egg'&&G.lightAt(p.x,p.y)>.28,persistent:!!G.ITEMS[stack.id].keyItem});
   };
   G.dropSelected=()=>{
     const s=G.player.inv[G.player.selected];
@@ -149,6 +155,9 @@
     const p=G.player;
     if(p.guarding||p.windup){p.mine=null;return;}
     if(t.mob){p.mine=null;if(!t.mob.tame)G.melee(t);return;}
+    if(p.boat){p.mine=null;G.melee(t,true);return;}
+    const boat=G.boatAt(t.x+.5,t.y+.5);
+    if(boat&&G.recoverBoat(boat,dt))return;
     if(G.catchFirefly(t)||G.farmInteract(t,held(),true)){p.mine=null;return;}
     if(!G.useLandTool(t,dt)){
       if(harvest(t))mine(t,dt);
@@ -233,9 +242,10 @@
   G.damagePlayer=(amount,source,{periodic=false}={})=>{
     const p=G.player;
     if(G.dead||G.sleepUntil||G.rollInvulnerable()||!periodic&&p.invUntil>G.clock||G.godMode)return false;
+    if(p.boat&&source?.key&&!source.enemyShot){G.hitBoat(source.key==='finback'?5:1);return true;}
     const set=G.armorSet();
     if(source){
-      if(G.MOBS[source.key]?.damage||source.enemyShot)amount*=G.difficultyRules().damage*(1+.02*Math.min(G.day-1,20));
+      if(G.MOBS[source.key]?.damage||source.enemyShot)amount*=G.difficultyRules().damage*(source.boss?1:1+.02*Math.min(G.day-1,20));
       amount=G.guardDamage(amount,source);
       if(!amount)return false;
       amount=G.equipmentDamage(amount,source);
@@ -284,7 +294,7 @@
   }
   function die(){
     const p=G.player;
-    G.panels?.restoreHand();
+    G.panels?.restoreHand();G.clearBoss();p.boat=null;
     p.stats.deaths++;p.bandage=null;p.mine=null;p.walking=false;
     if(G.difficultyRules().drop)dropBag(p);
     G.dead=true;G.openDeath?.();
@@ -301,7 +311,9 @@
     p.regen=p.starve=p.foodDebt=0;G.dead=false;
     G.panels?.closePanel();G.saveGame?.();
   };
-  G.useBed=(t,bed=false)=>{
+  G.useBed=(t,bed=false,skipHousing=false)=>{
+    if(G.activeBoss){G.note('首领战中无法入睡');return;}
+    if(bed&&!skipHousing&&G.offerHousing(t))return;
     if(G.bloodMoon){G.note('血月之下无法入眠');return;}
     if(G.isNight()&&G.mobs.some(m=>G.MOBS[m.key].damage&&G.dist(m,G.player)<12)){
       G.note('附近有怪物，睡不着');return;

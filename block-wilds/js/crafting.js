@@ -24,7 +24,8 @@
   for(const recipe of G.RECIPES)if(recipe.ingredients.coal){
     recipe.ingredients.fuel=recipe.ingredients.coal;delete recipe.ingredients.coal;
   }
-  G.unlocks=r=>Object.keys(r.ingredients).some(id=>[...G.player.seen].some(key=>group(id,key)));
+  G.unlocks=r=>(!r.quest||(r.quest==='neighbors'?Object.values(G.npcData).filter(n=>n.home).length>=2:G.quest.done.includes(r.quest)))&&
+    Object.keys(r.ingredients).some(id=>[...G.player.seen].some(key=>group(id,key)));
   G.canCraft=(r,stations=G.stations())=>
     (!r.station||stations.has(r.station))&&Object.entries(r.ingredients).every(([id,n])=>G.countIngredient(id)>=n);
   G.craft=(r,times=1)=>{

@@ -25,7 +25,7 @@
     return Math.ceil((Math.ceil(Math.min(4+2*G.day,16)*rules.night)+rules.extra)*G.weatherNightFactor());
   };
   function spawn(){
-    if(G.currentRegion!=='main'||G.mobs.length>=60)return;
+    if(G.activeBoss||G.mobs.length>=60)return;
     const rules=G.difficultyRules();
     const p=G.player,view=G.view,counts={fluffbun:0,rockshell:0,night:0};
     for(const m of G.mobs){
@@ -35,13 +35,17 @@
     for(let n=0;n<10;n++){
       const angle=Math.random()*Math.PI*2,r=12+Math.random()*12;
       const x=Math.floor(p.x+Math.cos(angle)*r),y=Math.floor(p.y+Math.sin(angle)*r);
-      if(G.blocked(x,y,'mob'))continue;
+      if(!G.inside(x,y))continue;
+      const solid=G.OBJECTS[G.world.obj[G.index(x,y)]]?.solid;
+      if(solid||G.currentRegion==='main'&&!p.boat&&G.blocked(x,y,'mob'))continue;
       const sx=(x+.5)*view.tile-view.left,sy=(y+.5)*view.tile-view.top;
       if(sx>-view.tile&&sy>-view.tile&&sx<view.width+view.tile&&sy<view.height+view.tile)continue;
       const i=G.index(x,y),g=G.world.ground[i];
       if(([7,8].includes(g)||G.GROUNDS[g].spawn===false)||G.lightAt(x+.5,y+.5)>=.15||G.occupied(x,y))continue;
       let key;
-      if(rules.night&&g===6&&counts.rockshell<4)key='rockshell';
+      if(p.boat&&G.onDeepWater()||G.currentRegion==='reef')key=G.reefSpawn(x,y,g);
+      else if(G.currentRegion!=='main')key=G.regionSpawn?.(x,y,g);
+      else if(rules.night&&g===6&&counts.rockshell<4)key='rockshell';
       else if(G.time<570&&G.darkness()>=.6&&counts.night<G.nightMobCap())
         key=G.day>=2&&Math.random()<(G.moonPhase()===4?.52:G.moonPhase()===0?.26:.35)?'watcher':'gloomblob';
       else if(G.time<360){
@@ -110,6 +114,18 @@
   }
   function behavior(m,d,dt){
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y;
+    if(m.boss){G.bossBehavior(m,dt);return;}
+    if(m.key==='sentinel'){
+      const [x,y]=path(m,false);move(m,x,y,def.speed,dt);
+      if(d<1.5&&m.attackAt<=G.clock){
+        if(!m.warning)m.warning={x:m.x,y:m.y,radius:1.2,until:G.clock+.6,duration:.6};
+        if(m.warning.until<=G.clock){
+          m.warning=null;m.attackAt=G.clock+1.1;if(d<=1.4)G.damagePlayer(def.damage,m);
+        }
+      }
+      return;
+    }
+    if(G.reefBehavior(m,dt,move,path,wander)||G.regionBehavior?.(m,dt,move,path,wander))return;
     if(m.key==='crimson_walker'){G.crimsonBehavior(m,dt,move,path);return;}
     if(def.wallDamage){
       const mx=Math.floor(m.x)-field.x0,my=Math.floor(m.y)-field.y0;
@@ -170,6 +186,8 @@
   G.attackMob=(m,amount,{elem='physical',quiet=false,knockback=.6,crit=false}={})=>{
     if(!m||m.tame||m.hp<=0)return 0;
     const def=G.MOBS[m.key];
+    amount=G.bossDamage(m,amount);if(amount<=0)return 0;
+    if(m.puffed)amount*=.5;
     amount*=m.elem?.[elem]??def.elem?.[elem]??1;
     if(G.hasStatus(m,'armor_break'))amount*=1.3;
     if(m.shellUntil>G.clock)amount*=.5;
@@ -183,7 +201,7 @@
     const index=G.mobs.indexOf(m);
     if(m.hp<=0&&index>=0){
       if(def.damage)p.stats.kills=(p.stats.kills||0)+1;
-      death(m,true);G.mobs.splice(index,1);G.onMobDefeat?.(m);
+      death(m,true);G.mobs.splice(index,1);G.residentGuardDefeat(m);G.bossDefeat(m);G.onMobDefeat?.(m);
     }
     return amount;
   };
@@ -194,9 +212,9 @@
     if(flowAt<=G.clock){flowAt=G.clock+.5;rebuild();}
     for(let i=G.mobs.length-1;i>=0;i--){
       const m=G.mobs[i],d=G.dist(m,p),nightMob=m.key==='gloomblob'||m.key==='watcher';
-      if(d>40){G.mobs.splice(i,1);continue;}
+      if(d>40&&!m.story){G.mobs.splice(i,1);continue;}
       const dawn=nightMob&&(G.time>=570||G.time<360);
-      if(dawn){m.hp-=2*dt;if(Math.random()<dt*4)G.burst?.(m.x,m.y,'#9175ba',1,'smoke');}
+      if(dawn&&!m.story){m.hp-=2*dt;if(Math.random()<dt*4)G.burst?.(m.x,m.y,'#9175ba',1,'smoke');}
       if(m.hp>0)G.tickStatuses(m);
       if(G.mobs[i]!==m)continue;
       const movement=G.statusMove(m),x=m.x,y=m.y;
@@ -207,7 +225,7 @@
     }
     for(let i=0;i<G.mobs.length;i++)for(let j=i+1;j<G.mobs.length;j++){
       const a=G.mobs[i],b=G.mobs[j],d=G.dist(a,b);
-      if(d>=.6)continue;
+      if(d>=.6||a.boss||b.boss)continue;
       const x=d?(a.x-b.x)/d:1,y=d?(a.y-b.y)/d:0;
       if(a.shellUntil<=G.clock&&G.statusMove(a))move(a,x,y,1.2,dt,a.key==='gloomblob'||a.key==='watcher',a.key==='watcher');
       if(b.shellUntil<=G.clock&&G.statusMove(b))move(b,-x,-y,1.2,dt,b.key==='gloomblob'||b.key==='watcher',b.key==='watcher');
