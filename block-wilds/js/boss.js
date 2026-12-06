@@ -15,7 +15,7 @@
   function awaken(m){
     const def=data[m.key],arena=m.arena;
     m.mode='wake';m.next=G.clock+1.5;m.attackId=null;
-    G.activeBoss=m;
+    G.activeBoss=m;m.damageAtStart=G.player.stats.damageTaken||0;
     G.banner={text:def.name,sub:def.title+' · '+def.line,until:G.clock+2.6};
     G.sound('dusk');
     if(arena){
@@ -158,6 +158,7 @@
     const def=data[m.key],p=G.player;
     if(!m.echo){
       bosses()[m.key]=true;p.stats.bossKills=(p.stats.bossKills||0)+1;
+      if((p.stats.damageTaken||0)===m.damageAtStart)p.stats.flawlessBoss=true;
       for(const [id,n] of def.drops)G.drop(G.stack(id,n),m.x,m.y,{force:.45,persistent:true});
       p.coins+=def.coins;
     }

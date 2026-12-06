@@ -161,3 +161,19 @@ button:disabled{opacity:.54;cursor:default}
 .trade-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-top:10px}
 .trade-columns button{display:block;width:100%;margin:3px 0;min-height:40px;text-align:left}
 .npc-speech{min-height:28px;color:#ffe2ad;cursor:pointer}
+.codex,.crafting,.gear{width:min(740px,95vw)}
+.codex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.codex-entry{display:grid;grid-template-columns:36px 1fr;gap:8px;min-height:60px;padding:8px;border:1px solid #45526c;background:#151d2c}
+.codex-entry canvas{width:32px;height:32px}
+.codex-entry p{font-size:12px;margin:2px 0 0;font-weight:500;color:#c8d0de}
+.codex-entry.locked canvas{filter:brightness(.18)}
+.codex-gold{border-color:#e9b669}
+.earned,.coins-readout{color:#ffd68f}
+.coins-readout{font-size:13px;margin:4px 0 1px}
+.craft-columns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.craft-options{max-height:51vh;overflow:auto}
+.craft-options button{display:block;width:100%;margin:2px 0;text-align:left}
+.craft-details button,.gear-choice button{margin:4px 5px 4px 0}
+.crafting input[type="search"]{display:block;width:100%;background:#111827;border:1px solid #5c6e8e;padding:8px;margin-bottom:8px}
+.gear-choice{border-bottom:1px solid #465471;padding:8px 0}
+.gear-choice h3{font-size:15px;margin-bottom:4px}

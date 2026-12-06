@@ -42,6 +42,9 @@
       const p=G.player;
       if(G.ITEMS[r.id].tool?.tier>1&&!p.crafted.has(r.id))G.banner={text:'获得：'+G.ITEMS[r.id].name+'！',until:G.clock+2};
       p.crafted.add(r.id);
+      if(G.ITEMS[r.id].kind==='potion'){
+        p.stats.potions??={};p.stats.potions[r.id]=(p.stats.potions[r.id]||0)+made;
+      }
       if(G.ITEMS[r.id].dish){
         p.stats.dishes??={};p.stats.dishes[r.id]=(p.stats.dishes[r.id]||0)+made;
       }

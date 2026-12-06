@@ -213,7 +213,7 @@
     const index=G.mobs.indexOf(m);
     if(m.hp<=0&&index>=0){
       if(def.damage)p.stats.kills=(p.stats.kills||0)+1;
-      death(m,true);G.mobs.splice(index,1);G.residentGuardDefeat(m);G.bossDefeat(m);G.onMobDefeat?.(m);
+      death(m,true);G.mobs.splice(index,1);G.residentGuardDefeat(m);G.codexDefeat(m);G.bossDefeat(m);G.onMobDefeat?.(m);
     }
     return amount;
   };

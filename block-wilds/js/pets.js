@@ -1,6 +1,6 @@
 (() => {
   const o=G.objectId;
-  G.PETS={shell:{name:'小石壳',hp:40,food:'mushroom'},fox:{name:'萤狐',hp:20,food:'glowcap'}};
+  G.PETS={shell:{name:'小石壳',hp:40,food:'mushroom'},fox:{name:'萤狐',hp:20,food:'glowcap'},pupil:{name:'瞳灵',hp:30,food:'stardust'}};
   G.resetPets=()=>{G.pets=[];G.petTickAt=0;};
   G.petNear=(x,y)=>G.pets.find(p=>p.region===G.currentRegion&&Math.hypot(p.x-x,p.y-y)<=.66);
   G.petInteract=t=>{
@@ -30,6 +30,7 @@
       state.hatchAt??=G.worldTime+600;
       if(state.hatchAt>G.worldTime||G.pets.some(p=>p.key==='shell'))continue;
       G.setObject(i,0);
+      for(const p of G.pets)p.mode='wait';
       G.pets.push({key:'shell',region:G.currentRegion,x:x+.5,y:y+.5,hp:40,mode:'follow'});G.player.pet='shell';
       G.note('石壳虫蛋孵出了小石壳！');G.sound('goal');G.saveGame();
     }
@@ -62,6 +63,12 @@
           if(drop.age<.3||G.dist(pet,drop)>5)continue;
           const left=G.acquire(drop.stack,{countCollected:true});
           if(!left)G.drops.splice(i,1);else drop.stack.count=left;
+        }
+      }else if(pet.key==='pupil'&&(pet.helpAt??0)<=G.worldTime){
+        const m=G.mobs.find(m=>G.MOBS[m.key].damage&&G.dist(m,pet)<8&&G.lineClear(pet.x,pet.y,m.x,m.y));
+        if(m){
+          pet.helpAt=G.worldTime+1.5;G.attackMob(m,3,{elem:'star',knockback:0});
+          G.burst(m.x,m.y,'#ffe99b',6);
         }
       }else assist(pet);
     }

@@ -107,10 +107,11 @@
         const def=G.ITEMS[s.id??s.type],max=def?.tool?.dur??def?.dur;
         if(!max||s.dur>=max||def.water)continue;
         available++;
-        const price=Math.max(1,Math.ceil(1.2*G.sellPrice(def.id)*(1-s.dur/max)));
+        const yue=G.npcData.yue,free=yue?.points>=50&&!yue.freeRepairUsed;
+        const price=free?0:Math.max(1,Math.ceil(1.2*G.sellPrice(def.id)*(1-s.dur/max)));
         const repair=button(def.name+' '+Math.floor(s.dur)+' / '+max+' · '+price+' 金币',()=>{
           if(G.player.coins<price)return;
-          G.player.coins-=price;s.dur=max;G.inventoryChanged();G.sound('craft');G.saveGame();redraw();
+          G.player.coins-=price;if(free)yue.freeRepairUsed=true;s.dur=max;G.inventoryChanged();G.sound('craft');G.saveGame();redraw();
         });
         repair.disabled=G.player.coins<price;node.append(repair);
       }
@@ -132,6 +133,7 @@
     for(const id of ['anvil','chart_marsh','chart_frost'])G.giveOrDrop(G.stack(id));
   };
   G.npcServices=(key,state,actions)=>{
+    if(key==='rin')actions.append(G.menuUI.button('狩猎委托',G.openCommission));
     if(key==='yue')actions.append(G.menuUI.button('修理',()=>G.repairTabs(()=>G.openResident(G.npcs.find(n=>n.key===key)))));
   };
 })();

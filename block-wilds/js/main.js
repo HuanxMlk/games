@@ -9,7 +9,7 @@
     G.godMode=false;G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
     G.paused=false;G.blockPlayer=false;G.titleMode=false;
     G.view.x=G.player.x;G.view.y=G.player.y;
-    G.voyage=null;G.geyserAt=0;G.resetPets();G.resetQuest();G.resetResidents();G.weatherReset();G.eventsReset();G.rebuildRegion();G.resetLife();G.resetExtra?.();
+    G.voyage=null;G.geyserAt=0;G.resetPets();G.resetQuest();G.resetProgress();G.resetResidents();G.weatherReset();G.eventsReset();G.rebuildRegion();G.resetLife();G.resetExtra?.();
   };
   let acc=0,last=performance.now();
   function frame(now) {
@@ -28,7 +28,7 @@
   function update(dt){
     G.clock+=dt;G.worldTime+=dt;
     if(!G.dead)G.tickStatuses(G.player);
-    G.questCheck();G.updateResidents();G.updatePets(dt);G.updateFields();G.temperatureStep();G.finishHomeCast();G.checkArena();G.updatePlayer(dt);G.stepGate();G.geyserStep();G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
+    G.questCheck();G.progressStep();G.updateResidents();G.updatePets(dt);G.updateFields();G.temperatureStep();G.finishHomeCast();G.checkArena();G.updatePlayer(dt);G.stepGate();G.geyserStep();G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
     G.tickWorld();G.lifeStep(dt);G.weatherStep();G.eventStep();G.updateDefenses();G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
   }
   if(new URLSearchParams(location.search).get('debug')==='1'){
@@ -36,6 +36,14 @@
       speed(x){if(Number.isFinite(x))G.gameSpeed=G.clamp(x,1,20);return G.gameSpeed??1;},
       setDay(n){
         if(Number.isInteger(n)&&n>0){G.worldTime+=Math.max(0,n-G.day)*600;G.day=n;G.dawn();}
+      },
+      quest(step){return G.debugQuest(step);},
+      unlockAll(){
+        for(const key of Object.keys(G.ITEMS))G.player.seen.add(key);
+        for(const key of Object.keys(G.MOBS))G.quest.codex.mobs[key]=5;
+        for(const key of [...Object.keys(G.CROPS),...G.CODEX_PLANTS])if(!G.quest.codex.plants.includes(key))G.quest.codex.plants.push(key);
+        G.player.stats.fish=Object.fromEntries(Object.values(G.FISH).map(f=>[f.key,f.cm]));
+        for(const key of Object.values(G.REGIONS).map(r=>r.chart).filter(Boolean))if(!G.count(key))this.give(key);
       },
       grow(){
         for(const state of G.world.objData.values())if(G.CROPS[state.crop]){

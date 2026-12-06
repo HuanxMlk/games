@@ -297,11 +297,9 @@
       quickMove=!quickMove;toggle.setAttribute('aria-pressed',String(quickMove));
     },'quick-move');
     toggle.setAttribute('aria-pressed','false');node.querySelector('.panel-head').lastElementChild.before(toggle);
-    if(G.stations().has('anvil')){
-      const back=()=>G.openInventory(index,filter);
-      node.querySelector('.panel-head').lastElementChild.before(button('修理',()=>{
-        restoreHand();G.repairTabs(back);
-      }));
+    if(chest===null){
+      G.packTabs(node,'背包');
+      node.append(element('p','coins-readout','金币 '+G.player.coins.toLocaleString('zh-CN')));
     }
     refreshPack();
   };
@@ -309,7 +307,9 @@
   G.panels={panel,button,element,closePanel,restoreHand,get mode(){return mode;},get carry(){return carry;},overlay};
   G.handleUI=()=>{
     const input=G.input,esc=input.press.delete('Escape'),pack=input.press.delete('KeyE'),map=input.press.delete('KeyM');
-    if(!mode&&input.press.delete('KeyJ')){G.openQuest();return;}
+    const journal=input.press.delete('KeyJ'),codex=input.press.delete('KeyC');
+    if(journal&&(!mode||mode==='quest')){if(mode)closePanel();else G.openQuest();return;}
+    if(codex&&(!mode||mode==='codex')){if(mode)closePanel();else G.openCodex();return;}
     if(!mode&&map&&G.openVoyageMap())return;
     if(mode==='inventory'){
       const far=chest!==null&&(!G.OBJECTS[G.world.obj[chest]]?.capacity||Math.hypot(G.player.x-(chest%G.world.w+.5),G.player.y-((chest/G.world.w|0)+.5))>4);
@@ -461,7 +461,7 @@
       if(esc||map)closePanel();
       else G.drawLargeMap(document.querySelector('#world-map'));
     }else if(mode==='pause'&&esc)resume();
-    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm','reading','sign-edit','merchant','cargo','dialogue','voyage-map','repair'].includes(mode))back?.();
+    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm','reading','sign-edit','merchant','cargo','dialogue','voyage-map','repair','crafting','gear','codex'].includes(mode))back?.();
     else if(mode==='quest'&&esc)closePanel();
     else if(!mode&&!G.sleepUntil){
       if(esc)pauseMenu();

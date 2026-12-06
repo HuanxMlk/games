@@ -83,7 +83,7 @@
     if(m.progress+1e-8<1)return;
     const state=G.world.objData.get(t.i);
     const x=t.x+.5,y=t.y+.5;
-    G.rollDrops(o.drops,x,y);
+    G.rollDrops(state?.item&&G.ITEMS[state.item]?[[state.item,1]]:o.drops,x,y);
     if(o.key==='tallgrass'&&G.world.ground[t.i]===G.groundId.meadow&&Math.random()<.06)
       G.drop(G.stack('carrot'),x,y);
     if(o.key==='wild_hive'&&G.difficultyRules().night)
@@ -123,6 +123,9 @@
       if(G.OBJECTS[id].light&&G.hasAccessory('keeper_badge'))data={...data,keeper:true};
       G.setObject(t.i,id,data);
     }
+    const stats=G.player.stats;
+    stats.placed=(stats.placed||0)+1;stats.constructions??={};
+    stats.constructions[def.id]=(stats.constructions[def.id]||0)+1;
     G.player.placed.add(def.id);G.consumeSelected();
     G.sound('place');G.burst?.(t.x+.5,t.y+.5,'#dbc59c',5);
     if(!floor)G.onBuildingPlaced(t,id);
@@ -165,7 +168,7 @@
     if(p.boat){p.mine=null;G.melee(t,true);return;}
     const boat=G.boatAt(t.x+.5,t.y+.5);
     if(boat&&G.recoverBoat(boat,dt))return;
-    if(G.takeDiary(t)||G.iceHole(t)||G.catchFirefly(t)||G.farmInteract(t,held(),true)){p.mine=null;return;}
+    if(G.takeDiary(t)||G.digTreasure(t)||G.iceHole(t)||G.catchFirefly(t)||G.farmInteract(t,held(),true)){p.mine=null;return;}
     if(!G.useLandTool(t,dt)){
       if(harvest(t))mine(t,dt);
       else{p.mine=null;G.melee(t,true);}
@@ -263,6 +266,7 @@
     if(!p.hp&&G.hasAccessory('amber_charm')&&p.charmDay!==G.day){
       p.hp=1;p.charmDay=G.day;p.invUntil=G.clock+2;G.note('琥珀护符挡住了致命伤害');
     }else if(!periodic)p.invUntil=G.clock+.6;
+    p.stats.damageTaken=(p.stats.damageTaken||0)+amount;
     p.flashUntil=G.clock+.15;p.homeCast=null;p.bandage=null;p.windup=null;p.charge=null;
     G.shake={power:2,until:G.clock+.15};
     G.floatText?.(p.x,p.y,'−'+amount,'#ff686d');G.sound('hurt');
@@ -329,6 +333,7 @@
     G.player.respawn={region:G.currentRegion,x:t.x+.5,y:t.y+.5};
     if(bed){
       const room=G.roomAt(t.x,t.y);
+      G.player.stats.comfortLevel=Math.max(G.player.stats.comfortLevel||0,room?.level??0);
       G.note(room?'舒适度 '+room.level+' 级（'+room.points+' 分）':'这里还没有围成房间');
       if(G.isNight())G.player.sleepBed={level:room?.level??0};
     }

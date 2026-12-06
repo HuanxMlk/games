@@ -10,6 +10,7 @@
   G.tileWork=(t,def=G.heldItem())=>{
     if(!t.inside)return '';
     const obj=G.world.obj[t.i],ground=G.world.ground[t.i],tool=def?.tool?.type;
+    if(tool==='shovel'&&obj===o.dig_spot&&G.count('treasure_chart'))return '挖宝';
     if(tool==='pick'&&!obj&&ground===g.ice)return '凿冰洞';
     if(tool==='hoe'&&(obj===0||obj===o.tallgrass)&&tillSoils.has(ground))return '翻地';
     if(tool==='shovel'&&!obj&&shovelSoils.has(ground))return '挖';
@@ -101,7 +102,10 @@
     let floor=false,bed=false,light=false,carpet=false,flower=false;
     for(const i of inside){
       const def=G.OBJECTS[obj[i]],type=ground[i];
-      if(def?.decor)furniture.set(def.key,1+(def.extraComfort||0));
+      if(def?.decor){
+        const special=G.ITEMS[objData.get(i)?.item]?.uniqueDecor;
+        furniture.set(special?objData.get(i).item:def.key,1+(def.extraComfort||0)+Number(!!special));
+      }
       light||=!!def?.light;bed||=obj[i]===o.bed;
       floor||=type===g.wood_floor||type===g.stone_floor||!!G.GROUNDS[type].housing;
       carpet||=type===g.carpet_red||type===g.carpet_blue;
@@ -191,6 +195,7 @@
     if(id===G.objectId.shell_egg)return G.eggState(t);
     if(life)return life;
     if(object.capacity)return {items:Array(object.capacity).fill(null)};
+    if(def.uniqueDecor)return {item:def.id,p:4};
     if(def.variant!=null)return {c:def.variant,item:def.id};
     if(id===o.easel)return {p:Math.floor(G.hash2(t.x,t.y,G.seed)*6)};
     return null;

@@ -261,6 +261,8 @@
     cancelOrder();G.touchFeedback=null;
     if(joystick?.moving)return;
     if(G.fishAct())return;
+    const tip=G.tipRect;
+    if(tip&&screenX>=tip.x&&screenX<=tip.x+tip.w&&screenY>=tip.y&&screenY<=tip.y+tip.h){G.activeTip=null;return;}
     if(G.questAtPoint(screenX,screenY)){G.openQuest();return;}
     const t=point(screenX,screenY),held=G.heldItem();
     if(t.mob&&G.animalHint(t.mob,held)){startOrder('animal',t,held.id);return;}

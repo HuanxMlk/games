@@ -41,6 +41,12 @@
   }
   function object(i,id,sx,sy,tile){
     if(!id)return;
+    if(id===G.objectId.dig_spot){
+      if(!G.count('treasure_chart'))return;
+      ctx.strokeStyle='#fff0b0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx+tile*.35,sy+tile*.35);
+      ctx.lineTo(sx+tile*.65,sy+tile*.65);ctx.moveTo(sx+tile*.65,sy+tile*.35);
+      ctx.lineTo(sx+tile*.35,sy+tile*.65);ctx.stroke();return;
+    }
     const z=view.zoom,o=G.OBJECTS[id], state=G.world.objData.get(i), age=G.visualTime,W=G.world.w;
     let f=0;
     if(id===2||id===G.objectId.snowberry)f=+(state?.ripeAt>G.worldTime);
@@ -322,7 +328,7 @@
       touchOutline(G.touchOrder?.target,true);
     }
     G.drawDefenses(ctx);G.drawEvents(ctx);G.drawWeather(ctx);G.drawAsh(ctx);if(!G.titleMode)G.drawClimate(ctx);G.drawBossExtras(ctx);G.drawEmberAttack(ctx);G.drawFishing(ctx);G.drawHud?.(ctx,dt);
-    G.drawQuestArrow(ctx);G.drawVoyage(ctx);
+    G.drawQuestArrow(ctx);G.drawPinnedRecipe(ctx);G.drawProgress(ctx);G.drawVoyage(ctx);
   };
 })();
 

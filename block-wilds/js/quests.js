@@ -1,11 +1,12 @@
 (() => {
   const steps=G.STORY.questSteps,o=G.objectId;
-  G.resetQuest=()=>{G.quest={active:false,step:1,done:[],flags:{},steles:[],visited:['main'],bosses:{},pillars:[null,null,null,null],diaries:[],tips:[],commissions:{day:-1,list:[]}};};
+  G.resetQuest=()=>{G.quest={active:false,step:1,done:[],flags:{},steles:[],visited:['main'],bosses:{},pillars:[null,null,null,null],diaries:[],tips:[],achievements:[],titles:[],codex:{mobs:{},plants:[],reward:0},commissions:{day:-1,list:[]}};};
   G.loadQuest=s=>{
     if(!s||typeof s!=='object')return;
     const q=G.quest;
-    for(const key of ['done','steles','visited','pillars','tips','diaries'])if(Array.isArray(s[key]))q[key]=s[key];
-    for(const key of ['flags','bosses','commissions'])if(s[key]&&typeof s[key]==='object')q[key]=s[key];
+    for(const key of ['done','steles','visited','pillars','tips','diaries','achievements','titles'])if(Array.isArray(s[key]))q[key]=s[key];
+    for(const key of ['flags','bosses','commissions','codex'])if(s[key]&&typeof s[key]==='object')q[key]=s[key];
+    q.codex={mobs:{},plants:[],reward:0,...q.codex};
     q.active=!!s.active;q.step=Number.isInteger(s.step)&&s.step>0?s.step:1;
   };
   G.litPillarCount=()=>G.quest.pillars.filter(Boolean).length;
@@ -32,24 +33,52 @@
     15:()=>G.count('sailboat')||Object.values(G.regions).some(w=>w.boats.some(b=>b.type==='sailboat')),
     16:()=>G.npcData.tai.met,17:()=>G.quest.bosses.mushroom_mother,
     18:()=>G.npcData.rin.met,19:()=>G.quest.bosses.frost_fang,
-    20:()=>G.quest.diaries.length>0,21:()=>G.quest.diaries.length===5,22:()=>G.quest.bosses.ember_colossus
+    20:()=>G.quest.diaries.length>0,21:()=>G.quest.diaries.length===5,22:()=>G.quest.bosses.ember_colossus,
+    23:()=>G.litPillarCount()===4,24:()=>G.count('keeper_lamp')||G.quest.altarLit,
+    25:()=>G.quest.altarLit,26:()=>G.quest.tideReady,27:()=>G.cleared,
+    28:()=>Object.keys(G.NPC_DATA).every(key=>G.quest.flags['ending:'+key])
   };
   const reward={
     5:()=>G.giveOrDrop(G.stack('chart_reef')),
     11:()=>{G.giveOrDrop(G.stack('stardust',5));G.note('伊格在地图上标记了古矿井');},
     21:()=>G.giveOrDrop(G.stack('keeper_badge'))
   };
+  G.questAvailable=()=>{
+    const q=G.quest,done=new Set(q.done);
+    if(!q.active)return [];
+    return steps.map((_,i)=>i+1).filter(step=>!done.has(step)&&
+      (G.QUEST_NEEDS[step]??(step>1?[step-1]:[])).every(n=>done.has(n)));
+  };
   G.questCheck=()=>{
-    const q=G.quest;
-    if(G.dead||G.titleMode)return;
+    const q=G.quest;if(G.dead||G.titleMode)return;
     if(!q.active&&(G.day>=4||G.player.tutorial>=10))q.active=true;
     if(!q.active)return;
-    while(completeAt[q.step]?.()||G.extraQuestReady?.(q.step)){
-      const step=q.step++;
-      if(q.done.includes(step))continue;
-      q.done.push(step);reward[step]?.();G.extraQuestReward?.(step);
-      G.note('星海日志已更新');G.sound('goal');G.saveGame();
+    let pending=G.questAvailable(),changed=false;
+    for(let i=0;i<steps.length;i++){
+      const finished=pending.filter(step=>completeAt[step]?.()||G.extraQuestReady?.(step));
+      if(!finished.length)break;
+      for(const step of finished){
+        q.done.push(step);reward[step]?.();G.extraQuestReward?.(step);
+      }
+      pending=G.questAvailable();changed=true;
     }
+    q.step=pending[0]??(steps.length+1);
+    if(changed){G.note('星海日志已更新');G.sound('goal');G.saveGame();}
+  };
+  G.debugQuest=step=>{
+    if(!Number.isInteger(step)||step<1||step>steps.length)return false;
+    const q=G.quest;
+    q.active=true;q.step=step;q.done=Array.from({length:step-1},(_,i)=>i+1);
+    for(const [n,id] of [[5,'chart_reef'],[13,'chart_marsh'],[13,'chart_frost'],[18,'chart_ash'],[14,'ancient_wick'],[24,'keeper_lamp']])
+      if(step>n&&!G.count(id))G.giveOrDrop(G.stack(id));
+    const cores=['core_tide','core_mist','core_frost','core_ember'],count=step>=24?4:step>=12?1:0;
+    for(let k=0;k<4;k++){
+      q.pillars[k]=cores[k]&&k<count?cores[k]:null;
+      if(!q.pillars[k]&&step>=10&&!G.count(cores[k]))G.giveOrDrop(G.stack(cores[k]));
+    }
+    q.altarLit=step>=26;q.tideReady=step>=27;
+    G.cleared=step>=28;
+    return true;
   };
   G.questReadStele=page=>{
     if(!G.quest.steles.includes(page))G.quest.steles.push(page);
@@ -82,50 +111,47 @@
     }
     return {region:id};
   };
-  G.openQuest=()=>{
+  G.openQuest=(tab='main')=>{
     if(G.titleMode||G.dead)return;
-    const {element,panel}=G.menuUI,node=panel('quest','星海日志',G.panels.closePanel),q=G.quest,line=G.questLine();
-    node.append(element('p','',q.active?(line?.[0]??'伊格指向群岛的下一段旅程。'):'完成新手引导或等到第四天，日志就会开始。'));
-    for(const step of q.done.slice(-9)){
-      const text=steps[step-1]?.[0];
-      if(text)node.append(element('p','hint','✓ '+text));
+    const {element,button,panel}=G.menuUI,node=panel('quest','星海日志',G.panels.closePanel),q=G.quest;
+    const tabs=element('div','tabs');
+    for(const [key,label] of [['main','主线'],['jobs','委托'],['achievements','成就'],['tips','提示'],['letters','信件'],['events','事件'],['diary','日记']]){
+      const choose=button(label,()=>G.openQuest(key),'tab');
+      choose.classList.toggle('active',key===tab);tabs.append(choose);
     }
-    if(q.tips.length){
-      node.append(element('h3','','提示'));
-      for(const t of q.tips.slice(-6))node.append(element('p','hint',t.text));
-    }
-    if(G.events.log.length){
-      node.append(element('h3','','最近事件'));
-      for(const event of G.events.log.slice(-6).reverse())
-        node.append(element('p','hint','第 '+event.day+' 天 · '+(G.EVENT_DATA[event.key]?.name??'岛上见闻')));
-    }
-    G.extendQuestPanel?.(node);
+    node.append(tabs);
+    const row=(text,type='hint')=>node.append(element('p',type,text));
+    if(tab==='main'){
+      if(!q.active)row('完成新手引导或等到第四天，日志就会开始。');
+      else{
+        const pending=G.questAvailable();
+        if(!pending.length)row('星海长明。');
+        for(const step of pending)row('★ '+steps[step-1][0],'');
+        for(const step of q.done.slice().sort((a,b)=>a-b))row('✓ '+steps[step-1]?.[0]);
+      }
+    }else if(tab==='jobs'){
+      G.commissionPage(node);
+    }else if(tab==='achievements'){
+      row('已完成 '+q.achievements.length+' / '+G.ACHIEVEMENTS.length,'');
+      for(const a of G.ACHIEVEMENTS){
+        const done=q.achievements.includes(a.id);
+        row((done?'✓ ':'◇ ')+(a.hidden&&!done?'？？？':a.name),done?'earned':'hint');
+      }
+    }else if(tab==='tips'){
+      for(const t of q.tips)row(t.text);
+      if(!q.tips.length)row('还没有读过提示。');
+    }else if(tab==='letters'){
+      for(const letter of G.events.letters)row(G.STORY.letters[letter]);
+      if(!G.events.letters.length)row('还没有读过漂流瓶。');
+    }else if(tab==='events'){
+      for(const event of G.events.log.slice().reverse())row('第 '+event.day+' 天 · '+(G.EVENT_DATA[event.key]?.name??'岛上见闻'));
+      if(!G.events.log.length)row('岛上暂时没有新的见闻。');
+    }else if(q.diaries.length)G.extendQuestPanel(node);
+    else row('还没找到守灯人的日记。');
   };
   G.tip=(key,text)=>{
     if(G.quest.tips.some(t=>t.key===key))return;
-    G.quest.tips.push({key,text});G.note(text);G.sound('pickup');
-  };
-  G.openCommission=()=>{
-    const state=G.quest,player=G.player,{element,button,panel}=G.menuUI;
-    if(state.commissions.day!==G.day){
-      const found=[...player.seen].filter(id=>G.ITEMS[id]&&!G.ITEMS[id].keyItem&&G.ITEMS[id].stack>1);
-      const pool=[...new Set([...found,'log','stone','fiber'])],rng=G.mulberry32(G.seed^G.day*1321);
-      state.commissions={day:G.day,list:[]};
-      for(let i=0;i<3;i++){
-        const id=pool.splice(Math.floor(rng()*pool.length),1)[0],count=1+Math.floor(rng()*3)+Math.floor(G.day/5);
-        state.commissions.list.push({id,count,coins:Math.ceil(count*G.sellPrice(id)*2.5+20)});
-      }
-    }
-    const node=panel('quest','今日委托',G.panels.closePanel);
-    for(const entry of state.commissions.list){
-      const {id,count,coins}=entry;
-      const hand=button((entry.done?'已交付 · ':'交付 ')+G.ITEMS[id].name+' ×'+count+' · '+coins+' 金币',()=>{
-        if(entry.done||G.count(id)<count)return;
-        G.remove(id,count);player.coins+=coins;entry.done=true;
-        player.stats.commissions=(player.stats.commissions||0)+1;G.saveGame();G.openCommission();
-      });
-      hand.disabled=entry.done||G.count(id)<count;node.append(hand);
-    }
+    G.quest.tips.push({key,text});G.activeTip={text,until:G.clock+6};G.sound('pickup');
   };
   G.drawQuestArrow=ctx=>{
     if(!G.quest.active||G.titleMode||G.panels.mode)return;
