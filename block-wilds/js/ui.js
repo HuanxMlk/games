@@ -42,6 +42,7 @@
     G.cancelPackGesture?.();packView=null;handInfo=null;hovered=null;tip.hidden=true;
   }
   function panel(modeName,title,close){
+    if(G.touchMode)G.cancelTouchGestures?.();
     clearPack();
     mode=modeName;overlay.dataset.mode=mode;overlay.hidden=false;G.blockPlayer=mode!=='map';G.input.left=G.input.right=false;
     const node=element('section','panel '+modeName);
@@ -289,8 +290,15 @@
     ['切换物品','1–9 / 鼠标滚轮'],['背包与合成','E'],['丢弃物品','Q'],['大地图','M'],['暂停','Esc']
   ];
   const touchControls=[
-    ['移动','左下摇杆'],['采集 / 攻击','按住「干活」或长按目标'],['放置 / 交互 / 吃东西','「使用」或点一下目标'],
-    ['切换物品','点物品栏'],['背包与合成','「背包」'],['丢弃物品','长按物品栏格子'],['大地图','点小地图'],['暂停','⏸']
+    ['移动','左下摇杆，或点一下地面'],
+    ['采集 / 攻击','点一下目标；或按住右下的动作按钮（白框就是它要动的）'],
+    ['放置','选中物品后点一下地面，或点「放下」'],
+    ['打开箱子 / 工作台','点一下它'],
+    ['吃东西 / 包扎','点「吃」/「包扎」，或点自己'],
+    ['拆除自己的建筑','长按它'],
+    ['切换物品','点物品栏'],
+    ['丢弃物品','长按物品栏格子'],
+    ['背包 / 大地图 / 暂停','「背包」/ 点小地图 / ⏸']
   ];
   let back=null;
   const titleMenu=()=>{

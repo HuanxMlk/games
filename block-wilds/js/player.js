@@ -4,10 +4,7 @@
     facing:0,distance:0,walking:false,selected:0,inv:Array(C.INV_SIZE).fill(null),armor:null,
     seen:new Set(),placed:new Set(),crafted:new Set(),collected:{},tutorial:0,
     stats:{playTime:0,deaths:0},mine:null,attackAt:0,swingAt:-10,invUntil:0,foodDebt:0,regen:0,starve:0});
-  G.target=()=>{
-    if(G.touchMode)return G.touchTarget();
-    return G.pointTarget(G.input.x,G.input.y);
-  };
+  G.target=()=>G.pointTarget(G.input.x,G.input.y);
   G.cellTarget=(x,y)=>({x,y,i:G.index(x,y),inside:G.inside(x,y),
     near:Math.hypot(x+.5-G.player.x,y+.5-G.player.y)<=C.REACH});
   G.pointTarget=(screenX,screenY)=>{
@@ -20,6 +17,7 @@
     const p=G.player,input=G.input;
     if(G.blockPlayer||G.dead||G.sleepUntil){p.mine=null;p.walking=false;return;}
     const isDown=(...keys)=>keys.some(k=>input.keys.has(k));
+    if(G.touchMode)G.prepareTouchMove();
     const move=G.touchMode?input.move:null;
     let dx=move?.x??(+isDown('KeyD','ArrowRight')-isDown('KeyA','ArrowLeft'));
     let dy=move?.y??(+isDown('KeyS','ArrowDown')-isDown('KeyW','ArrowUp'));
@@ -37,6 +35,7 @@
     }
     if(dx||dy)p.facing=Math.abs(dx)>Math.abs(dy)?(dx>0?2:1):(dy>0?0:3);
     if(viewingMap)p.mine=null;
+    else if(G.touchMode)G.updateTouchActions(dt,oldX,oldY);
     else G.playerActions?.(dt);
   };
 })();
@@ -142,7 +141,6 @@
   };
   G.playerActions=dt=>{
     const input=G.input,p=G.player;
-    if(G.touchMode){G.updateTouchActions(dt);return;}
     const t=G.target();
     for(let n=1;n<=9;n++)if(input.press.delete('Digit'+n))G.select(n-1);
     if(input.wheel){G.select(p.selected+Math.sign(input.wheel));input.wheel=0;}

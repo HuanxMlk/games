@@ -178,19 +178,23 @@
       label(ctx,'正在使用绷带',width/2,height*.65+11,13,'#fff5e7','center');
     }
     if(!G.blockPlayer&&!G.dead&&G.panels.mode!=='map'){
-      const t=G.target(),failed=p.placeError>G.clock;
-      const err=failed?'这里不能放':t.near&&!t.mob?G.requirement(t):'';
       let {x,y}=G.input;
       if(layout){
-        const {tile,left,top}=G.view,point=failed&&p.touchPlace?p.touchPlace:t;
-        x=(point.x+.5)*tile-left;y=(point.y+.5)*tile-top;
-        if(G.touchPick){
-          const pickX=G.touchPick.x*tile-left,pickY=G.touchPick.y*tile-top;
-          ctx.lineWidth=3;ctx.strokeStyle='#ffd24d';ctx.strokeRect(pickX+2,pickY+2,tile-4,tile-4);
+        const {tile,left,top}=G.view,notice=G.touchFeedback;
+        if(notice?.until>G.clock){
+          label(ctx,notice.message,G.clamp(notice.x*tile-left+13,layout.safe.left,width-layout.safe.right-172),
+            G.clamp(notice.y*tile-top+22,layout.safe.top+12,layout.bottom-12),13,'#ff8585');
         }
+        if(p.mine){
+          x=(p.mine.i%G.C.W+.5)*tile-left;
+          y=(Math.floor(p.mine.i/G.C.W)+.5)*tile-top;
+        }
+        G.drawTouchHold(ctx);
+      }else{
+        const t=G.target(),failed=p.placeError>G.clock;
+        const err=failed?'这里不能放':t.near&&!t.mob?G.requirement(t):'';
+        if(err)label(ctx,err,Math.min(x+13,width-172),Math.min(y+22,height-12),13,'#ff8585');
       }
-      if(err)label(ctx,err,G.clamp(x+13,layout?.safe.left??-Infinity,width-(layout?.safe.right||0)-172),
-        G.clamp(y+22,(layout?.safe.top??-Infinity)+12,(layout?.bottom??height)-12),13,'#ff8585');
       if(p.mine){
         ctx.fillStyle='#141927';ctx.fillRect(x-22,y+14,44,6);
         ctx.fillStyle='#ffc857';ctx.fillRect(x-20,y+16,40*p.mine.progress,2);

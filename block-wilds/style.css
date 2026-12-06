@@ -66,8 +66,10 @@ button:disabled{opacity:.54;cursor:default}
 .touch-stick div{width:48px;height:48px;border:2px solid #adb7c9;border-radius:50%;background:#1d2433d9}
 .touch-control{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;font-size:12px;pointer-events:auto}
 .touch-control:active,.touch-control.pressed{background:#1d2433d9;transform:scale(.95)}
-.touch-work{width:76px;height:76px;right:calc(env(safe-area-inset-right) + 32px);bottom:calc(env(safe-area-inset-bottom) + 37px)}
-.touch-use{width:64px;height:64px;right:calc(env(safe-area-inset-right) + 38px);bottom:calc(env(safe-area-inset-bottom) + 138px)}
+.touch-action{width:76px;height:76px;right:calc(env(safe-area-inset-right) + 32px);bottom:calc(env(safe-area-inset-bottom) + 37px)}
+.touch-action.danger{--touch-border:#ff6869}
+.touch-action.idle{opacity:.55}
+.touch-item{width:64px;height:64px;right:calc(env(safe-area-inset-right) + 38px);bottom:calc(env(safe-area-inset-bottom) + 138px)}
 .touch-pack{width:52px;height:52px;right:calc(env(safe-area-inset-right) + 129px);bottom:calc(env(safe-area-inset-bottom) + 124px)}
 .touch-pause{width:44px;height:44px;border-radius:8px;font-size:10px}
 .touch-pause .touch-icon{width:auto;height:auto;background:none;font-size:17px;line-height:1}
