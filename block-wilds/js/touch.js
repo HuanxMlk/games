@@ -34,6 +34,7 @@
   document.body.append(probe,ui,portrait);
 
   let joystick=null,working=null,scene=null,bar=null,locked=null;
+  let nextBerryAt=0;
   let safe={left:0,right:0,top:0,bottom:0};
   const {REACH,ATTACK_REACH}=G.C;
   const actionLabels={tree:'砍树',tallgrass:'割草',pebbles:'捡石子',stone:'挖石头',
@@ -100,7 +101,8 @@
   const canHoldUse=def=>def?.kind==='food'||def?.kind==='heal';
   const objectAt=t=>G.world.obj[t.i];
   const actionLabel=t=>actionLabels[G.OBJECTS[objectAt(t)]?.key];
-  const natural=t=>t.inside&&Boolean(actionLabel(t))&&G.world.ground[t.i]<7;
+  const ripeBush=t=>objectAt(t)===bush&&(G.world.objData.get(t.i)?.ripeAt??0)<=G.clock;
+  const natural=t=>t.inside&&G.world.ground[t.i]<7&&(Boolean(actionLabel(t))||ripeBush(t));
   const cellDistance=t=>Math.hypot(t.x+.5-G.player.x,t.y+.5-G.player.y);
 
   G.syncTouchUI=()=>{
@@ -112,8 +114,10 @@
     const def=G.heldItem(),tool=def?.tool?.type;
     const enemy=nearestMob(true);
     const target=G.touchActionTarget=working===null?chooseAction(enemy):actionLock(enemy);
-    setLabel(action,target?.mob?'攻击':target?actionLabel(target):'——');
-    setIcon(action,(target?.mob?tool:target&&(tool==='pick'||tool==='axe'))?def.id:'hand');
+    const picking=target&&!target.mob&&ripeBush(target);
+    const toolIcon=(target?.mob?tool:target&&(tool==='pick'||tool==='axe'))?def.id:'hand';
+    setLabel(action,target?.mob?'攻击':picking?'摘浆果':target?actionLabel(target):'——');
+    setIcon(action,picking?'berry':toolIcon);
     action.node.classList.toggle('danger',Boolean(enemy));
     action.node.classList.toggle('idle',!target);
     item.node.hidden=!def||!itemLabels[def.kind];
@@ -254,6 +258,16 @@
     else startOrder('harvest',t);
   }
   function currentOrderTarget(order){
+    if(order.kind==='pickup'){
+      if(G.clock>=order.until)return null;
+      let closest=null,best=Infinity;
+      for(const drop of order.drops){
+        if(!G.drops.includes(drop))continue;
+        const distance=G.dist(G.player,drop);
+        if(distance<best){closest=drop;best=distance;}
+      }
+      return closest?{drop:closest}:null;
+    }
     const t=order.target;
     if(t.mob)return live(t.mob)&&G.dist(G.player,t.mob)<=10?t:null;
     if(objectAt(t)!==order.object||(order.floor!==null&&G.world.ground[t.i]!==order.floor))return null;
@@ -262,9 +276,11 @@
   }
   function orderMotion(order,t){
     const p=G.player;
-    const dx=(t.mob?.x??t.x+.5)-p.x,dy=(t.mob?.y??t.y+.5)-p.y;
+    const entity=t.mob??t.drop;
+    const dx=(entity?.x??t.x+.5)-p.x,dy=(entity?.y??t.y+.5)-p.y;
     const distance=Math.hypot(dx,dy);
-    const reach=order.kind==='walk'?.3:(t.mob?ATTACK_REACH:REACH)-.3;
+    const walkToPoint=order.kind==='walk'||order.kind==='pickup';
+    const reach=walkToPoint?.3:(t.mob?ATTACK_REACH:REACH)-.3;
     return {x:dx/(distance||1),y:dy/(distance||1),moving:distance>reach};
   }
   G.prepareTouchMove=()=>{
@@ -280,20 +296,35 @@
     const order=G.touchOrder,t=currentOrderTarget(order);
     if(!t){cancelOrder();return;}
     const motion=orderMotion(order,t),p=G.player;
+    if(order.kind==='pickup'&&order.drop!==t.drop){
+      order.drop=t.drop;order.progress=order.stalledFor=0;
+    }
     if(motion.moving){
       p.mine=null;
       order.progress+=(p.x-oldX)*motion.x+(p.y-oldY)*motion.y;
       order.stalledFor+=dt;
       if(order.progress>=.05){order.progress=0;order.stalledFor=0;}
-      if(order.stalledFor+1e-8>=.6){feedback(t,'走不过去');cancelOrder();}
+      if(order.stalledFor+1e-8>=.6){
+        if(order.kind!=='pickup')feedback(t,'走不过去');
+        cancelOrder();
+      }
       return;
     }
     order.progress=order.stalledFor=0;
+    if(order.kind==='pickup')return;
     if(order.kind==='harvest'||order.kind==='attack'){
       const message=G.requirement(t);
       if(message){feedback(t,message);cancelOrder();return;}
+      const collect=order.kind==='harvest'&&!scene?.held;
+      const firstDrop=G.drops.length;
       G.workTarget(t,dt);
-      if(!currentOrderTarget(order))cancelOrder();
+      if(!currentOrderTarget(order)){
+        cancelOrder();
+        if(collect){
+          const drops=G.drops.slice(firstDrop).filter(d=>Math.hypot(d.x-t.x-.5,d.y-t.y-.5)<=2.5);
+          if(drops.length)G.touchOrder={kind:'pickup',drops,until:G.clock+3,stalledFor:0,progress:0};
+        }
+      }
       return;
     }
     cancelOrder();
@@ -307,6 +338,11 @@
   function runAction(dt){
     lockAction(actionLock(nearestMob(true)));
     if(locked){
+      if(!locked.mob&&objectAt(locked)===bush){
+        G.player.mine=null;
+        if(G.clock+1e-8>=nextBerryAt){G.interact(locked,dt);nextBerryAt=G.clock+.4;}
+        return;
+      }
       const message=G.requirement(locked);
       if(message&&dt===0)feedback(locked,message);
       G.workTarget(locked,dt);return;
@@ -335,7 +371,7 @@
     thumb.style.transform='';
   }
   function stopWork(){
-    working=null;locked=null;action.node.classList.remove('pressed');
+    working=null;locked=null;nextBerryAt=0;action.node.classList.remove('pressed');
   }
   function stopScene(){
     clearTimeout(scene?.timer);scene=null;

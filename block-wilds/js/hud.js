@@ -156,11 +156,13 @@
   G.drawHud=(ctx,dt)=>{
     const {width,height}=G.view,p=G.player;
     if(G.titleMode){
-      const size=Math.min(88,width*.17),y=height*.24;
+      const compact=G.touchMode&&height<=500;
+      const size=Math.min(88,width*.17,compact?height*.15:Infinity);
+      const y=compact?G.touchLayout().safe.top+height*.13:height*.24;
       ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+size+'px "PingFang SC","Microsoft YaHei",sans-serif';
       ctx.lineJoin='round';ctx.lineWidth=6;ctx.strokeStyle='#121525';ctx.strokeText('方块荒野',width/2,y);
       ctx.fillStyle='#b47b3b';ctx.fillText('方块荒野',width/2,y+3);ctx.fillStyle='#ffdb92';ctx.fillText('方块荒野',width/2,y);
-      label(ctx,'Block Wilds',width/2,y+size*.68,18,'#ffdb92','center');return;
+      label(ctx,'Block Wilds',width/2,y+size*.68+(compact?3:0),compact?14:18,'#ffdb92','center');return;
     }
     const layout=G.touchMode?G.touchLayout():null;
     bars(ctx,p,dt,layout?.safe);mini(ctx,layout);hotbar(ctx,p,layout);objective(ctx,p,layout);
@@ -182,8 +184,14 @@
       if(layout){
         const {tile,left,top}=G.view,notice=G.touchFeedback;
         if(notice?.until>G.clock){
-          label(ctx,notice.message,G.clamp(notice.x*tile-left+13,layout.safe.left,width-layout.safe.right-172),
-            G.clamp(notice.y*tile-top+22,layout.safe.top+12,layout.bottom-12),13,'#ff8585');
+          ctx.font='700 13px "PingFang SC","Microsoft YaHei",sans-serif';
+          const textWidth=ctx.measureText(notice.message).width;
+          const cellX=notice.x*tile-left,right=width-layout.safe.right;
+          const noticeY=G.clamp(notice.y*tile-top+22,layout.safe.top+12,layout.bottom-12);
+          const avoidButtons=cellX+13+textWidth>right-200&&noticeY>layout.bottom-230;
+          const edge=avoidButtons?right-200:right;
+          const noticeX=avoidButtons?cellX-13-textWidth:cellX+13;
+          label(ctx,notice.message,G.clamp(noticeX,layout.safe.left,edge-textWidth),noticeY,13,'#ff8585');
         }
         if(p.mine){
           x=(p.mine.i%G.C.W+.5)*tile-left;

@@ -313,6 +313,9 @@
     }
     node.append(button('新世界',()=>newWorld(titleMenu)),button('操作说明',()=>instructions(titleMenu)));
     if(G.storage.unavailable)node.append(element('p','hint','无法存档'));
+    if(navigator.standalone!==true&&!matchMedia('(display-mode: standalone)').matches){
+      node.append(element('p','hint title-install-hint','想全屏玩？Safari 点「分享 → 添加到主屏幕」'));
+    }
   };
   G.openTitle=()=>{
     G.titleMode=true;G.paused=false;G.time=377;G.previewAt=G.visualTime||0;
@@ -342,7 +345,8 @@
     const start=element('button','','开始');start.type='submit';
     form.append(label,field,start);
     form.addEventListener('submit',event=>{event.preventDefault();G.startWorld(field.value);});
-    node.append(form);field.focus();
+    node.append(form);
+    if(!G.touchMode)field.focus();
   }
   function instructions(parent){
     back=parent;
@@ -351,7 +355,7 @@
       const section=element('div',className),list=element('dl','control-list');
       for(const [action,keys] of rows)list.append(element('dt','',action),element('dd','',keys));
       section.append(list);
-      if(rows===touchControls)section.append(element('p','hint','iPhone 上可以用 Safari 的「分享 → 添加到主屏幕」全屏玩。'));
+      if(rows===touchControls)section.append(element('p','hint','iPhone 上可以用 Safari 的「分享 → 添加到主屏幕」全屏玩。没有声音时，检查 iPhone 是否开了静音模式。'));
       node.append(section);
     }
   }

@@ -12,8 +12,13 @@
     view.tile=view.zoom*16;ctx.imageSmoothingEnabled=false;
     G.touchResized?.();
   };
-  resize();window.addEventListener('resize',resize);
-  window.visualViewport?.addEventListener('resize',()=>{if(G.touchMode)resize();});
+  const viewport=window.visualViewport;
+  function resizeViewport(){
+    if(G.touchMode&&G.panels?.mode==='seed'&&viewport&&innerHeight-viewport.height>80)return;
+    resize();
+  }
+  resize();window.addEventListener('resize',resizeViewport);
+  viewport?.addEventListener('resize',()=>{if(G.touchMode)resizeViewport();});
   const sprite=(key,x,y,m=1)=>G.sprites.draw(ctx,key,x,y,view.zoom*m);
   function shadow(x,y,r){
     ctx.fillStyle='#171c2860';ctx.beginPath();ctx.ellipse(x,y,r,r*.37,0,0,Math.PI*2);ctx.fill();
