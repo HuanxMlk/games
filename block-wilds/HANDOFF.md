@@ -20,6 +20,7 @@
 
 ## 已确认
 - 整个 `games/` 文件夹放在 GitHub 公开仓库 **HuanxMlk/games**（main 分支），用户想在手机上也能开发。提交用 GitHub 的 noreply 邮箱署名；仓库公开，不要写进本机绝对路径或个人信息。
+- 已开 GitHub Pages（main 分支根目录），推送后约 1 分钟自动更新：在线玩 https://huanxmlk.github.io/games/block-wilds/ ，已实测能进游戏。
 - 用户的 Mac **没有装 Chrome**，默认浏览器是 Safari。
 - 2026-12-05 用户在 Safari 里直接打开 `index.html`（file://）实测：能正常玩，存档也能用。
 - 验收截图 `acceptance-shots/` 已按用户要求删除（移到了废纸篓）。
