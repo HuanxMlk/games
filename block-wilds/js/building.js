@@ -10,6 +10,7 @@
   G.tileWork=(t,def=G.heldItem())=>{
     if(!t.inside)return '';
     const obj=G.world.obj[t.i],ground=G.world.ground[t.i],tool=def?.tool?.type;
+    if(tool==='pick'&&!obj&&ground===g.ice)return '凿冰洞';
     if(tool==='hoe'&&(obj===0||obj===o.tallgrass)&&tillSoils.has(ground))return '翻地';
     if(tool==='shovel'&&!obj&&shovelSoils.has(ground))return '挖';
     return '';
@@ -135,6 +136,7 @@
     if(G.residentAt(t.x+.5,t.y+.5))return '对话';
     if(G.petNear(t.x+.5,t.y+.5))return '伙伴';
     if(def?.key==='star_pillar')return '星火柱';
+    if(def?.key==='snowberry')return '摘雪莓';
     if(def?.key==='lightning_rod')return '收集雷晶';
     if(!def)return '';
     if(G.canRepair(t,held))return '修理';

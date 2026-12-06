@@ -8,7 +8,7 @@
   };
   G.isWet=e=>{
     const tile=G.GROUNDS[G.world.ground[G.index(Math.floor(e.x),Math.floor(e.y))]];
-    return tile?.key==='water'||tile?.key==='swamp_water';
+    return tile?.key==='water'||tile?.key==='marsh_water';
   };
   G.applyStatus=(entity,key,seconds=data[key]?.duration,stacks=1)=>{
     const def=data[key];if(!def||!Number.isFinite(seconds)||seconds<=0)return false;
@@ -31,7 +31,7 @@
   G.statusMove=entity=>{
     if(G.hasStatus(entity,'frozen')||G.hasStatus(entity,'stun'))return 0;
     const slow=G.hasStatus(entity,'chill')?1-.15*entity.status.chill.stacks:1;
-    return slow*(G.hasStatus(entity,'speed')?data.speed.move:1)*(G.hasStatus(entity,'feast')?1.1:1);
+    return slow*(G.hasStatus(entity,'speed')?data.speed.move:1)*(G.hasStatus(entity,'swift')?data.swift.move:1)*(G.hasStatus(entity,'feast')?1.1:1);
   };
   G.tickStatuses=entity=>{
     if(!entity.status)return;

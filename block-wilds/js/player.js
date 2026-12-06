@@ -23,18 +23,20 @@
     let dy=move?.y??(+isDown('KeyS','ArrowDown')-isDown('KeyW','ArrowUp'));
     if(G.updateCombat(dt,dx,dy)){p.walking=false;return;}
     const movement=G.statusMove(p);
-    const tile=G.world.ground[G.index(Math.floor(p.x),Math.floor(p.y))];
+    const here=G.index(Math.floor(p.x),Math.floor(p.y)),tile=G.world.ground[here];
     const set=G.armorSet(),wet=G.isWet(p);
-    const terrain=set==='coral'&&wet?1:G.GROUNDS[tile]?.speed??(tile===1?.5:1);
-    const speed=C.PLAYER_SPEED*terrain*(p.bandage?.4:1)*(p.guarding?.5:1)*movement*(G.WEATHER[G.weather.key].move??1)*
+    const terrain=set==='coral'&&wet?1:G.world.obj[here]===G.objectId.lilypad?.8:G.GROUNDS[tile]?.speed??(tile===1?.5:1);
+    const speed=C.PLAYER_SPEED*terrain*G.coldSpeed()*(p.bandage?.4:1)*(p.guarding?.5:1)*movement*(G.WEATHER[G.weather.key].move??1)*
       (set==='leather'?1.05:1)*(G.hasAccessory('wind_feather')?1.1:1);
     const oldX=p.x,oldY=p.y;
     if(p.boat)G.moveBoat(dx,dy,dt);
+    else if(tile===G.groundId.ice)G.iceStep(p,dx,dy,speed,dt);
     else if(dx||dy){
       p.seated=null;
       const len=move?1:Math.hypot(dx,dy);
       G.move(p,dx/len*speed*dt,dy/len*speed*dt,C.PLAYER_RADIUS,'player');
     }
+    if(tile!==G.groundId.ice)p.iceV=null;
     const moved=Math.hypot(p.x-oldX,p.y-oldY);
     p.walking=moved>0;p.distance+=moved;
     const viewingMap=G.panels.mode==='map';
@@ -92,7 +94,8 @@
     if(o.key==='meteor')p.stats.meteors=(p.stats.meteors||0)+1;
     if(o.key==='urn')for(const s of G.structureLoot('urnLoot',4,G.seed^t.i))if(s)G.drop(s,x,y);
     if(o.floor){
-      G.world.ground[t.i]=G.world.bridges.delete(t.i)?1:5;
+      G.world.ground[t.i]=G.world.bridges.delete(t.i)?G.world.bridgeFrom.get(t.i)??1:5;
+      G.world.bridgeFrom.delete(t.i);
     }else if(G.world.obj[t.i]>=5&&G.world.obj[t.i]<=9)G.world.ground[t.i]=6;
     G.setObject(t.i,0);
     if(matchingTool)G.wearTool();
@@ -104,15 +107,16 @@
     const floor=def.kind==='floor';
     const o=G.OBJECTS[id];
     return t.inside&&t.near&&!G.world.obj[t.i]&&
-      (floor?(g===1||G.GROUNDS[g]?.place&&G.ITEMS[G.GROUNDS[g].key]?.kind!=='floor'):(G.GROUNDS[g]?.place&&
-        (id!==20||[3,4,5,G.groundId.coral_sand].includes(g))&&
+      (floor?(G.GROUNDS[g]?.swim&&!G.GROUNDS[g].deep||G.GROUNDS[g]?.place&&G.ITEMS[G.GROUNDS[g].key]?.kind!=='floor'):((G.GROUNDS[g]?.place||id===G.objectId.lilypad&&G.GROUNDS[g]?.swim&&!G.GROUNDS[g].deep)&&
+        (id!==G.objectId.lilypad||G.GROUNDS[g]?.swim)&&
+        (id!==20||[3,4,5,G.groundId.coral_sand,G.groundId.snow].includes(g))&&
         (id!==G.objectId.rope_ladder||[G.groundId.rock_floor,G.groundId.cave_floor].includes(g))&&(!o.solid||!G.occupied(t.x,t.y))));
   };
   const place=G.place=(t,def)=>{
     if(!G.canPlace(t,def)){G.player.placeError=G.clock+.6;return;}
     const g=G.world.ground[t.i],id=G.objectId[def.place],floor=def.kind==='floor';
     if(floor){
-      if(g===1)G.world.bridges.add(t.i);
+      if(G.GROUNDS[g].swim){G.world.bridges.add(t.i);G.world.bridgeFrom.set(t.i,g);}
       G.world.ground[t.i]=G.groundId[def.floor];G.invalidateRooms();G.paintMapCell?.(t.i);
     }else{
       let data=id===20?{growAt:G.worldTime+180+Math.random()*120,growInto:def.growInto}:G.initialBuildingState(t,def,id);
@@ -130,11 +134,12 @@
     if(npc&&t.near){G.openResident(npc);return;}
     if(G.pillarInteract(t,def)||G.petInteract(t))return;
     if(G.player.boat){if(def)G.useItem(def);return;}
-    if(id===2){
+    if(id===2||id===G.objectId.snowberry){
       const state=G.world.objData.get(t.i);
       if(state?.ripeAt>G.worldTime){G.note('浆果还没成熟');return;}
       G.world.objData.set(t.i,{ripeAt:G.worldTime+120});
-      G.giveOrDrop(G.stack('berry',2));G.note('+2 浆果');G.sound('pickup');return;
+      const berry=id===2?'berry':'snowberry';
+      G.giveOrDrop(G.stack(berry,2));G.note('+2 '+G.ITEMS[berry].name);G.sound('pickup');return;
     }
     const merchant=G.eventNPC(t.x+.5,t.y+.5);
     if(merchant&&G.openMerchant(merchant))return;
@@ -160,7 +165,7 @@
     if(p.boat){p.mine=null;G.melee(t,true);return;}
     const boat=G.boatAt(t.x+.5,t.y+.5);
     if(boat&&G.recoverBoat(boat,dt))return;
-    if(G.catchFirefly(t)||G.farmInteract(t,held(),true)){p.mine=null;return;}
+    if(G.iceHole(t)||G.catchFirefly(t)||G.farmInteract(t,held(),true)){p.mine=null;return;}
     if(!G.useLandTool(t,dt)){
       if(harvest(t))mine(t,dt);
       else{p.mine=null;G.melee(t,true);}
@@ -209,6 +214,7 @@
   G.useItem=(def,confirmed=false)=>{
     const p=G.player;
     if(def.id==='bottle'){G.readBottle();return;}
+    if(def.kind==='potion'){G.usePotion(def);return;}
     if(def.kind==='upgrade'){
       const n=def.id==='star_heart'?10:5;
       p.maxHp=Math.min(55,p.maxHp+n);p.hp=Math.min(p.maxHp,p.hp+n);
@@ -228,7 +234,7 @@
       if(def.mana){p.maxMana||=20;p.mana=Math.min(p.maxMana,p.mana+def.mana);}
       if(def.cleanse)delete p.status[def.cleanse];
       if(def.buff){
-        if(p.foodBuff)delete p.status[p.foodBuff];
+        if(p.foodBuff&&p.foodBuff!==p.potionBuff)delete p.status[p.foodBuff];
         G.applyStatus(p,...def.buff);p.foodBuff=def.buff[0];
       }
       if(def.foodStatus){
@@ -257,7 +263,7 @@
     if(!p.hp&&G.hasAccessory('amber_charm')&&p.charmDay!==G.day){
       p.hp=1;p.charmDay=G.day;p.invUntil=G.clock+2;G.note('琥珀护符挡住了致命伤害');
     }else if(!periodic)p.invUntil=G.clock+.6;
-    p.flashUntil=G.clock+.15;p.bandage=null;p.windup=null;p.charge=null;
+    p.flashUntil=G.clock+.15;p.homeCast=null;p.bandage=null;p.windup=null;p.charge=null;
     G.shake={power:2,until:G.clock+.15};
     G.floatText?.(p.x,p.y,'−'+amount,'#ff686d');G.sound('hurt');
     if(source){
@@ -366,7 +372,7 @@
       p.comfort.next=G.worldTime+p.comfort.interval;changeHp(1);
     }
     if(p.bandage?.until<=G.clock){changeHp(p.bandage.heal);p.bandage=null;G.sound('pickup');}
-    p.foodDebt+=dt*G.difficultyRules().hunger/(p.walking?18:25);
+    p.foodDebt+=dt*G.difficultyRules().hunger*(p.heat>50?1.5:1)/(p.walking?18:25);
     if(p.foodDebt+1e-8>=1){p.foodDebt--;p.food=Math.max(0,p.food-1);}
     if(p.food>=16){
       p.regen+=dt;

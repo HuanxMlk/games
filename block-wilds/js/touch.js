@@ -54,7 +54,7 @@
   const actionLabels={tree:'砍树',tallgrass:'割草',pebbles:'捡石子',stone:'挖石头',
     coal_ore:'挖煤',iron_ore:'挖铁',gold_ore:'挖金',crystal_ore:'挖星晶',driftwood:'拾漂流木',
     flower:'采野花',wild_hive:'采蜂巢',wreck:'拆残骸',urn:'打陶罐',meteor:'挖陨星',ash_tree:'砍焦木',bottle:'捡漂流瓶'};
-  const itemLabels={food:'吃',heal:'包扎',place:'放下',floor:'放下',throwable:'投掷',upgrade:'使用',readable:'阅读',boat:'放船'};
+  const itemLabels={food:'吃',heal:'包扎',place:'放下',floor:'放下',throwable:'投掷',upgrade:'使用',readable:'阅读',boat:'放船',potion:'饮用'};
   const {bush,campfire,bedroll,bag}=G.objectId;
   const HOLD_MS=300;
   G.touchOrder=null;
@@ -113,7 +113,7 @@
   }
   const hostile=mob=>Boolean(mob&&G.MOBS[mob.key].damage);
   const canHoldPlace=def=>def?.kind==='place'||def?.kind==='floor';
-  const canHoldUse=def=>def?.kind==='food'||def?.kind==='heal'||def?.kind==='upgrade'||def?.kind==='readable';
+  const canHoldUse=def=>def?.kind==='food'||def?.kind==='heal'||def?.kind==='upgrade'||def?.kind==='readable'||def?.kind==='potion';
   const objectAt=t=>G.world.obj[t.i];
   const actionLabel=t=>{
     const farm=G.farmHint(t);
@@ -335,7 +335,7 @@
     const dx=(entity?.x??t.x+.5)-p.x,dy=(entity?.y??t.y+.5)-p.y;
     const distance=Math.hypot(dx,dy);
     const walkToPoint=order.kind==='walk'||order.kind==='pickup';
-    const reach=walkToPoint?.3:order.kind==='shot'?9.7:order.kind==='throw'?G.throwRange-.1:order.kind==='fish'?4.8:['boat','boatRecover'].includes(order.kind)?1.4:
+    const reach=walkToPoint?(G.world.ground[G.index(p.x|0,p.y|0)]===G.groundId.ice?.8:.3):order.kind==='shot'?9.7:order.kind==='throw'?G.throwRange-.1:order.kind==='fish'?4.8:['boat','boatRecover'].includes(order.kind)?1.4:
       (t.mob?G.meleeReach():REACH)-.3;
     return {x:dx/(distance||1),y:dy/(distance||1),moving:distance>reach};
   }

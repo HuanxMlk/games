@@ -1,6 +1,7 @@
 (() => {
   const o=G.objectId,g=G.groundId,types=G.ANIMALS;
   G.animalHint=(mob,def=G.heldItem())=>{
+    if(mob?.key==='glimfox'&&def?.id==='glowcap')return '喂食';
     const species=types[mob?.key];
     if(!species||!def)return '';
     if(species.food.includes(def.id))return '喂食';
@@ -18,6 +19,7 @@
   }
   G.animalInteract=(a,def=G.heldItem())=>{
     if(!a||G.dist(a,G.player)>2.2)return false;
+    if(G.tameFox(a,def))return true;
     const action=G.animalHint(a,def);
     if(action==='剪毛'){
       if((a.woolAt??0)>G.worldTime){G.note('羊毛还没长回来');return true;}

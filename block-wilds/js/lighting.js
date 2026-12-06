@@ -33,6 +33,10 @@
       if(bucket)for(const l of bucket.values())if(l.x>=x0&&l.x<=x1&&l.y>=y0&&l.y<=y1)visit(l);
     }
   }
+  const fogRadius=l=>{
+    if(G.currentRegion!=='marsh')return l.r;
+    return G.mobs.some(m=>m.key==='marsh_wisp'&&G.dist(m,l)<4)?l.r*.5:l.r;
+  };
   function heldLight(){
     const p=G.player,key=['torch','lantern','firefly_jar'].includes(p.equip.off?.id)?p.equip.off.id:p.inv[p.selected]?.id;
     if(G.dead||!(key==='torch'||key==='lantern'||key==='firefly_jar'))return null;
@@ -41,9 +45,10 @@
   const shipLight=()=>G.player.boat?.type==='sailboat'?{x:G.player.x,y:G.player.y,r:3}:null;
   G.lightAt=(x,y)=>{
     let value=0;
-    const check=l=>{value=Math.max(value,1-Math.hypot(x-l.x,y-l.y)/l.r);};
+    const check=l=>{value=Math.max(value,1-Math.hypot(x-l.x,y-l.y)/fogRadius(l));};
     nearby(x-8,y-8,x+8,y+8,check);
     const held=heldLight(),ship=shipLight();if(held)check(held);if(ship)check(ship);
+    for(const pet of G.pets)if(pet.key==='fox'&&pet.region===G.currentRegion&&pet.hp>0)check({...pet,r:3});
     return value;
   };
   G.darkness=(time=G.time)=>G.currentRegion==='cavern'?.97:G.maxDarkness()*(time<360?0:time<390?(time-360)/30:time<570?1:(600-time)/30);
@@ -73,9 +78,11 @@
     nearby(left/tile-9,top/tile-9,(left+width)/tile+9,(top+height)/tile+9,l=>visible.push(l));
     if(!G.titleMode&&!G.dead){
       const held=heldLight(),ship=shipLight();if(held)visible.push(held);if(ship)visible.push(ship);
+      for(const pet of G.pets)if(pet.key==='fox'&&pet.region===G.currentRegion&&pet.hp>0)
+        visible.push({...pet,r:3,color:[160,243,144]});
       circle(mc,G.player.x*tile-left,G.player.y*tile-top,1.6*tile,'#ffffff80');
     }
-    const shimmer=l=>l.r*(l.flicker?1+Math.sin(G.visualTime*12+l.phase)*.05:1)*tile;
+    const shimmer=l=>fogRadius(l)*(l.flicker?1+Math.sin(G.visualTime*12+l.phase)*.05:1)*tile;
     if(visible.length>64){
       const x=(left+width/2)/tile,y=(top+height/2)/tile;
       visible.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));visible.length=64;
@@ -87,7 +94,7 @@
       'rgba('+(l.color??(l.cold?[120,200,255]:[255,150,60])).join(',')+','+dark*.20+')');
     ctx.globalCompositeOperation='source-over';
     if(G.hasAccessory('glow_pendant'))circle(ctx,G.player.x*tile-left,G.player.y*tile-top,3*tile,'#8fffbd2b');
-    if(G.hasStatus(G.player,'dark')){
+    if(G.hasStatus(G.player,'dark')||G.activeBoss?.key==='mushroom_mother'&&G.activeBoss.hp/G.activeBoss.maxHp<.5){
       const x=G.player.x*tile-left,y=G.player.y*tile-top;
       const shade=ctx.createRadialGradient(x,y,2*tile,x,y,5*tile);
       shade.addColorStop(0,'transparent');shade.addColorStop(1,'#110c23ed');

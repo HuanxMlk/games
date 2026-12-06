@@ -40,7 +40,7 @@
     }
   };
   G.newObjectFrames=o=>({
-    flower:4,pot:5,easel:6,bed:4,banner:4,lamp:o.key==='color_lamp'?4:1,
+    flower:4,snowberry:2,pot:5,easel:6,bed:4,banner:4,lamp:o.key==='color_lamp'?4:1,
     fence:o.door?2:1,door:2,pillar:2,altar:2,apiary:2
   })[o.shape]??1;
   G.drawNewObject=(o,f,r,oval)=>{
@@ -165,6 +165,19 @@
         r('#684a4e',6,2,4,10);r(c,3,3,8,3);r(c,7,0,2,14);r(c,3,9,5,2);r(c,9,11,5,2);break;
       case 'egg':
         oval('#786d82',8,9,4,5);oval(c,8,8,3,5);r('#e9dce8',7,5,2,2);break;
+      case 'lilypad':
+        oval('#335d52',8,9,6,3);oval(c,8,8,6,3);r('#5f8d6e',8,8,4);r('#f4b4d3',5,6,2,2);break;
+      case 'pine':
+        r('#674c47',7,10,3,6);
+        for(let n=0;n<3;n++){
+          const y=2+n*4,radius=3+n;
+          for(let b=0;b<4;b++)r(b<2?'#deedf6':c,8-radius*b/3,y+b,radius*b*2/3+2);
+        }break;
+      case 'snowberry':
+        oval('#486767',8,10,6,4);oval('#bdd9e5',7,8,5,3);
+        if(!f){r(c,5,6,2,2);r('#c696bb',10,7,2,2);r(c,8,10,2,2);}break;
+      case 'ice_hole':
+        oval('#79b9dd',8,8,7,6);oval('#456c91',8,8,5,4);r('#9fd2f0',4,8,4);break;
       case 'ash_tree':
         r('#332f3a',6,4,4,12);r(c,7,4,2,10);r('#4e464e',3,3,4,2);r('#4e464e',9,2,5,2);
         r('#9f6654',8,8);break;

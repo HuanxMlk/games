@@ -120,8 +120,14 @@
   };
   G.residentSpecial=(key,state)=>{
     if(key==='yue'&&G.world.rubble?.every(i=>G.world.obj[i]!==o.rubble))state.rescued=true;
+    if(key==='tai'&&!state.rescued){
+      if(G.count('mushroom_soup')){G.remove('mushroom_soup',1);state.rescued=true;}
+      else if(!state.ingredientGift){state.ingredientGift=true;G.giveOrDrop(G.stack('mushroom',3));G.giveOrDrop(G.stack('cookpot'));}
+    }
   };
   G.residentExtraReward=key=>{
+    if(key==='tai'){G.giveOrDrop(G.stack('alchemy'));return;}
+    if(key==='rin'){G.giveOrDrop(G.stack('chart_ash'));G.giveOrDrop(G.stack('potion_fire',2));return;}
     if(key!=='yue')return;
     for(const id of ['anvil','chart_marsh','chart_frost'])G.giveOrDrop(G.stack(id));
   };

@@ -132,6 +132,10 @@
     o('#756e87',8,9,6,4);o('#a99caa',8,8,5,3);r('#605376',3,11,10,3);
     r('#9cc884',8,4,1,3);r('#c093dd',6,3,5,2);r('#f2e9be',11,9,2);
   });
+  put('pet:fox',(r,o)=>{
+    o('#536b95',8,9,6,3);o('#7686b5',11,6,4,3);r('#718eb3',10,3,2,4);r('#fce3a4',2,7,3,3);
+    r('#d6f0b0',1,6,3,2);r('#f3ebca',13,6);
+  });
   for(const key of Object.keys(G.MOBS))for(let f=0;f<3;f++)put(key+':'+f,(r,o)=>{
     if(['sidecrab','coral_king'].includes(key)){
       o('#a85456',8,10,6,4);o('#ed9b7b',8,8,6,4);
@@ -161,6 +165,21 @@
       r('#637684bb',4,5,8,10);o('#8ea39b',8,6,4,4);r('#788b8c',3,3,10,3);r('#dfbb72',11,9,3,4);
       r('#eee09c',12,10,1,2);r('#dce1be',6,7,2,1);
     }
+    if(['sporeling','mushroom_mother','false_cap'].includes(key)){
+      r('#bdacb7',6,8,5,7);o('#9b849e',8,7,7,5);o('#ddc7c7',8,5,7,4);
+      r('#eddfd7',4,4,3,2);r('#a48ba6',10,4,2,2);
+      if(key==='mushroom_mother'){r('#fdcc8d',5,9,2,2);r('#f3cf99',10,9,2,2);}
+    }
+    if(key==='mudhopper'){o('#617958',8,10,7,4);o('#91a568',8,8,6,4);r('#dadca3',5,4,2,2);r('#dadca3',10,4,2,2);}
+    if(key==='marsh_wisp'){o('#479ca2',8,8-f,6,4);o('#7ddfca',8,8-f,4,4);r('#e2ffdd',8,5-f,1,3);}
+    if(key==='whipvine'){r('#63866a',7,6,2,10);r('#a7a868',3,9,10,2);o('#a176a1',8,6,5,4);r('#f7ca8e',7,6,3,1);}
+    if(key==='glimfox'){o('#687eb4',8,9,6,3);o('#8393be',12,6,3,3);r('#ecf7ab',1,7,4,3);r('#fbebad',13,6);}
+    if(['frost_hyena','frost_fang'].includes(key)){
+      o('#a8bdcf',7,9,7,3);o('#e3edf0',8,8,6,4);r('#879abf',3,5,8,2);
+      r('#e0eff6',11,4,4,7);r('#354157',13,6,2);r('#b2e6ff',14,10,1,3);r('#bce1f2',4,11,2,4);r('#bce1f2',10,11,2,4);
+    }
+    if(key==='ice_wisp'){o('#79b2da',8,8,5,5);o('#aadeff',8,7,4,4);r('#eefbff',8,4,2,5);}
+    if(key==='snowroller'||key==='frost_blob'){o('#83b4dc',8,9,7,5);o('#dcebf6',8,8,6,4+f%2);r('#486080',5,7,2,2);r('#486080',10,7,2,2);}
     if(key==='sentinel'){r('#566076',3,5,10,9);r('#9aa5b9',5,1,6,6);r('#a2acc0',1,6+f%2,4,6);r('#9ba7be',11,6,4,6);r('#91e4ef',7,7,2,4);}
     if(key==='gold_bun'){o('#aa7544',8,10,6,4);o('#f9d17b',8,8-f%2,5,4);r('#ffe69b',3,4,4,3);r('#ffe69b',10,4,4,3);r('#624153',6,8);r('#624153',10,8);}
     if(key==='crimson_walker'){
@@ -217,6 +236,9 @@
       if(def.id==='log'||def.id==='plank'){r('#604132',2,5,12,8);r(c,3,4,10,7);r('#e1b47e',3,5,7);r('#92623f',5,8,8);return;}
       if(def.id==='fiber'||def.id==='stick'){for(let j=0;j<9;j++){r(c,3+j,12-j,2);r(c,5+j,13-j);}return;}
       if(def.id==='crystal'||def.id==='eye_shard'){o('#565893',8,8,4,6);o(c,8,7,3,5);r('#fff',7,4,1,4);return;}
+      if(def.kind==='potion'||def.kind==='throwable'&&def.id!=='bomb'){
+        o('#58647c',8,10,5,4);o(c,8,9,4,4);r('#ccd0db',6,4,4,2);r('#eddbd2',6,3,4,1);r('#ffffff96',6,7,1,3);return;
+      }
       if(def.water){r('#536c86',3,6,8,7);r(c,4,6,6,6);r(c,10,8,2,2);r(c,12,5,2,3);r('#c5def6',6,3,3,3);return;}
       if(def.fish){o(c,8,8,5,3);r(c,1,6,3,5);r('#faf1d9',11,7,2,2);r('#2c3345',12,7);return;}
       if(def.kind==='shield'){o('#453b52',8,8,6,7);o(c,8,8,5,6);r('#fff4cd',7,6,2,4);return;}

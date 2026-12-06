@@ -13,7 +13,17 @@
     for(let i=G.effects.length-1;i>=0;i--){
       const e=G.effects[i],def=themes[e.key];
       if(e.until<=G.clock){G.effects.splice(i,1);continue;}
-      if(e.at>G.clock||G.dist(e,p)>e.r||G.rollInvulnerable())continue;
+      if(e.at>G.clock)continue;
+      if(e.source?.ours){
+        e.at=G.clock+def.interval;
+        for(const m of G.mobs.slice())if(G.dist(e,m)<=e.r){
+          if(def.damage)G.attackMob(m,def.damage,{elem:'fire',knockback:0,quiet:true});
+          if(def.status&&m.hp>0)G.applyStatus(m,...def.status);
+        }
+        continue;
+      }
+      if(G.dist(e,p)>e.r||G.rollInvulnerable())continue;
+      if(e.key==='poison'&&G.lightAt(p.x,p.y)>.85){G.effects.splice(i,1);continue;}
       e.at=G.clock+def.interval;
       if(def.damage)G.damagePlayer(def.damage,e.source,{periodic:true});
       if(def.status)G.applyStatus(p,...def.status);

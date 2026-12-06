@@ -42,7 +42,7 @@
     if(!id)return;
     const z=view.zoom,o=G.OBJECTS[id], state=G.world.objData.get(i), age=G.visualTime,W=G.world.w;
     let f=0;
-    if(id===2)f=+(state?.ripeAt>G.worldTime);
+    if(id===2||id===G.objectId.snowberry)f=+(state?.ripeAt>G.worldTime);
     if(id===3)f=(Math.floor(age*3)+i)%2;
     if(id===9||id===13||id===14)f=(Math.floor(age*8)+i)%3;
     if(o.shape==='easel')f=state?.p??0;
@@ -172,6 +172,9 @@
     if(e.key==='gloomblob')offset=Math.sin(G.clamp((G.clock-e.hopAt)/.35,0,1)*Math.PI)*8;
     if(e.key==='rockshell')f=e.shellUntil>G.clock?2:f%2;
     if(e.underground){ctx.fillStyle='#af8d70';ctx.fillRect(x-4,y+2,8,3);return;}
+    if(e.key==='marsh_wisp'&&!(e.visibleUntil>G.clock)){
+      ctx.globalAlpha=.4;sprite(e.key+':'+f,x-tile*.31,y-tile*.46,.62);ctx.globalAlpha=1;return;
+    }
     const scale=e.boss?(e.mode==='sleep'?1.48:2):e.grownAt?.6:1;
     sprite(e.key+':'+f,x-tile*scale/2,y-tile*.65*scale-offset,scale);
     if(e.tame){ctx.fillStyle='#94ea92';ctx.fillRect(x-3,y+2,6,3);}
@@ -309,7 +312,7 @@
       touchOutline(G.touchActionTarget,false);
       touchOutline(G.touchOrder?.target,true);
     }
-    G.drawDefenses(ctx);G.drawEvents(ctx);G.drawWeather(ctx);G.drawBossExtras(ctx);G.drawFishing(ctx);G.drawHud?.(ctx,dt);
+    G.drawDefenses(ctx);G.drawEvents(ctx);G.drawWeather(ctx);if(!G.titleMode)G.drawClimate(ctx);G.drawBossExtras(ctx);G.drawFishing(ctx);G.drawHud?.(ctx,dt);
     G.drawQuestArrow(ctx);G.drawVoyage(ctx);
   };
 })();

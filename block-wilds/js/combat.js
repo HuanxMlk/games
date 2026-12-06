@@ -82,6 +82,7 @@
     const p=G.player;
     let reduction=G.hasStatus(p,'toughness')?G.statusData.toughness.armor:0;
     if(G.hasStatus(p,'armor_break'))amount*=1.3;
+    if(G.hasStatus(p,'iron_skin'))reduction+=G.statusData.iron_skin.armor;
     if(G.hasStatus(p,'feast'))reduction+=.10;
     for(const slot of ['head','body']){
       const s=p.equip[slot],def=G.ITEMS[s?.id];
@@ -110,6 +111,7 @@
       if(def?.rollBoost&&p.lastRollAt+.35>G.clock)damage*=def.rollBoost;
       if(def?.nightBoost&&G.isNight())damage*=def.nightBoost;
       if(G.hasStatus(p,'strength'))damage*=G.statusData.strength.attack;
+      if(G.hasStatus(p,'power'))damage*=G.statusData.power.attack;
       if(G.hasStatus(p,'feast'))damage*=1.1;
       if(p.equip.head?.id==='tide_crown')damage*=1.1;
       if(crit)damage*=1.75;
@@ -137,7 +139,7 @@
     const [x,y]=G.combatDirection(point.x,point.y);
     G.faceDirection(x,y);
     const rule=attackRules[type]??attackRules.default;
-    p.attackAt=G.clock+rule.cooldown/Math.max(.3,G.statusMove(p));p.swingAt=G.clock;
+    p.attackAt=G.clock+rule.cooldown/Math.max(.3,G.statusMove(p)*(p.heat>=100?.8:1));p.swingAt=G.clock;
     if(type==='hammer'){
       p.windup={until:G.clock+.25,item:def.id,x,y,target:t.mob};
       G.sound('windup');
@@ -153,7 +155,7 @@
     G.cancelTouchGestures?.();G.stopFishing();
     p.roll={until:G.clock+.35,x:x/len,y:y/len,trail:[]};
     p.lastRollAt=G.clock;p.rollAt=G.clock+.8;p.guarding=false;
-    p.mine=p.bandage=p.windup=p.charge=p.seated=null;
+    p.mine=p.homeCast=p.bandage=p.windup=p.charge=p.seated=null;
     G.sound('roll');G.burst(p.x,p.y,'#d1be9d',6);
     return true;
   };
@@ -178,7 +180,7 @@
     if(p.maxMana){
       const bright=G.darkness()<.2||G.lightAt(p.x,p.y)>=.5,rate=bright?1:.25;
       const max=G.armorSet()==='star'?p.maxMana+10:p.maxMana;
-      p.mana=Math.min(max,p.mana+dt*rate*Math.min(6,(G.hasStatus(p,'mana')?3:1)*(G.weather.key==='aurora'?3:1)));
+      p.mana=Math.min(max,p.mana+dt*rate*Math.min(6,((G.hasStatus(p,'mana')||G.hasStatus(p,'spirit'))?3:1)*(G.weather.key==='aurora'?3:1)));
     }
     return false;
   };

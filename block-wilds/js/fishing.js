@@ -6,7 +6,7 @@
   };
   const waterKey=t=>G.GROUNDS[G.world.ground[t.i]]?.key;
   G.fishingWater=(t,def=G.heldItem())=>t.inside&&def?.rod&&(
-    ['deep_water','water','swamp_water','cave_water'].includes(waterKey(t))||
+    ['deep_water','water','marsh_water','cave_water'].includes(waterKey(t))||
     G.world.obj[t.i]===G.objectId.ice_hole&&G.objectId.ice_hole!=null||
     waterKey(t)==='lava'&&def.id==='star_rod');
   const conditions={
@@ -20,7 +20,7 @@
       (G.litPillarCount?.()??0)>=3&&!G.player.stats.fish?.abyss_shade
   };
   function pickLoot(state){
-    const roll=Math.random(),lucky=G.hasAccessory('lucky_shell'),threshold=lucky?.06:.03;
+    const roll=Math.random(),lucky=G.hasAccessory('lucky_shell')||G.hasStatus(G.player,'fortune'),threshold=lucky?.06:.03;
     if(roll<threshold)return {item:weighted(G.fishingTreasure),difficulty:1,treasure:true};
     if(roll<threshold+.12)return {item:weighted(G.fishingJunk),difficulty:1};
     const pool=Object.values(G.FISH).filter(def=>{

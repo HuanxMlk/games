@@ -49,7 +49,7 @@
       for(const extra of angles){
         const a=base+extra;
         article({ours:true,x:p.x,y:p.y,vx:Math.cos(a)*w.speed,vy:Math.sin(a)*w.speed,
-          damage:Math.max(1,Math.round((w.damage+(ammo?.damage??0))*(force>=1?1:.5))),
+          damage:Math.max(1,Math.round((w.damage+(ammo?.damage??0))*(w.mp&&G.hasStatus(p,'spirit')?1.2:1)*(force>=1?1:.5))),
           range:w.range*(force>=1?1:.6),ammo:ammo?.arrow?ammo.id:null,pierce:ammo?.pierce??1,
           elem:ammo?.elem??w.elem,color:ammo?.color??def.color,inflict:ammo?.inflict??w.inflict,
           homing:w.homing,split:w.split,blast:w.blast,bullet:w.mp?'magic':w.ammo==='stone'?'stone':'arrow'});
@@ -190,7 +190,7 @@
         s.x+=s.vx*dt;s.y+=s.vy*dt;s.enemyShot=true;
         if(s.age>=(s.expires??3)||G.blocked(Math.floor(s.x),Math.floor(s.y),'fly'))G.projectiles.splice(i,1);
         else if(G.dist(s,G.player)<.43){
-          G.damagePlayer(s.damage??3,s);
+          if(G.damagePlayer(s.damage??3,s)&&s.inflict)G.applyStatus(G.player,...s.inflict);
           if(!s.ours)G.projectiles.splice(i,1);
         }
       }

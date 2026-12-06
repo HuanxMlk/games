@@ -53,9 +53,9 @@
   const validCell=(i,size)=>Number.isInteger(i)&&i>=0&&i<size;
   function packRegion(w,drops){
     return {w:w.w,h:w.h,seed:w.seed,spawn:w.spawn,ground:encode(w.ground),obj:encode(w.obj),
-      explored:encode(w.explored),bridges:[...w.bridges],objData:Object.fromEntries(w.objData),
+      explored:encode(w.explored),bridges:[...w.bridges],bridgeFrom:[...w.bridgeFrom],objData:Object.fromEntries(w.objData),
       drops:drops.map(d=>[...packed(d.stack),d.x,d.y,d.expiresAt,!!d.mobDrop,!!d.laid,!!d.persistent]),
-      boats:w.boats,animals:w.animals,lastVisit:w.lastVisit,lastSail:w.lastSail,structures:w.structures,ratNight:w.ratNight,dock:w.dock,arena:w.arena,rubble:w.rubble};
+      boats:w.boats,animals:w.animals,lastVisit:w.lastVisit,lastSail:w.lastSail,structures:w.structures,ratNight:w.ratNight,dock:w.dock,arena:w.arena,rubble:w.rubble,springs:w.springs,vines:w.vines,vineDead:w.vineDead};
   }
   function unpackRegion(id,s,time){
     const def=G.REGIONS[id],{w,h}=def;
@@ -64,11 +64,16 @@
     const world={w,h,seed:number(s.seed),spawn:s.spawn,
       ground:decode(s.ground,G.GROUNDS,size),obj:decode(s.obj,G.OBJECTS,size),
       ...G.regionState(w,h),lastVisit:G.clamp(number(s.lastVisit,time),0,time),
-      lastSail:validPoint(s.lastSail,def)?s.lastSail:null,structures:s.structures,ratNight:s.ratNight,dock:s.dock,arena:s.arena,rubble:s.rubble};
+      lastSail:validPoint(s.lastSail,def)?s.lastSail:null,structures:s.structures,ratNight:s.ratNight,dock:s.dock,arena:s.arena,rubble:s.rubble,springs:s.springs,vines:s.vines,vineDead:s.vineDead};
     if(s.explored!=null)world.explored=decode(s.explored,[0,1],size);
     for(const i of array(s.bridges)){
       if(!validCell(i,size))throw Error('桥梁数据无效');
       world.bridges.add(i);
+    }
+    for(const entry of array(s.bridgeFrom)){
+      if(!Array.isArray(entry))continue;
+      const [i,ground]=entry;
+      if(world.bridges.has(i)&&G.GROUNDS[ground]?.swim)world.bridgeFrom.set(i,ground);
     }
     for(const [key,value] of Object.entries(record(s.objData))){
       const i=Number(key);
@@ -110,7 +115,7 @@
       stats:{...record(p.stats),playTime:number(p.stats?.playTime),deaths:number(p.stats?.deaths)},
       placed:new Set(array(p.placed)),crafted:new Set(array(p.crafted)),collected:record(p.collected),
       distance:number(p.distance),foodDebt:number(p.foodDebt),selected:(p.hotbarRow===1?9:0)+G.clamp(number(p.selected)|0,0,17)%9,
-      hotbarRow:p.hotbarRow===1?1:0,comfort:p.comfort,charmDay:p.charmDay,foodBuff:p.foodBuff,status:G.loadStatuses(array(p.buffs),worldTime),pet:p.pet??null};
+      hotbarRow:p.hotbarRow===1?1:0,comfort:p.comfort,charmDay:p.charmDay,foodBuff:p.foodBuff,potionBuff:p.potionBuff,potionAt:p.potionAt,status:G.loadStatuses(array(p.buffs),worldTime),pet:p.pet??null};
     return {regions,player,worldTime};
   }
   function readIndex(){
@@ -182,7 +187,7 @@
         heat:p.heat,coins:p.coins,boat:p.boat?.id,respawn:p.respawn,inv:inv.map(packed),
         equip:Object.fromEntries(Object.entries(p.equip).map(([id,item])=>[id,packed(item)])),hotbarRow:p.hotbarRow,
         seen:[...p.seen],tutorial:p.tutorial,stats:p.stats,placed:[...p.placed],crafted:[...p.crafted],
-        collected:p.collected,distance:p.distance,selected:p.selected,foodDebt:p.foodDebt,comfort:p.comfort,charmDay:p.charmDay,foodBuff:p.foodBuff,buffs:G.storeStatuses(p),pet:p.pet},
+        collected:p.collected,distance:p.distance,selected:p.selected,foodDebt:p.foodDebt,comfort:p.comfort,charmDay:p.charmDay,foodBuff:p.foodBuff,potionBuff:p.potionBuff,potionAt:p.potionAt,buffs:G.storeStatuses(p),pet:p.pet},
       ...G.extraSave?.()
     };
   }

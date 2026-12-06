@@ -64,7 +64,7 @@
     m.warning={kind:strike.shape,x,y,angle,radius:strike.radius,arc:strike.arc,width:strike.width,length:strike.length,
       duration:strike.windup,until:G.clock+strike.windup};
     m.attackId=strike.key;m.mode='windup';m.next=m.warning.until;
-    if(strike.key==='burrow')m.underground=true;
+    if(strike.key==='burrow'||strike.key==='hide_mist')m.underground=true;
     G.sound('windup');
   }
   function hit(m,damage,x=m.x,y=m.y){
@@ -87,9 +87,11 @@
     const w=m.warning;
     m.warning=null;
     m.cd[a.key]=G.clock+a.cooldown;m.recent=[...m.recent.slice(-1),a.key];
-    if(G.wormAttack(m,a,w,hit,recover))return;
+    if(G.wormAttack(m,a,w,hit,recover)||G.bossFrontierAttack(m,a,w,hit,recover))return;
     if(a.key==='charge'){
-      m.mode='action';m.action={angle:w.angle,until:G.clock+a.length/a.speed,didHit:false,remaining:phase(m)?1:0};
+      const extra=m.key==='frost_fang'&&G.world.ground[G.index(m.x|0,m.y|0)]===G.groundId.ice?2:0;
+      const repeating=m.remainingCharges??(a.repeat??1)-1+phase(m);
+      m.mode='action';m.action={angle:w.angle,until:G.clock+(a.length+extra)/a.speed,didHit:false,remaining:repeating};
     }else if(a.key==='claw'){
       damageFan(m,a,w);
       m.mode='action';m.action={...w,until:G.clock+.65};
@@ -117,8 +119,8 @@
       const stopped=Math.hypot(m.x-x,m.y-y)<a.speed*dt*.4;
       if(stopped||state.until<=G.clock){
         if(state.remaining){
-          warning(m,a);m.extraCharge=true;
-        }else{m.stuckUntil=G.clock+2;recover(m,2);}
+          m.remainingCharges=state.remaining-1;warning(m,a);
+        }else{delete m.remainingCharges;m.stuckUntil=G.clock+2;recover(m,2);}
       }
     }else if(a.key==='claw'){
       if(state.until<=G.clock){damageFan(m,a,state);recover(m,.8);}
@@ -130,7 +132,7 @@
   }
   G.bossBehavior=(m,dt)=>{
     if(m.mode==='sleep')return;
-    const def=data[m.key];
+    const def=data[m.key];G.bossFrontierPhase(m);
     if(m.key==='worm_king'&&phase(m)&&!m.summoned){
       m.summoned=true;G.spawnNear('burrow_worm',5);G.spawnNear('burrow_worm',6);
     }
@@ -138,7 +140,6 @@
     if(m.mode==='windup'){
       if(G.clock>=m.next){
         finishWindup(m,a);
-        if(m.extraCharge&&m.action){m.action.remaining=0;m.extraCharge=false;}
       }
       return;
     }

@@ -28,7 +28,7 @@
   function update(dt){
     G.clock+=dt;G.worldTime+=dt;
     if(!G.dead)G.tickStatuses(G.player);
-    G.questCheck();G.updateResidents();G.updatePets(dt);G.updateFields();G.checkArena();G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
+    G.questCheck();G.updateResidents();G.updatePets(dt);G.updateFields();G.temperatureStep();G.finishHomeCast();G.checkArena();G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
     G.tickWorld();G.lifeStep(dt);G.weatherStep();G.eventStep();G.updateDefenses();G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
   }
   if(new URLSearchParams(location.search).get('debug')==='1'){
@@ -61,7 +61,7 @@
       giveSet(name){
         const kits={starter:['wood_axe','wood_pick','wood_sword',['torch',10]],iron:['iron_pick','iron_sword','iron_shield','iron_helmet','iron_armor'],
           crystal:['crystal_pick','crystal_sword','star_staff'],bosskit:['iron_shield','crystal_sword','crystal_spear','wood_bow',['wood_arrow',40],['heal_potion',5]],
-          farm:['wood_hoe','wood_can',['wheat_seed',20],['carrot',10],'cookpot','beehive','rain_barrel','compost','shears'],fish:['wood_rod','iron_rod','angler_glove'],
+          potions:['potion_heal','potion_warm','potion_fire','antidote','frost_flask','poison_flask'],farm:['wood_hoe','wood_can',['wheat_seed',20],['carrot',10],'cookpot','beehive','rain_barrel','compost','shears'],fish:['wood_rod','iron_rod','angler_glove'],
           build:[['wood_wall',30],['wood_floor',30],'door','bed','big_chest'],star:['star_sword','star_shield','star_helmet','star_armor']};
         for(const item of kits[name]??[])Array.isArray(item)?this.give(...item):this.give(item);
       },

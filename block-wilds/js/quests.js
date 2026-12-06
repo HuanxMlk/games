@@ -28,7 +28,10 @@
     9:()=>G.player.stats.fishCount>0,
     10:()=>G.quest.bosses.coral_king,
     11:()=>G.quest.pillars.includes('core_tide'),
-    12:()=>G.quest.visited.includes('cavern'),13:()=>G.npcData.yue.met,14:()=>G.quest.bosses.worm_king
+    12:()=>G.quest.visited.includes('cavern'),13:()=>G.npcData.yue.met,14:()=>G.quest.bosses.worm_king,
+    15:()=>G.count('sailboat')||Object.values(G.regions).some(w=>w.boats.some(b=>b.type==='sailboat')),
+    16:()=>G.npcData.tai.met,17:()=>G.quest.bosses.mushroom_mother,
+    18:()=>G.npcData.rin.met,19:()=>G.quest.bosses.frost_fang
   };
   const reward={
     5:()=>G.giveOrDrop(G.stack('chart_reef')),

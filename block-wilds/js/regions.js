@@ -7,7 +7,7 @@
     ash:{name:'烬火岛',w:128,h:128,gen:'ash',music:'ash',chart:'chart_ash',dist:3},
     cavern:{name:'幽深矿洞',w:192,h:192,gen:'cavern',music:'cavern',chart:null,under:'main'}
   };
-  G.regionState=(w,h)=>({explored:new Uint8Array(w*h),bridges:new Set(),objData:new Map(),
+  G.regionState=(w,h)=>({explored:new Uint8Array(w*h),bridges:new Set(),bridgeFrom:new Map(),objData:new Map(),
     drops:[],boats:[],animals:[],lastVisit:0,lastSail:null});
   G.regionGenerators={};
   const fade=document.querySelector('#region-fade');

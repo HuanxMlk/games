@@ -1,6 +1,6 @@
 (() => {
   const o=G.objectId;
-  G.PETS={shell:{name:'小石壳',hp:40,food:'mushroom'}};
+  G.PETS={shell:{name:'小石壳',hp:40,food:'mushroom'},fox:{name:'萤狐',hp:20,food:'glowcap'}};
   G.resetPets=()=>{G.pets=[];G.petTickAt=0;};
   G.petNear=(x,y)=>G.pets.find(p=>p.region===G.currentRegion&&Math.hypot(p.x-x,p.y-y)<=.66);
   G.petInteract=t=>{
@@ -56,7 +56,14 @@
         if(d>9){pet.x=p.x;pet.y=p.y;}
         else if(d>2)G.move(pet,(p.x-pet.x)*dt*3/d,(p.y-pet.y)*dt*3/d,.21,'player');
       }
-      assist(pet);
+      if(pet.key==='fox'){
+        for(let i=G.drops.length-1;i>=0;i--){
+          const drop=G.drops[i];
+          if(drop.age<.3||G.dist(pet,drop)>5)continue;
+          const left=G.acquire(drop.stack,{countCollected:true});
+          if(!left)G.drops.splice(i,1);else drop.stack.count=left;
+        }
+      }else assist(pet);
     }
   };
   G.petTaunt=(m,dt,move)=>{

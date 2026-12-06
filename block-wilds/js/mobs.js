@@ -116,6 +116,9 @@
   }
   function behavior(m,d,dt){
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y;
+    if(!m.story&&G.hasStatus(p,'stealth')&&d>7&&def.damage){
+      const [x,y]=wander(m);move(m,x,y,def.speed*.5,dt);return;
+    }
     if(m.boss){G.bossBehavior(m,dt);G.wormParts(m,dt);return;}
     if(G.petTaunt(m,dt,move)||G.cavernBehavior(m,dt,move,path,wander))return;
     if(m.key==='sentinel'){
@@ -177,7 +180,7 @@
     }
   }
   function death(m,drop){
-    G.eventMobDefeat(m,drop);
+    G.frontierDefeat(m);G.eventMobDefeat(m,drop);
     if(drop){
       const luck=(G.hasAccessory('lucky_shell')?.2:0)+(G.hasStatus(G.player,'luck')?.25:0);
       const rolls=G.bloodMoon&&G.MOBS[m.key].damage?2:1;
@@ -193,6 +196,8 @@
     }
     if(!m||m.tame||m.hp<=0||m.underground)return 0;
     const def=G.MOBS[m.key];
+    if(m.key==='marsh_wisp'&&!(m.visibleUntil>G.clock)&&G.lightAt(m.x,m.y)<.6)return 0;
+    if(def.neutral||m.key==='frost_hyena')m.angered=true;
     amount=G.bossDamage(m,amount);if(amount<=0)return 0;
     if(m.puffed)amount*=.5;
     amount*=m.elem?.[elem]??def.elem?.[elem]??1;

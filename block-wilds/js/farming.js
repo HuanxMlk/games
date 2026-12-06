@@ -9,7 +9,7 @@
   const stage=(state,def=baseCrop(state))=>!def?0:Math.min(3,Math.floor((state.stageDays||0)/def.days*3));
   G.cropStage=stage;
   const canWaterCell=t=>t.inside&&tillable(groundAt(t));
-  const canFill=t=>t.inside&&(objectAt(t)===o.rain_barrel||['deep_water','water','swamp_water'].includes(G.GROUNDS[groundAt(t)]?.key));
+  const canFill=t=>t.inside&&(objectAt(t)===o.rain_barrel||['deep_water','water','marsh_water'].includes(G.GROUNDS[groundAt(t)]?.key));
   G.farmHint=(t,def=G.heldItem())=>{
     if(!t.inside)return '';
     const obj=objectAt(t),ground=groundAt(t),state=stateAt(t);
@@ -52,6 +52,7 @@
     for(const [i,state] of world.objData){
       if(!tillable(world.ground[i]))continue;
       const def=baseCrop(state);
+      if(def&&state.wild)continue;
       if(def){
         const multiplier=canGrow(world,i,region,def);
         state.stageDays??=0;
@@ -102,7 +103,7 @@
   }
   function harvest(t,state,def){
     const drops=state.wilted?[['fiber',1]]:[[state.crop,...def.count]];
-    if(!state.wilted&&def.seed!==state.crop&&!def.repeat)drops.push([def.seed,1,def.starLight?1:2]);
+    if(!state.wilted&&def.seed!==state.crop&&!def.repeat)drops.push(state.wild?[def.seed,3]:[def.seed,1,def.starLight?1:2]);
     G.rollDrops(drops,t.x+.5,t.y+.5,{force:.8});
     G.sound('harvest');G.burst(t.x+.5,t.y+.5,def.color,8);
     if(def.repeat&&!state.wilted){

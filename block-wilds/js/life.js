@@ -13,6 +13,6 @@
   G.lifeStep=dt=>{
     G.updateFishing();G.updateAnimals(dt);
     if(updateAt>G.clock)return;
-    updateAt=G.clock+1;G.tickHives();G.farmNight();
+    updateAt=G.clock+1;G.tickHives();G.farmNight();G.refreshVines();
   };
 })();

@@ -117,9 +117,15 @@
       label(ctx,name,left+22,y+height/2,12);
       label(ctx,Math.ceil(value)+'/'+max,left+w+5,y+height/2,12,'#fff5e7','right');
     });
+    if(p.heat){
+      const color=p.heat<0?'#9bd7ff':'#ffc281',x=left+204;
+      label(ctx,'温',x,top+51,12,color);ctx.fillStyle=color;
+      ctx.fillRect(x+14,top+48,Math.abs(p.heat)*.32,5);
+      label(ctx,Math.round(p.heat),x+17,top+62,10,color);
+    }
     const minutes=(360+Math.floor(G.time*2.4))%1440;
     const clock=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
-    const moon=G.darkness()>.44;
+    const moon=G.time>374&&G.time<585;
     ctx.fillStyle=moon?G.bloodMoon?'#ff666d':'#bcd5fc':'#ffc857';ctx.fillRect(left+17,top+70+extra,10,10);
     ctx.fillRect(left+15,top+73+extra,14,4);
     if(moon&&G.moonPhase()!==4&&!G.bloodMoon){
@@ -262,6 +268,10 @@
       box(ctx,x,y,218,53);
       label(ctx,event.icon+' '+event.name,x+11,y+14,13,'#ffe4a3');
       label(ctx,event.text,x+11,y+34,11,'#e8e6f2','left',198);
+    }
+    if(p.homeCast){
+      box(ctx,width/2-70,height*.65,140,25);
+      label(ctx,'正在使用归巢瓶',width/2,height*.65+11,13,'#ded2f8','center');
     }
     if(p.bandage){
       box(ctx,width/2-70,height*.65,140,25);
