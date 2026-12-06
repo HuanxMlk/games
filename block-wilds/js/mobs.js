@@ -6,8 +6,9 @@
   G.createMob=(key,x,y)=>{
     const d=G.MOBS[key];
     if(!d)return null;
-    const hp=d.damage?Math.round(d.hp*G.difficultyRules().hp*(1+.04*Math.min(G.day-1,20))*(1+.1*(G.litPillarCount?.()??0))*10)/10:d.hp;
-    const mob={key,x,y,hp,maxHp:hp,status:Object.create(null),radius:d.radius,phase:Math.random()*6,hopAt:G.clock-.8,
+    const bloodBoost=!!(d.damage&&G.bloodMoon);
+    const hp=d.damage?Math.round(d.hp*G.difficultyRules().hp*(1+.04*Math.min(G.day-1,20))*(1+.1*(G.litPillarCount?.()??0))*(bloodBoost?1.3:1)*10)/10:d.hp;
+    const mob={key,x,y,hp,maxHp:hp,bloodBoost,status:Object.create(null),radius:d.radius,phase:Math.random()*6,hopAt:G.clock-.8,
       shotAt:G.clock+2.5,attackAt:G.clock,shellUntil:0,dirAt:0,dir:0,fleeUntil:0,flashUntil:0};
     G.mobs.push(mob);return mob;
   };
@@ -19,8 +20,12 @@
     }
     return null;
   };
+  G.nightMobCap=()=>{
+    const rules=G.difficultyRules();
+    return Math.ceil((Math.ceil(Math.min(4+2*G.day,16)*rules.night)+rules.extra)*G.weatherNightFactor());
+  };
   function spawn(){
-    if(G.currentRegion!=='main')return;
+    if(G.currentRegion!=='main'||G.mobs.length>=60)return;
     const rules=G.difficultyRules();
     const p=G.player,view=G.view,counts={fluffbun:0,rockshell:0,night:0};
     for(const m of G.mobs){
@@ -37,8 +42,8 @@
       if(([7,8].includes(g)||G.GROUNDS[g].spawn===false)||G.lightAt(x+.5,y+.5)>=.15||G.occupied(x,y))continue;
       let key;
       if(rules.night&&g===6&&counts.rockshell<4)key='rockshell';
-      else if(G.time<570&&G.darkness()>=.6&&counts.night<Math.ceil(Math.min(4+2*G.day,16)*rules.night)+rules.extra)
-        key=G.day>=2&&Math.random()<.35?'watcher':'gloomblob';
+      else if(G.time<570&&G.darkness()>=.6&&counts.night<G.nightMobCap())
+        key=G.day>=2&&Math.random()<(G.moonPhase()===4?.52:G.moonPhase()===0?.26:.35)?'watcher':'gloomblob';
       else if(G.time<360){
         if(Math.random()<.55)key=G.spawnFarmAnimal(g,counts);
         if(!key&&(g===3||g===4||g===G.groundId.meadow)&&counts.fluffbun<8)key='fluffbun';
@@ -105,7 +110,12 @@
   }
   function behavior(m,d,dt){
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y;
-    if(def.wallDamage&&G.wallAttack(m,dt,move))return;
+    if(m.key==='crimson_walker'){G.crimsonBehavior(m,dt,move,path);return;}
+    if(def.wallDamage){
+      const mx=Math.floor(m.x)-field.x0,my=Math.floor(m.y)-field.y0;
+      const canReach=mx>=0&&my>=0&&mx<S&&my<S&&field.open[my*S+mx]>=0;
+      if(!canReach&&G.wallAttack(m,dt,move))return;
+    }
     if(m.key==='night_rat'){G.ratBehavior(m,dt);return;}
     if(m.key==='bees'){
       if(d<.65&&m.attackAt<=G.clock){m.attackAt=G.clock+.9;G.damagePlayer(def.damage,m);}
@@ -123,7 +133,7 @@
       move(m,x,y,def.speed,dt,true,true);
       if(m.shotAt<=G.clock){
         m.shotAt=G.clock+2.5;
-        if(d<=14&&d>.01)G.projectiles.length<120&&G.projectiles.push({x:m.x,y:m.y,vx:dx/d*5,vy:dy/d*5,age:0,enemyShot:true,damage:def.damage});
+        if(d<=(G.foggy()?9.8:14)&&d>.01)G.projectiles.length<120&&G.projectiles.push({x:m.x,y:m.y,vx:dx/d*5,vy:dy/d*5,age:0,enemyShot:true,damage:def.damage});
       }
       return;
     }
@@ -135,11 +145,11 @@
         if(G.clock-m.hopAt>=.8)m.hopAt=G.clock;
         if(G.clock-m.hopAt<.35){
           const [x,y]=path(m,true);
-          move(m,x,y,d<14?def.speed:def.speed*.5,dt,true);
+          move(m,x,y,d<(G.foggy()?9.8:14)?def.speed:def.speed*.5,dt,true);
         }
       }
     }else if(m.shellUntil<=G.clock){
-      const [x,y]=d<8?path(m,false):wander(m);
+      const [x,y]=d<(G.foggy()?5.6:8)?path(m,false):wander(m);
       move(m,x,y,d<8?def.speed:.48,dt);
     }
     if(d<.8&&m.attackAt<=G.clock&&m.shellUntil<=G.clock&&
@@ -148,9 +158,11 @@
     }
   }
   function death(m,drop){
+    G.eventMobDefeat(m,drop);
     if(drop){
       const luck=(G.hasAccessory('lucky_shell')?.2:0)+(G.hasStatus(G.player,'luck')?.25:0);
-      G.rollDrops(G.MOBS[m.key].drops,m.x,m.y,{force:.55,mobDrop:true,bonus:luck});
+      const rolls=G.bloodMoon&&G.MOBS[m.key].damage?2:1;
+      for(let i=0;i<rolls;i++)G.rollDrops(G.MOBS[m.key].drops,m.x,m.y,{force:.55,mobDrop:true,bonus:luck});
     }
     G.burst?.(m.x,m.y,G.MOBS[m.key].color,14);
     G.burst?.(m.x,m.y,'#c1a3cc',7,'smoke');G.sound('mob');

@@ -3,7 +3,7 @@
   G.resetLife=()=>{updateAt=0;G.stopFishing();};
   G.dawn=()=>{
     G.refreshDriftwood();G.farmDawn(G.world,G.currentRegion);G.animalDawn(G.world,G.currentRegion);
-    G.onDawn?.();
+    G.eventDawn();G.onDawn?.();
   };
   G.resumeLife=(world,elapsed)=>{
     updateAt=0;

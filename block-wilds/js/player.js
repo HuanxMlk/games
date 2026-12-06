@@ -26,7 +26,7 @@
     const tile=G.world.ground[G.index(Math.floor(p.x),Math.floor(p.y))];
     const set=G.armorSet(),wet=G.isWet(p);
     const terrain=set==='coral'&&wet?1:G.GROUNDS[tile]?.speed??(tile===1?.5:1);
-    const speed=C.PLAYER_SPEED*terrain*(p.bandage?.4:1)*(p.guarding?.5:1)*movement*
+    const speed=C.PLAYER_SPEED*terrain*(p.bandage?.4:1)*(p.guarding?.5:1)*movement*(G.WEATHER[G.weather.key].move??1)*
       (set==='leather'?1.05:1)*(G.hasAccessory('wind_feather')?1.1:1);
     const oldX=p.x,oldY=p.y;
     if(dx||dy){
@@ -87,6 +87,7 @@
     if(o.key==='bush'&&!(state?.ripeAt>G.worldTime))G.drop(G.stack('berry',2),x,y);
     if(o.capacity)for(const s of state?.items||[])if(s)G.drop(s,x,y);
     if(o.key==='flower')G.drop(G.stack(G.flowerItems[state?.c??0]),x,y);
+    if(o.key==='meteor')p.stats.meteors=(p.stats.meteors||0)+1;
     if(o.key==='urn')for(const s of G.structureLoot('urnLoot',4,G.seed^t.i))if(s)G.drop(s,x,y);
     if(o.floor){
       G.world.ground[t.i]=G.world.bridges.delete(t.i)?1:5;
@@ -127,6 +128,9 @@
       G.world.objData.set(t.i,{ripeAt:G.worldTime+120});
       G.giveOrDrop(G.stack('berry',2));G.note('+2 浆果');G.sound('pickup');return;
     }
+    const merchant=G.eventNPC(t.x+.5,t.y+.5);
+    if(merchant&&G.openMerchant(merchant))return;
+    if(G.defenseInteract(t))return;
     if(t.mob&&G.animalInteract(t.mob,def)||G.farmInteract(t,def)||G.buildingInteract(t,def))return;
     if(id===18){G.useBed?.(t);return;}
     if(def?.kind==='place'||def?.kind==='floor'){place(t,def);return;}
@@ -145,7 +149,7 @@
     const p=G.player;
     if(p.guarding||p.windup){p.mine=null;return;}
     if(t.mob){p.mine=null;if(!t.mob.tame)G.melee(t);return;}
-    if(G.farmInteract(t,held(),true)){p.mine=null;return;}
+    if(G.catchFirefly(t)||G.farmInteract(t,held(),true)){p.mine=null;return;}
     if(!G.useLandTool(t,dt)){
       if(harvest(t))mine(t,dt);
       else{p.mine=null;G.melee(t,true);}
@@ -193,6 +197,7 @@
   };
   G.useItem=(def,confirmed=false)=>{
     const p=G.player;
+    if(def.id==='bottle'){G.readBottle();return;}
     if(def.kind==='upgrade'){
       const n=def.id==='star_heart'?10:5;
       p.maxHp=Math.min(55,p.maxHp+n);p.hp=Math.min(p.maxHp,p.hp+n);
@@ -297,6 +302,7 @@
     G.panels?.closePanel();G.saveGame?.();
   };
   G.useBed=(t,bed=false)=>{
+    if(G.bloodMoon){G.note('血月之下无法入眠');return;}
     if(G.isNight()&&G.mobs.some(m=>G.MOBS[m.key].damage&&G.dist(m,G.player)<12)){
       G.note('附近有怪物，睡不着');return;
     }
@@ -336,7 +342,7 @@
       }
       return;
     }
-    pickupBag();
+    pickupBag();G.eventPickup();
     if(G.armorSet()==='coral'&&G.isWet(p)&&(p.gearHealAt??0)<=G.worldTime){p.gearHealAt=G.worldTime+3;changeHp(1);}
     if(G.armorSet()==='star'&&G.lightAt(p.x,p.y)>=.5&&(p.gearHealAt??0)<=G.worldTime){p.gearHealAt=G.worldTime+4;changeHp(1);}
     if(p.seated&&p.seated.next<=G.clock){

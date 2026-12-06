@@ -176,7 +176,7 @@
     if(p.maxMana){
       const bright=G.darkness()<.2||G.lightAt(p.x,p.y)>=.5,rate=bright?1:.25;
       const max=G.armorSet()==='star'?p.maxMana+10:p.maxMana;
-      p.mana=Math.min(max,p.mana+dt*rate*(G.hasStatus(p,'mana')?3:1));
+      p.mana=Math.min(max,p.mana+dt*rate*Math.min(6,(G.hasStatus(p,'mana')?3:1)*(G.weather.key==='aurora'?3:1)));
     }
     return false;
   };

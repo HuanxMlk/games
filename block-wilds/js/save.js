@@ -171,6 +171,8 @@
     return {v:2,seed:G.seed,difficulty:G.difficulty,changedDifficulty:G.changedDifficulty,
       echo:G.echo||0,cleared:!!G.cleared,clearDay:G.clearDay,title:G.worldTitle,tomb:G.tomb,
       time:G.time,day:G.day,worldTime:G.worldTime,savedAt:Date.now(),current:G.currentRegion,
+      weather:G.weather,lastBloodMoon:G.lastBloodMoon,bloodMoon:G.bloodMoon,bloodMoonDeaths:G.bloodMoonDeaths,
+      events:G.events,
       thumb:G.mapThumbnail?.(),migratedNotice:G.migratedNotice,
       regions:Object.fromEntries(Object.entries(G.regions).map(([id,region])=>
         [id,packRegion(region,region===w?drops:region.drops)])),
@@ -208,6 +210,14 @@
     G.changedDifficulty=!!s.changedDifficulty;G.cleared=!!s.cleared;G.echo=s.echo||0;G.clearDay=s.clearDay;
     G.worldTime=worldTime;G.day=s.day;G.time=G.clamp(s.time,0,DAY_LENGTH-.001);
     G.bindRegion(s.current,regions[s.current]);G.player=player;
+    if(Object.hasOwn(G.WEATHER,s.weather?.key)&&Number.isFinite(s.weather.until))G.weather=s.weather;
+    G.nextLightning=G.worldTime+10;G.weatherWaterAt=0;
+    G.lastBloodMoon=number(s.lastBloodMoon,-10);G.bloodMoon=!!s.bloodMoon;G.bloodMoonDeaths=number(s.bloodMoonDeaths);
+    const events=record(s.events);
+    G.events={...G.events,cooldowns:record(events.cooldowns),active:record(events.active),log:array(events.log),
+      meteors:array(events.meteors),letters:array(events.letters),nightKills:number(events.nightKills),
+      fireflyCaught:record(events.fireflyCaught),merchant:events.merchant?.stock?.length?events.merchant:null,
+      specialSpawned:array(events.specialSpawned)};
     G.view.x=player.x;G.view.y=player.y;
     G.rebuildRegion();G.loadExtra?.(s);G.panels.closePanel();
     const index=readIndex();index.last=slot;G.storage.set(indexKey,JSON.stringify(index));

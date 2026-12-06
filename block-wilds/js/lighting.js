@@ -9,7 +9,7 @@
   G.updateLightCell=i=>{
     const W=G.world.w,x=i%W,y=i/W|0,key=(y/BW|0)*columns()+(x/BW|0);
     const o=G.OBJECTS[G.world.obj[i]],state=G.world.objData.get(i);
-    if(!o?.light){buckets.get(key)?.delete(i);return;}
+    if(!o?.light||state?.dark){buckets.get(key)?.delete(i);return;}
     if(!buckets.has(key))buckets.set(key,new Map());
     buckets.get(key).set(i,{x:x+.5,y:y+.5,r:o.light+(state?.keeper?2:0),color:o.key==='color_lamp'?G.buildColors.lamps[state?.c??0]:o.lightColor,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
   };
@@ -34,12 +34,12 @@
     const held=heldLight();if(held)check(held);
     return value;
   };
-  G.darkness=(time=G.time)=>time<360?0:time<390?(time-360)/30*.93:time<570?.93:(600-time)/30*.93;
+  G.darkness=(time=G.time)=>G.maxDarkness()*(time<360?0:time<390?(time-360)/30:time<570?1:(600-time)/30);
   G.isNight=()=>G.time>=390&&G.time<570;
   G.updateTime=dt=>{
     const old=G.time;G.time+=dt;
     if(old<330&&G.time>=330)G.note('太阳快落山了，准备火把和住处');
-    if(old<360&&G.time>=360){G.note('天快黑了，点起火把！');G.sound('dusk');}
+    if(old<360&&G.time>=360){G.note('天快黑了，点起火把！');G.sound('dusk');G.eventDusk();}
     if(G.time>=600){G.time-=600;G.day++;G.dawn();G.note('天亮了');}
   };
   function circle(c,x,y,r,center){
@@ -54,7 +54,7 @@
     if(!mask||mask.width!==w||mask.height!==h){mask=G.canvas(w,h);mc=mask.getContext('2d');}
     mc.resetTransform();
     mc.globalCompositeOperation='source-over';mc.clearRect(0,0,w,h);
-    mc.fillStyle='rgba(8,10,30,'+dark+')';mc.fillRect(0,0,w,h);
+    mc.fillStyle='rgba('+G.nightPalette()+','+dark+')';mc.fillRect(0,0,w,h);
     mc.globalCompositeOperation='destination-out';
     mc.setTransform(w/width,0,0,h/height,0,0);
     const visible=[];

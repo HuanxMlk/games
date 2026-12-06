@@ -131,6 +131,8 @@
   G.buildingHint=(t,held=G.heldItem())=>{
     if(!t.inside)return '';
     const def=tileDef(t);
+    if(G.eventNPC(t.x+.5,t.y+.5))return '与阿蔓交易';
+    if(def?.key==='lightning_rod')return '收集雷晶';
     if(!def)return '';
     if(G.canRepair(t,held))return '修理';
     if(def.capacity||def.station||def.key==='ruin_chest')return '打开';
@@ -179,7 +181,7 @@
     return false;
   };
   G.initialBuildingState=(t,def,id)=>{
-    const object=G.OBJECTS[id],life=G.lifeBuildingState(t,id);
+    const object=G.OBJECTS[id],life=G.lifeBuildingState(t,id)??G.defenseState(id);
     if(life)return life;
     if(object.capacity)return {items:Array(object.capacity).fill(null)};
     if(def.variant!=null)return {c:def.variant,item:def.id};

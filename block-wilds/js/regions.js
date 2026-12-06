@@ -39,7 +39,7 @@
   };
   G.rebuildRegion=()=>{
     G.mobs=[];G.projectiles=[];G.effects=[];G.bosses=[];G.npcs=[];
-    G.invalidateRooms?.();G.resetMap();G.resetEffects();G.rebuildLights();G.resetMobs();
+    G.invalidateRooms?.();G.resetMap();G.resetEffects();G.rebuildLights();G.resetMobs();G.resetDefenses();
   };
   function switchRegion(id,x,y,save){
     const first=!G.regions[id];
@@ -56,7 +56,7 @@
     const p=G.player;
     [p.x,p.y]=G.regionArrival(next,x,y);p.mine=null;p.walking=false;
     G.view.x=p.x;G.view.y=p.y;
-    G.rebuildRegion();G.tickWorld();G.explore();
+    G.rebuildRegion();G.chooseWeather(true);G.tickWorld();G.explore();
     G.resumeLife(next,elapsed);G.resumeRegion?.(next,elapsed);G.onRegionEntered?.(id,first);
     G.banner={text:G.REGIONS[id].name,sub:first?'第一次到访':'',until:G.clock+2.5};
     if(save)G.saveGame();

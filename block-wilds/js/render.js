@@ -114,6 +114,10 @@
       const bounce=e.age<.3?Math.sin(e.age/.3*Math.PI)*9:Math.sin(G.visualTime*5+e.phase)*3;
       sprite(G.ITEMS[e.stack.id].icon,x-tile*.25,y-tile*.27-bounce,.5);return;
     }
+    if(kind==='merchant'){
+      ctx.fillStyle='#56404e';ctx.fillRect(x-8,y+6,16,5);
+      sprite('merchant',x-tile/2,y-tile*.63);return;
+    }
     if(kind==='player'){
       const f=e.walking?Math.floor(G.visualTime*10)%3:0;
       const frame='p'+e.facing+':'+f;
@@ -169,6 +173,9 @@
       ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
     }
     statusVisual(e,x,y-offset);
+    if(G.bloodMoon&&G.MOBS[e.key]?.damage){
+      ctx.fillStyle='#fd4b5c';ctx.fillRect(x-5,y-offset-7,3,3);ctx.fillRect(x+3,y-offset-7,3,3);
+    }
   }
   function statusVisual(e,x,y){
     const size=view.zoom;
@@ -224,7 +231,12 @@
     if(!G.titleMode){
       if(!G.dead)add(p,'player');
       for(const e of G.drops)add(e,'drop');
-      for(const e of G.mobs)add(e,'mob');
+      for(const e of G.mobs){
+        if(e.key==='watcher'&&G.events.active.fog_night&&G.dist(p,e)>6&&e.shotAt-G.clock>.5)continue;
+        add(e,'mob');
+      }
+      const merchant=G.events.merchant;
+      if(merchant?.region===G.currentRegion)add(merchant,'merchant');
       for(const e of G.animals)add(e,'mob');
       for(const e of G.projectiles)add(e,'projectile');
     }
@@ -285,7 +297,7 @@
       touchOutline(G.touchActionTarget,false);
       touchOutline(G.touchOrder?.target,true);
     }
-    G.drawFishing(ctx);G.drawHud?.(ctx,dt);
+    G.drawDefenses(ctx);G.drawEvents(ctx);G.drawWeather(ctx);G.drawFishing(ctx);G.drawHud?.(ctx,dt);
   };
 })();
 

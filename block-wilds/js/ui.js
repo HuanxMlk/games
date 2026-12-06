@@ -453,7 +453,7 @@
       if(esc||map)closePanel();
       else G.drawLargeMap(document.querySelector('#world-map'));
     }else if(mode==='pause'&&esc)resume();
-    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm','reading','sign-edit'].includes(mode))back?.();
+    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm','reading','sign-edit','merchant'].includes(mode))back?.();
     else if(!mode&&!G.sleepUntil){
       if(esc)pauseMenu();
       else if(map)bigMap();

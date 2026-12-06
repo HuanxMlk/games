@@ -1,0 +1,73 @@
+G.WEATHER={
+  clear:{name:'晴',icon:'☀'},cloud:{name:'多云',icon:'☁',shade:.08},
+  rain:{name:'雨',icon:'☂',shade:.11,rain:120},storm:{name:'雷暴',icon:'ϟ',shade:.22,rain:120},
+  fog:{name:'雾',icon:'≋',shade:.05,fog:.27},
+  snow:{name:'雪',icon:'❄',snow:80},blizzard:{name:'暴雪',icon:'❄',snow:130,move:.9},
+  aurora:{name:'极光',icon:'✦',night:true},heat:{name:'热浪',icon:'☀'},
+  ash:{name:'灰烬雨',icon:'⋰',ash:65},cave:{name:'地底',icon:'◇'}
+};
+G.weatherWeights={
+  main:{clear:50,cloud:20,rain:18,storm:6,fog:6},
+  reef:{clear:60,cloud:20,rain:15,storm:5},
+  marsh:{fog:40,cloud:25,rain:25,clear:10},
+  frost:{snow:40,clear:20,cloud:20,blizzard:15,aurora:5},
+  ash:{heat:40,ash:35,cloud:25},cavern:{cave:100}
+};
+G.moonNames=['新月','娥眉','上弦','盈凸','满月','亏凸','下弦','残月'];
+G.EVENT_DATA={
+  meteor:{name:'流星雨',icon:'✷',text:'星光划过夜空，有东西落了下来。',phase:'dusk',day:3,chance:.08,cooldown:3},
+  merchant:{name:'商船来访',icon:'⚓',text:'阿蔓在岸边泊船，带来了新货。',phase:'dawn',day:4,chance:.15,cooldown:4,regions:['main']},
+  bunnies:{name:'兔子潮',icon:'♡',text:'草地上到处都是绒绒兔。',phase:'dawn',chance:.05,cooldown:6,regions:['main']},
+  fog_night:{name:'迷雾夜',icon:'≋',text:'雾太浓了，留心幽瞳的法球。',phase:'dusk',day:5,chance:.06,cooldown:4},
+  fireflies:{name:'萤火之夜',icon:'✧',text:'草地升起了一点点绿光。',phase:'dusk',day:3,chance:.10,cooldown:3,regions:['main','marsh']},
+  bottles:{name:'漂流瓶潮',icon:'◇',text:'潮水给沙滩留下了来信。',phase:'dawn',chance:.1,cooldown:3},
+  tide_surge:{name:'暗潮涌动',icon:'≈',text:'海面下有什么在翻涌……',phase:'dusk',chance:.35,cooldown:1},
+  golden:{name:'勇者的清晨',icon:'☀',text:'又一个清晨。今天运气不错。'},
+  quake:{name:'地震',icon:'⋮',text:'脚下传来一阵低沉的震动。',phase:'dawn',day:8,chance:.05,cooldown:5,regions:['cavern']},
+  bloodmoon:{name:'血月',icon:'●',text:'月亮变成了血红色……'}
+};
+G.merchantStock=[
+  ['potato',5,15],['corn_seed',3,30],['tomato_seed',3,30],['pumpkin_seed',2,40],['star_herb_seed',1,150],
+  ['rope',10,25],['glass',5,20],['color_lamp',1,200],['easel',1,150],['clock',1,300],
+  ['wind_feather',1,600],['magnet',1,700],['night_eye',1,800],['bomb',4,100],['stardust',3,150],['cloth',5,40]
+];
+G.STORY.letters=[
+  '岛的南边有一片会发光的礁石。那里的螃蟹很凶，但椰子很甜。',
+  '我把最好的鱼竿藏在……算了，鱼竿还是自己做吧。',
+  '满月的晚上，那些独眼的东西特别多。新月的晚上，影子特别多。',
+  '如果你在北边的岛上冷得发抖，找一找冒热气的泉水。',
+  '有一种鱼只在没有月亮的夜里出现，眼睛像两盏小灯。',
+  '地底下有人在敲铁。叮，叮，叮，好几天了。',
+  '藏宝图上的叉号不会骗人，但会让你多走很多路。',
+  '番茄终于红了。在这座岛上，能等到一样东西成熟，真好。'
+];
+(() => {
+  for(const [id,name,color] of [
+    ['blood_stone','血月石','#e56d8a'],['treasure_chart','藏宝图','#d5ba89']
+  ])G.addItem(id,name,'material',{color});
+  G.addItem('bug_net','捕虫网','tool',{color:'#c5dec2',stack:1,net:true,tool:{type:'net',tier:1,dur:100}});
+  G.toolNames.net='捕虫网';G.ITEMS.bottle.kind='readable';
+  for(const [id,key,name,color,shape,props] of [
+    [49,'ash_tree','焦木','#704f47','ash_tree',{solid:true,hardness:2,drops:[['charcoal',1],['log',1]]}],
+    [98,'lightning_rod','避雷针','#e8c766','rod',{solid:true,tall:true}],
+    [99,'spikes','尖刺陷阱','#ab8580','spikes',{defense:true}],
+    [100,'crossbow_tower','弩塔','#bb9d74','tower',{defense:true,solid:true,tall:true,capacity:9}],
+    [101,'star_tower','星火塔','#ad8ade','tower',{defense:true,solid:true,tall:true,capacity:9,light:5}],
+    [102,'alarm_bell','警钟','#e5b964','bell',{defense:true,solid:true}],
+    [103,'meteor','陨星','#a891df','meteor',{solid:true,tall:true,hardness:5,tool:'pick',tier:2,light:3,drops:[['crystal',2],['stardust',3,5]]}],
+    [104,'bottle','漂流瓶','#a1cfb6','bottle',{hardness:.1,tool:null}]
+  ]){
+    G.addObject(id,key,name,{color,shape,...props});
+    if(id>=98&&id<=102)G.addItem(key,name,'place',{place:key,color});
+  }
+  for(const [key,ingredients,station='workbench',count=1] of [
+    ['lightning_rod',{iron:4,gold:1},'anvil'],['spikes',{stick:4,stone:2},'workbench',4],
+    ['crossbow_tower',{iron:6,plank:6,rope:4,wood_bow:1},'anvil'],
+    ['star_tower',{starsteel:2,crystal:6,stone:10},'starforge'],
+    ['alarm_bell',{gold:2,plank:4,rope:1}],['bug_net',{stick:2,cloth:1}],
+    ['blood_blade',{blood_stone:5,starsteel:2},'starforge']
+  ])G.addRecipe(key,count,ingredients,station,key==='bug_net'||key==='blood_blade'?'工具':'建筑');
+  Object.assign(G.MOBS.tide_colossus,{hp:60,kbResist:1,drops:[['gel',4],['stardust',1,1,.3]]});
+  G.addMob('crimson_walker',{name:'赤月行者',hp:40,damage:5,speed:2.4,color:'#a44663',drops:[['blood_stone',2,3],['vamp_fang',1,1,.2]]});
+  G.addMob('gold_bun',{name:'金毛兔',hp:4,speed:3.8,damage:0,color:'#f8d392',drops:[['lucky_shell',1,1,.05]]});
+})();

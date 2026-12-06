@@ -9,7 +9,7 @@
     G.godMode=false;G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
     G.paused=false;G.blockPlayer=false;G.titleMode=false;
     G.view.x=G.player.x;G.view.y=G.player.y;
-    G.rebuildRegion();G.resetLife();G.resetExtra?.();
+    G.weatherReset();G.eventsReset();G.rebuildRegion();G.resetLife();G.resetExtra?.();
   };
   let acc=0,last=performance.now();
   function frame(now) {
@@ -29,7 +29,7 @@
     G.clock+=dt;G.worldTime+=dt;
     if(!G.dead)G.tickStatuses(G.player);
     G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
-    G.tickWorld();G.lifeStep(dt);G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
+    G.tickWorld();G.lifeStep(dt);G.weatherStep();G.eventStep();G.updateDefenses();G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
   }
   if(new URLSearchParams(location.search).get('debug')==='1'){
     G.debug={
@@ -42,6 +42,10 @@
           state.stageDays=G.CROPS[state.crop].days;state.matureDay=G.day;state.wilted=false;
         }
       },
+      weather(key){return G.setWeather(key,240,true);},
+      event(key){return G.triggerEvent(key);},
+      moon(n){if(Number.isInteger(n)&&n>=0&&n<8)G.moonOverride=n;},
+      coins(n){if(Number.isFinite(n))G.player.coins=Math.max(0,Math.floor(n));},
       region(id,x,y){return G.enterRegion(id,x,y,{instant:true});},
       god(){G.godMode=!G.godMode;return G.godMode;},
       giveSet(name){

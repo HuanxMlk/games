@@ -53,8 +53,8 @@
   const {REACH}=G.C;
   const actionLabels={tree:'砍树',tallgrass:'割草',pebbles:'捡石子',stone:'挖石头',
     coal_ore:'挖煤',iron_ore:'挖铁',gold_ore:'挖金',crystal_ore:'挖星晶',driftwood:'拾漂流木',
-    flower:'采野花',wild_hive:'采蜂巢',wreck:'拆残骸',urn:'打陶罐'};
-  const itemLabels={food:'吃',heal:'包扎',place:'放下',floor:'放下',throwable:'投掷',upgrade:'使用'};
+    flower:'采野花',wild_hive:'采蜂巢',wreck:'拆残骸',urn:'打陶罐',meteor:'挖陨星',ash_tree:'砍焦木',bottle:'捡漂流瓶'};
+  const itemLabels={food:'吃',heal:'包扎',place:'放下',floor:'放下',throwable:'投掷',upgrade:'使用',readable:'阅读'};
   const {bush,campfire,bedroll,bag}=G.objectId;
   const HOLD_MS=300;
   G.touchOrder=null;
@@ -113,7 +113,7 @@
   }
   const hostile=mob=>Boolean(mob&&G.MOBS[mob.key].damage);
   const canHoldPlace=def=>def?.kind==='place'||def?.kind==='floor';
-  const canHoldUse=def=>def?.kind==='food'||def?.kind==='heal'||def?.kind==='upgrade';
+  const canHoldUse=def=>def?.kind==='food'||def?.kind==='heal'||def?.kind==='upgrade'||def?.kind==='readable';
   const objectAt=t=>G.world.obj[t.i];
   const actionLabel=t=>{
     const farm=G.farmHint(t);
@@ -256,6 +256,7 @@
     const t=point(screenX,screenY),held=G.heldItem();
     if(t.mob&&G.animalHint(t.mob,held)){startOrder('animal',t,held.id);return;}
     if(t.mob?.tame){feedback(t,'拿饲料来喂食');return;}
+    if(G.catchFirefly(t))return;
     if(G.fishingWater(t,held)){startOrder('fish',t,held.id);return;}
     if(held?.throwable&&(t.mob||t.inside)){startOrder('throw',t,held.id);return;}
     if(t.mob){startOrder(held?.ranged?'shot':'attack',t,held?.ranged?held.id:null);return;}

@@ -59,7 +59,7 @@
     }
   }
   G.drawLargeMap=canvas=>{
-    const p=G.player,point=[p.x,p.y,p.respawn.region,p.respawn.x,p.respawn.y,G.day>=4,p.tutorial>=10].join(',');
+    const p=G.player,point=[p.x,p.y,p.respawn.region,p.respawn.x,p.respawn.y,G.day>=4,p.tutorial>=10,G.events.merchant?.i].join(',');
     if(largeRevision===mapRevision&&largePoint===point&&canvas.dataset.drawn)return;
     if(largeRevision!==mapRevision)paintLargeMap();
     largeRevision=mapRevision;largePoint=point;canvas.dataset.drawn='1';
@@ -67,6 +67,14 @@
     const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
     ctx.drawImage(largeMap,0,0);marks(ctx,0,0,2,0,0);
     G.structureMarks(ctx,2);
+    const merchant=G.events.merchant;
+    if(merchant?.region===G.currentRegion){
+      ctx.fillStyle='#ffe4a3';ctx.font='11px sans-serif';ctx.fillText('阿蔓',merchant.x*2+4,merchant.y*2);
+    }
+    for(const [i] of G.world.objData)if(G.world.obj[i]===G.objectId.meteor){
+      ctx.fillStyle='#eac1ff';ctx.font='12px sans-serif';
+      ctx.fillText('✦',(i%G.world.w)*2,Math.floor(i/G.world.w)*2);
+    }
     for(const [i,state] of G.world.objData)if(state.t&&G.world.obj[i]===G.objectId.sign&&G.world.explored[i]){
       const x=i%G.world.w*2,y=Math.floor(i/G.world.w)*2;
       ctx.fillStyle='#fff1cd';ctx.fillRect(x-2,y-2,5,4);
@@ -108,11 +116,18 @@
     const minutes=(360+Math.floor(G.time*2.4))%1440;
     const clock=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
     const moon=G.darkness()>.44;
-    ctx.fillStyle=moon?'#bcd5fc':'#ffc857';ctx.fillRect(left+17,top+70+extra,10,10);
+    ctx.fillStyle=moon?G.bloodMoon?'#ff666d':'#bcd5fc':'#ffc857';ctx.fillRect(left+17,top+70+extra,10,10);
     ctx.fillRect(left+15,top+73+extra,14,4);
-    if(moon){ctx.fillStyle='#273348';ctx.fillRect(left+23,top+69+extra,6,6);}
-    else {ctx.fillStyle='#ffe39b';ctx.fillRect(left+20,top+73+extra,4,4);}
-    label(ctx,'第 '+G.day+' 天　'+clock,left+37,top+75+extra);
+    if(moon&&G.moonPhase()!==4&&!G.bloodMoon){
+      const phase=G.moonPhase();
+      ctx.fillStyle='#273348';
+      if(!phase)ctx.fillRect(left+15,top+69+extra,14,11);
+      else ctx.fillRect(left+(phase<4?20:14),top+69+extra,Math.abs(4-phase)*2,10);
+    }
+    if(!moon){ctx.fillStyle='#ffe39b';ctx.fillRect(left+20,top+73+extra,4,4);}
+    const weather=G.WEATHER[G.weather.key];
+    label(ctx,'第 '+G.day+' 天 '+clock+' '+weather.icon,left+37,top+75+extra);
+    if(G.debug)label(ctx,weather.name+' · '+G.moonNames[G.moonPhase()],left+145,top+75+extra,10,'#cfdef0');
   }
   let statusHits=[],statusHint=null;
   G.statusAtPoint=(x,y,tap=false)=>{
@@ -222,6 +237,14 @@
         label(ctx,message,(left+right)/2,layout.safe.top+18+i*19,13,'#fff5e7','center',Math.max(36,right-left));
       }else label(ctx,message,17,height-81-(visible.length-1-i)*21,14);
     });ctx.globalAlpha=1;
+    const card=G.eventCard;
+    if(card?.until>G.clock){
+      const event=G.EVENT_DATA[card.key],x=(layout?.safe.left??0)+14;
+      const y=layout?(layout.safe.top+175+extra):height*.68;
+      box(ctx,x,y,218,53);
+      label(ctx,event.icon+' '+event.name,x+11,y+14,13,'#ffe4a3');
+      label(ctx,event.text,x+11,y+34,11,'#e8e6f2','left',198);
+    }
     if(p.bandage){
       box(ctx,width/2-70,height*.65,140,25);
       ctx.fillStyle='#7fb99b';ctx.fillRect(width/2-67,height*.65+18,134*G.clamp(1-p.bandage.until+G.clock,0,1),3);
