@@ -297,6 +297,12 @@
       quickMove=!quickMove;toggle.setAttribute('aria-pressed',String(quickMove));
     },'quick-move');
     toggle.setAttribute('aria-pressed','false');node.querySelector('.panel-head').lastElementChild.before(toggle);
+    if(G.stations().has('anvil')){
+      const back=()=>G.openInventory(index,filter);
+      node.querySelector('.panel-head').lastElementChild.before(button('修理',()=>{
+        restoreHand();G.repairTabs(back);
+      }));
+    }
     refreshPack();
   };
   G.refreshControlMode=()=>{hovered=null;showTip();updateHand();};
@@ -455,7 +461,7 @@
       if(esc||map)closePanel();
       else G.drawLargeMap(document.querySelector('#world-map'));
     }else if(mode==='pause'&&esc)resume();
-    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm','reading','sign-edit','merchant','cargo','dialogue','voyage-map'].includes(mode))back?.();
+    else if(esc&&['slots','settings','transfer','rename','seed','instructions','confirm','reading','sign-edit','merchant','cargo','dialogue','voyage-map','repair'].includes(mode))back?.();
     else if(mode==='quest'&&esc)closePanel();
     else if(!mode&&!G.sleepUntil){
       if(esc)pauseMenu();

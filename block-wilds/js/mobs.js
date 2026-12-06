@@ -1,6 +1,7 @@
 (() => {
   const C=G.C,S=48,N=S*S;
   let field,spawnAt,flowAt;
+  G.combatTargets=()=>G.bosses[0]?.parts?.length?[...G.mobs,...G.bosses[0].parts]:G.mobs;
   G.invalidateFlow=()=>{flowAt=0;};
   G.resetMobs=()=>{field=null;spawnAt=G.clock+2;flowAt=0;};
   G.createMob=(key,x,y)=>{
@@ -44,6 +45,7 @@
       if(([7,8].includes(g)||G.GROUNDS[g].spawn===false)||G.lightAt(x+.5,y+.5)>=.15||G.occupied(x,y))continue;
       let key;
       if(p.boat&&G.onDeepWater()||G.currentRegion==='reef')key=G.reefSpawn(x,y,g);
+      else if(G.currentRegion==='cavern')key=G.cavernSpawn(x,y,g);
       else if(G.currentRegion!=='main')key=G.regionSpawn?.(x,y,g);
       else if(rules.night&&g===6&&counts.rockshell<4)key='rockshell';
       else if(G.time<570&&G.darkness()>=.6&&counts.night<G.nightMobCap())
@@ -114,7 +116,8 @@
   }
   function behavior(m,d,dt){
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y;
-    if(m.boss){G.bossBehavior(m,dt);return;}
+    if(m.boss){G.bossBehavior(m,dt);G.wormParts(m,dt);return;}
+    if(G.petTaunt(m,dt,move)||G.cavernBehavior(m,dt,move,path,wander))return;
     if(m.key==='sentinel'){
       const [x,y]=path(m,false);move(m,x,y,def.speed,dt);
       if(d<1.5&&m.attackAt<=G.clock){
@@ -184,7 +187,11 @@
     G.burst?.(m.x,m.y,'#c1a3cc',7,'smoke');G.sound('mob');
   }
   G.attackMob=(m,amount,{elem='physical',quiet=false,knockback=.6,crit=false}={})=>{
-    if(!m||m.tame||m.hp<=0)return 0;
+    if(m?.parent){
+      const factor=m.tail?1.5:m.scuffed?.6:.3;m.scuffed=true;
+      return G.attackMob(m.parent,amount*factor,{elem,quiet,knockback:0,crit});
+    }
+    if(!m||m.tame||m.hp<=0||m.underground)return 0;
     const def=G.MOBS[m.key];
     amount=G.bossDamage(m,amount);if(amount<=0)return 0;
     if(m.puffed)amount*=.5;
@@ -194,7 +201,7 @@
     amount=G.roundDamage?.(m,amount,elem)??Math.max(1,Math.round(amount*10)/10);
     if(amount<=0)return 0;
     m.hp-=amount;m.flashUntil=G.clock+.1;
-    if(m.key==='rockshell'&&!quiet)m.shellUntil=G.clock+1;
+    if(['rockshell','crystal_shell'].includes(m.key)&&!quiet)m.shellUntil=G.clock+1;
     const p=G.player,d=G.dist(p,m)||1,step=knockback*(1-(m.kbResist??def.kbResist??0))/6;
     if(step)for(let i=0;i<6;i++)G.move(m,(m.x-p.x)/d*step,(m.y-p.y)/d*step,m.radius,m.key==='watcher'?'fly':'mob');
     if(!quiet){G.floatText?.(m.x,m.y,'−'+amount+(crit?'！':''),crit?'#ffe198':'#ff777b');G.sound('hit');}

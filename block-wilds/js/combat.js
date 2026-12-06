@@ -26,7 +26,7 @@
   };
   function hits(type,rule,dx,dy,target){
     const p=G.player,candidates=[];
-    for(const m of G.mobs){
+    for(const m of G.combatTargets()){
       if(m.hp<=0||m.friendly)continue;
       const x=m.x-p.x,y=m.y-p.y,d=Math.hypot(x,y),forward=x*dx+y*dy;
       let inside=d<=rule.reach+m.radius*.25&&m===target;
@@ -36,7 +36,9 @@
       if(inside&&G.lineClear(p.x,p.y,m.x,m.y))candidates.push(m);
     }
     candidates.sort((a,b)=>G.dist(a,p)-G.dist(b,p));
-    return type==='spear'?candidates.slice(0,2):candidates;
+    const owners=new Set();
+    const unique=candidates.filter(m=>{const owner=m.parent??m;if(owners.has(owner))return false;owners.add(owner);return true;});
+    return type==='spear'?unique.slice(0,2):unique;
   }
   G.damageGear=(slot,amount=1)=>{
     const s=G.player.equip[slot];

@@ -1,7 +1,7 @@
 (() => {
   const data=G.BOSS_DATA,o=G.objectId;
   const bosses=()=>G.quest.bosses;
-  const phase=m=>m.hp/m.maxHp<.5?1:0;
+  const phase=m=>m.hp/m.maxHp<(data[m.key].phaseAt??.5)?1:0;
   const current=()=>G.activeBoss;
   G.clearBoss=()=>{
     const m=current();
@@ -32,6 +32,9 @@
     const m=G.createMob(key,x,y),difficulty={easy:.7,normal:1,peaceful:1,hard:1.3,hardcore:1.5};
     m.hp=m.maxHp=Math.round(def.hp*(difficulty[G.difficulty]??1));
     Object.assign(m,{boss:true,story:true,arena,mode:'sleep',cd:{},recent:[],kbResist:1});
+    if(def.segments)m.parts=Array.from({length:def.segments},(_,i)=>({
+      key,x,y,hp:1,parent:m,radius:.6,tail:i===def.segments-1,boss:true
+    }));
     G.bosses=[m];
     return m;
   }
@@ -84,6 +87,7 @@
     const w=m.warning;
     m.warning=null;
     m.cd[a.key]=G.clock+a.cooldown;m.recent=[...m.recent.slice(-1),a.key];
+    if(G.wormAttack(m,a,w,hit,recover))return;
     if(a.key==='charge'){
       m.mode='action';m.action={angle:w.angle,until:G.clock+a.length/a.speed,didHit:false,remaining:phase(m)?1:0};
     }else if(a.key==='claw'){
@@ -99,7 +103,7 @@
     }else if(a.key==='burrow'){
       if(G.canMove(w.x,w.y,m.radius,'mob')){m.x=w.x;m.y=w.y;}
       if(G.dist(G.player,w)<=a.radius)hit(m,a.damage,w.x,w.y);
-      G.burst(w.x,w.y,'#e7bf9a',20);recover(m,1.1);
+      G.burst(w.x,w.y,'#e7bf9a',20);recover(m,a.rest??1.1);
     }else if(a.key==='surge'){
       m.mode='action';m.action={x:w.x,y:w.y,until:G.clock+2,didHit:false};
     }
@@ -126,7 +130,11 @@
   }
   G.bossBehavior=(m,dt)=>{
     if(m.mode==='sleep')return;
-    const def=data[m.key],a=def.attacks.find(a=>a.key===m.attackId);
+    const def=data[m.key];
+    if(m.key==='worm_king'&&phase(m)&&!m.summoned){
+      m.summoned=true;G.spawnNear('burrow_worm',5);G.spawnNear('burrow_worm',6);
+    }
+    const a=def.attacks.find(a=>a.key===m.attackId);
     if(m.mode==='windup'){
       if(G.clock>=m.next){
         finishWindup(m,a);

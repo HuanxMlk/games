@@ -133,6 +133,7 @@
     const def=tileDef(t);
     if(G.eventNPC(t.x+.5,t.y+.5))return '与阿蔓交易';
     if(G.residentAt(t.x+.5,t.y+.5))return '对话';
+    if(G.petNear(t.x+.5,t.y+.5))return '伙伴';
     if(def?.key==='star_pillar')return '星火柱';
     if(def?.key==='lightning_rod')return '收集雷晶';
     if(!def)return '';
@@ -141,7 +142,7 @@
     if(['sign','stele'].includes(def.key))return '阅读';
     if(def.key==='chair')return '坐下';
     if(def.key==='bed')return '睡觉';
-    if(def.key==='old_shaft')return '进入';
+    if(def.key==='old_shaft'||def.key==='rope_ladder')return '使用绳梯';
     if(def.key==='flowerpot'&&G.flowerItems.includes(held?.id))return '插花';
     if(def.key==='campfire_cold'&&held?.id==='torch')return '点燃';
     return '';
@@ -160,8 +161,7 @@
         G.note(G.player.seated?'坐下来歇一会儿':'站起来了');return true;
       case 'bed':G.useBed(t,true);return true;
       case 'old_shaft':
-        if(G.useShaft)G.useShaft(t);else G.note('井口下方传来空旷的回声');
-        return true;
+      case 'rope_ladder':return G.useShaft(t);
       case 'ruin_chest': {
         const loot=G.structureLoot(state?.loot||'ancientLoot',G.C.CHEST_SIZE,G.seed^t.i);
         for(const item of loot)if(item)G.giveOrDrop(item);
@@ -185,6 +185,7 @@
   };
   G.initialBuildingState=(t,def,id)=>{
     const object=G.OBJECTS[id],life=G.lifeBuildingState(t,id)??G.defenseState(id);
+    if(id===G.objectId.shell_egg)return G.eggState(t);
     if(life)return life;
     if(object.capacity)return {items:Array(object.capacity).fill(null)};
     if(def.variant!=null)return {c:def.variant,item:def.id};

@@ -161,9 +161,12 @@
     const x=s.x+s.vx*dt,y=s.y+s.vy*dt;
     if(!s.returning&&G.blocked(Math.floor(x),Math.floor(y),'fly'))return endPlayerShot(s);
     s.distance+=Math.hypot(x-s.x,y-s.y);s.x=x;s.y=y;
-    for(const m of G.mobs.slice()){
+    for(const m of G.combatTargets().slice()){
       if(m.hp<=0||s.hits?.has(m)||G.dist(m,s)>m.radius+.18)continue;
       if(s.blast)return endPlayerShot(s);
+      if(m.key==='crystal_shell'&&m.shellUntil>G.clock&&s.bullet!=='return'){
+        s.enemyShot=true;s.ours=false;s.vx*=-.65;s.vy*=-.65;s.age=0;return false;
+      }
       projectileHit(m,s);s.hits?.add(m);
       if(s.split){
         const a=Math.atan2(s.vy,s.vx);

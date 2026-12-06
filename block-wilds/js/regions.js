@@ -19,6 +19,7 @@
     return {w,h,seed,spawn:[w/2+.5,h/2+.5],ground:new Uint8Array(w*h).fill(3),
       obj:new Uint8Array(w*h),...G.regionState(w,h)};
   }
+  G.ensureRegion=id=>G.regions[id]??=generate(id,G.seed^G.seedFor(id));
   G.regionPoint=(x,y,from,to)=>{
     const a=G.REGIONS[from],b=G.REGIONS[to];
     return [G.clamp(x*b.w/a.w,.5,b.w-.5),G.clamp(y*b.h/a.h,.5,b.h-.5)];
@@ -42,8 +43,8 @@
     G.invalidateRooms?.();G.resetMap();G.resetEffects();G.rebuildLights();G.resetMobs();G.resetDefenses();
   };
   function switchRegion(id,x,y,save){
-    const first=!G.regions[id];
-    const next=G.regions[id]??generate(id,G.seed^G.seedFor(id));
+    const first=!G.quest.visited.includes(id);
+    const next=G.ensureRegion(id);
     G.cancelTouchGestures?.();G.stopFishing();G.panels.closePanel();
     G.world.lastVisit=G.worldTime;G.world.drops=G.drops;
     G.regions[id]=next;G.bindRegion(id,next);
@@ -57,7 +58,7 @@
     [p.x,p.y]=G.regionArrival(next,x,y);p.mine=null;p.walking=false;
     G.view.x=p.x;G.view.y=p.y;
     G.rebuildRegion();G.chooseWeather(true);G.tickWorld();G.explore();
-    G.resumeLife(next,elapsed);G.resumeRegion?.(next,elapsed);G.questVisit(id,first);G.onRegionEntered?.(id,first);
+    G.followPet();G.resumeLife(next,elapsed);G.resumeRegion?.(next,elapsed);G.questVisit(id,first);G.onRegionEntered?.(id,first);
     G.banner={text:G.REGIONS[id].name,sub:first?'第一次到访':'',until:G.clock+2.5};
     if(save)G.saveGame();
   }

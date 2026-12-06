@@ -152,6 +152,19 @@
         break;
       case 'shell_pile':
         oval('#a88789',7,10,5,3);oval(c,5,9,4,2);oval('#f8d4bb',11,10,3,2);r('#fff0cd',5,8,2);break;
+      case 'stalagmite':
+        for(let y=2;y<14;y++)r(y%3?c:'#77658d',8-Math.floor(y/3),y,Math.floor(y/1.4));
+        r('#dec4ff',8,4,1,4);break;
+      case 'mineral':
+        r('#666779',0,0,16,16);r('#a6a0ab',1,3,7,2);r('#484c64',8,10,7,2);
+        for(const [x,y] of [[4,6],[10,4],[12,12],[3,12]]){r(c,x,y,3,2);r('#faf0eb',x+1,y);}
+        break;
+      case 'mushroom':
+        r('#c2a390',7,7,2,6);oval(c,8,6,5,3);r('#e7d2dc',5,6,7,1);break;
+      case 'roots':
+        r('#684a4e',6,2,4,10);r(c,3,3,8,3);r(c,7,0,2,14);r(c,3,9,5,2);r(c,9,11,5,2);break;
+      case 'egg':
+        oval('#786d82',8,9,4,5);oval(c,8,8,3,5);r('#e9dce8',7,5,2,2);break;
       case 'ash_tree':
         r('#332f3a',6,4,4,12);r(c,7,4,2,10);r('#4e464e',3,3,4,2);r('#4e464e',9,2,5,2);
         r('#9f6654',8,8);break;

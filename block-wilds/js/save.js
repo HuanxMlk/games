@@ -55,7 +55,7 @@
     return {w:w.w,h:w.h,seed:w.seed,spawn:w.spawn,ground:encode(w.ground),obj:encode(w.obj),
       explored:encode(w.explored),bridges:[...w.bridges],objData:Object.fromEntries(w.objData),
       drops:drops.map(d=>[...packed(d.stack),d.x,d.y,d.expiresAt,!!d.mobDrop,!!d.laid,!!d.persistent]),
-      boats:w.boats,animals:w.animals,lastVisit:w.lastVisit,lastSail:w.lastSail,structures:w.structures,ratNight:w.ratNight,dock:w.dock,arena:w.arena};
+      boats:w.boats,animals:w.animals,lastVisit:w.lastVisit,lastSail:w.lastSail,structures:w.structures,ratNight:w.ratNight,dock:w.dock,arena:w.arena,rubble:w.rubble};
   }
   function unpackRegion(id,s,time){
     const def=G.REGIONS[id],{w,h}=def;
@@ -64,7 +64,7 @@
     const world={w,h,seed:number(s.seed),spawn:s.spawn,
       ground:decode(s.ground,G.GROUNDS,size),obj:decode(s.obj,G.OBJECTS,size),
       ...G.regionState(w,h),lastVisit:G.clamp(number(s.lastVisit,time),0,time),
-      lastSail:validPoint(s.lastSail,def)?s.lastSail:null,structures:s.structures,ratNight:s.ratNight,dock:s.dock,arena:s.arena};
+      lastSail:validPoint(s.lastSail,def)?s.lastSail:null,structures:s.structures,ratNight:s.ratNight,dock:s.dock,arena:s.arena,rubble:s.rubble};
     if(s.explored!=null)world.explored=decode(s.explored,[0,1],size);
     for(const i of array(s.bridges)){
       if(!validCell(i,size))throw Error('桥梁数据无效');
@@ -174,7 +174,7 @@
       echo:G.echo||0,cleared:!!G.cleared,clearDay:G.clearDay,title:G.worldTitle,tomb:G.tomb,
       time:G.time,day:G.day,worldTime:G.worldTime,savedAt:Date.now(),current:G.currentRegion,
       weather:G.weather,lastBloodMoon:G.lastBloodMoon,bloodMoon:G.bloodMoon,bloodMoonDeaths:G.bloodMoonDeaths,
-      events:G.events,npcs:G.npcData,quests:G.quest,
+      events:G.events,npcs:G.npcData,quests:G.quest,pets:G.pets,
       thumb:G.mapThumbnail?.(),migratedNotice:G.migratedNotice,
       regions:Object.fromEntries(Object.entries(G.regions).map(([id,region])=>
         [id,packRegion(region,region===w?drops:region.drops)])),
@@ -214,6 +214,7 @@
     G.bindRegion(s.current,regions[s.current]);G.player=player;
     player.boat=G.boats.find(boat=>boat.id===s.player.boat)??null;
     G.loadQuest(s.quests);G.loadResidents(s.npcs);
+    G.pets=array(s.pets).filter(p=>p&&Object.hasOwn(G.PETS,p.key));
     if(Object.hasOwn(G.WEATHER,s.weather?.key)&&Number.isFinite(s.weather.until))G.weather=s.weather;
     G.nextLightning=G.worldTime+10;G.weatherWaterAt=0;
     G.lastBloodMoon=number(s.lastBloodMoon,-10);G.bloodMoon=!!s.bloodMoon;G.bloodMoonDeaths=number(s.bloodMoonDeaths);

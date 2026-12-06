@@ -184,7 +184,7 @@
     }
     return target||fallback;
   }
-  function live(mob){return mob.tame?G.animals.includes(mob):mob.hp>0&&G.mobs.includes(mob);}
+  function live(mob){return mob.tame?G.animals.includes(mob):mob.hp>0&&(G.mobs.includes(mob)||mob.parent?.parts?.includes(mob)&&G.mobs.includes(mob.parent));}
   function actionLock(enemy){
     if(enemy&&!hostile(locked?.mob))return {mob:enemy};
     if(locked?.mob){
@@ -236,7 +236,7 @@
     const {left,top,tile}=G.view;
     const x=(screenX+left)/tile,y=(screenY+top)/tile;
     let mob=null,range=.6;
-    for(const candidate of [...G.mobs,...G.animals]){
+    for(const candidate of [...G.combatTargets(),...G.animals]){
       if(!candidate.tame&&candidate.hp<=0)continue;
       const d=Math.hypot(x-candidate.x,y-candidate.y);
       if(d<=range){mob=candidate;range=d;}

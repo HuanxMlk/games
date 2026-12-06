@@ -1,0 +1,49 @@
+(() => {
+  G.addGround(15,'lava','熔岩',['#ff6a1f','#d9420f','#ffd04a'],{walk:false,place:false,spawn:false});
+  G.addGround(19,'cave_floor','洞穴地',['#3a3d45','#2f3239','#4a4e57']);
+  G.addGround(20,'moss','苔藓地',['#3d6b4f','#2f5640','#5a8f69']);
+  for(const [id,key,name,color,shape,props] of [
+    [34,'rope_ladder','绳梯','#a3754e','shaft',{hardness:.5,tool:null}],
+    [55,'stalagmite','石笋','#686981','stalagmite',{solid:true,tall:true,hardness:2,tool:'pick',tier:1,drops:[['stone',2]]}],
+    [56,'silver_ore','幽银矿','#c3c9ec','mineral',{solid:true,tall:true,hardness:7,tool:'pick',tier:4,light:1,drops:[['silver_ore',1]]}],
+    [57,'crystal_cluster','星晶簇','#ba91ef','stalagmite',{solid:true,hardness:4,tool:'pick',tier:3,light:2.5,drops:[['crystal',2,3]]}],
+    [58,'amber_rock','琥珀岩','#dba577','mineral',{solid:true,tall:true,hardness:4,tool:'pick',tier:2,drops:[['amber',1],['stone',1]]}],
+    [59,'cave_mushroom','洞菇','#b7a3ca','mushroom',{hardness:.2,tool:null,light:1,drops:[['mushroom',1]]}],
+    [60,'old_root','古根','#946b57','roots',{solid:true,tall:true,hardness:3,tier:1,drops:[['log',1],['root',2]]}],
+    [61,'shell_egg','石壳虫蛋','#a8a7bb','egg',{hardness:.5,tool:null}],
+    [62,'rubble','塌方','#9da1ac','mineral',{solid:true,tall:true,hardness:3,tool:'pick',tier:1,drops:[['stone',1]]}]
+  ])G.addObject(id,key,name,{color,shape,...props});
+  for(const [id,name,color,kind,props] of [
+    ['silver_ore','幽银矿石','#c6cbe3','material',{}],['root','根须','#9e775d','material',{}],
+    ['ancient_wick','古灯芯','#fff1c1','material',{keyItem:true}],
+    ['rope_ladder','绳梯','#a3754e','place',{place:'rope_ladder'}],
+    ['shell_egg','石壳虫蛋','#a8a7bb','place',{place:'shell_egg'}]
+  ])G.addItem(id,name,kind,{color,...props});
+  G.addRecipe('silver',1,{silver_ore:1,fuel:2},'furnace');
+  G.addRecipe('rope',1,{root:1},'workbench');
+  G.addRecipe('rope_ladder',1,{rope:6,stick:6},'workbench','建筑');
+  G.NPC_DATA.yue={name:'岳铁',role:'铁匠',region:'cavern',color:'#926d66',liked:['iron','silver','cooked_meat','amber'],
+    hated:['honey','red_flower','white_flower'],stock:[['iron',1,40],['iron_arrow',10,60],['iron_shield',1,300],['wood_bow',1,80],['bomb',2,50],['anvil',1,250]],
+    help:'……外面有人吗？石头塌了。帮我挖开。',rescue:'谢了。岳铁，打铁的。地底的幽银是好东西。',
+    chat:['好铁要用好砧。','工具带来，我给你修。','有布有铁，就能造帆船。','叮叮当当，我听着踏实。']};
+  for(const [key,name,hp,speed,damage,color,extras] of [
+    ['blind_bat','盲翼蝠',6,3.8,2,'#a08fbe',{fly:true,drops:[['bone',1],['feather',1,1,.2]]}],
+    ['burrow_worm','掘岩蠕虫',20,3,4,'#9f908c',{stone:true,drops:[['root',1],['amber',1,1,.2]]}],
+    ['crystal_shell','晶壳虫',24,1.4,4,'#c3a2ed',{stone:true,armored:true,drops:[['shell',1],['crystal',1]]}],
+    ['rust_miner','锈甲矿灵',16,1.8,3,'#8caaa2',{drops:[['iron',1],['bone',1],['gold',1,1,.1]]}],
+    ['worm_king','掘岩蠕王',320,2,6,'#b29b87',{kbResist:1,radius:.8}]
+  ])G.addMob(key,{name,hp,speed,damage,color,...extras});
+  G.BOSS_DATA.worm_king={name:'掘岩蠕王',title:'地底的饥饿',line:'地底传来饥饿的声音。',region:'cavern',hp:320,radius:.8,
+    color:'#d4ab7c',arena:12,segments:6,phaseAt:.45,coins:200,stages:[{speed:1.85},{speed:2.35}],
+    drops:[['ancient_wick',1],['life_fruit',1],['worm_fang',1],['amber',4],['silver_ore',6]],
+    attacks:[
+      {key:'burrow',weight:5,cooldown:3.5,windup:1.2,range:24,damage:6,radius:1.65,shape:'circle',target:true,rest:2.5},
+      {key:'tail',weight:4,cooldown:3,windup:.6,range:3.5,damage:4,radius:3,shape:'circle'},
+      {key:'acid',weight:3,cooldown:4,windup:.5,range:15,damage:1,radius:1.55,shape:'circle',target:true},
+      {key:'rubble',weight:2,cooldown:5,windup:1,range:19,damage:5,radius:1.15,shape:'circle',target:true}
+    ]};
+  G.STORY.questSteps.push(
+    ['从古矿井下到地底','main','shaft'],['挖开塌方，找到铁匠岳铁','cavern','yue'],
+    ['击败地底的守护者','cavern','arena']
+  );
+})();

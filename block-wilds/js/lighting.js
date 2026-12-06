@@ -4,6 +4,17 @@
   let buckets=new Map(),mask,mc;
   G.rebuildLights=()=>{
     buckets=new Map();
+    const clusters=new Map(),W=G.world.w;
+    for(let i=0;i<G.world.obj.length;i++)if(G.world.ground[i]===G.groundId.lava){
+      const x=i%W,y=Math.floor(i/W),key=Math.floor(y/4)*Math.ceil(W/4)+Math.floor(x/4);
+      const entry=clusters.get(key)??{x:0,y:0,n:0};
+      entry.x+=x+.5;entry.y+=y+.5;entry.n++;clusters.set(key,entry);
+    }
+    for(const [i,entry] of clusters){
+      const x=entry.x/entry.n,y=entry.y/entry.n,key=(y/BW|0)*columns()+(x/BW|0);
+      if(!buckets.has(key))buckets.set(key,new Map());
+      buckets.get(key).set('lava'+i,{x,y,r:3+entry.n*.2,color:[255,133,51]});
+    }
     for(let i=0;i<G.world.obj.length;i++)if(G.OBJECTS[G.world.obj[i]]?.light||G.world.objData.get(i)?.lit)G.updateLightCell(i);
   };
   G.updateLightCell=i=>{
@@ -35,7 +46,7 @@
     const held=heldLight(),ship=shipLight();if(held)check(held);if(ship)check(ship);
     return value;
   };
-  G.darkness=(time=G.time)=>G.maxDarkness()*(time<360?0:time<390?(time-360)/30:time<570?1:(600-time)/30);
+  G.darkness=(time=G.time)=>G.currentRegion==='cavern'?.97:G.maxDarkness()*(time<360?0:time<390?(time-360)/30:time<570?1:(600-time)/30);
   G.isNight=()=>G.time>=390&&G.time<570;
   G.updateTime=dt=>{
     const old=G.time;G.time+=dt;
@@ -55,7 +66,7 @@
     if(!mask||mask.width!==w||mask.height!==h){mask=G.canvas(w,h);mc=mask.getContext('2d');}
     mc.resetTransform();
     mc.globalCompositeOperation='source-over';mc.clearRect(0,0,w,h);
-    mc.fillStyle='rgba('+G.nightPalette()+','+dark+')';mc.fillRect(0,0,w,h);
+    mc.fillStyle='rgba('+(G.currentRegion==='cavern'?'6,12,20':G.nightPalette())+','+dark+')';mc.fillRect(0,0,w,h);
     mc.globalCompositeOperation='destination-out';
     mc.setTransform(w/width,0,0,h/height,0,0);
     const visible=[];
@@ -65,6 +76,10 @@
       circle(mc,G.player.x*tile-left,G.player.y*tile-top,1.6*tile,'#ffffff80');
     }
     const shimmer=l=>l.r*(l.flicker?1+Math.sin(G.visualTime*12+l.phase)*.05:1)*tile;
+    if(visible.length>64){
+      const x=(left+width/2)/tile,y=(top+height/2)/tile;
+      visible.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));visible.length=64;
+    }
     for(const l of visible)circle(mc,l.x*tile-left,l.y*tile-top,shimmer(l),'#fff');
     ctx.imageSmoothingEnabled=true;ctx.drawImage(mask,0,0,width,height);ctx.imageSmoothingEnabled=false;
     ctx.globalCompositeOperation='lighter';

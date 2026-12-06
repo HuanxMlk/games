@@ -114,6 +114,7 @@
       const bounce=e.age<.3?Math.sin(e.age/.3*Math.PI)*9:Math.sin(G.visualTime*5+e.phase)*3;
       sprite(G.ITEMS[e.stack.id].icon,x-tile*.25,y-tile*.27-bounce,.5);return;
     }
+    if(kind==='pet'){sprite('pet:'+e.key,x-tile*.31,y-tile*.36,.62);return;}
     if(kind==='boat'){G.drawBoat(ctx,e,x,y,tile);return;}
     if(kind==='resident'){
       sprite('npc:'+e.key,x-tile/2,y-tile*.63);
@@ -240,6 +241,7 @@
       for(const e of G.boats)add(e,'boat');
       if(!G.dead)add(p,'player');
       for(const e of G.npcs)add(e,'resident');
+      for(const e of G.pets)if(e.region===G.currentRegion&&e.hp>0)add(e,'pet');
       for(const e of G.drops)add(e,'drop');
       for(const e of G.mobs){
         if(e.key==='watcher'&&G.events.active.fog_night&&G.dist(p,e)>6&&e.shotAt-G.clock>.5)continue;
@@ -290,7 +292,7 @@
       for(const m of G.mobs)if(m.warning)
         G.drawWarning(ctx,m.warning,1-(m.warning.until-G.clock)/m.warning.duration);
     }
-    G.drawEffects?.(ctx);
+    G.drawFields(ctx);G.drawWormParts(ctx);G.drawEffects?.(ctx);
     G.drawLighting?.(ctx);
     if(!G.titleMode){
       for(const [i,state] of G.world.objData)if(state.t&&G.world.obj[i]===G.objectId.sign){

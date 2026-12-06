@@ -27,7 +27,8 @@
     8:()=>G.npcData.lin.met,
     9:()=>G.player.stats.fishCount>0,
     10:()=>G.quest.bosses.coral_king,
-    11:()=>G.quest.pillars.includes('core_tide')
+    11:()=>G.quest.pillars.includes('core_tide'),
+    12:()=>G.quest.visited.includes('cavern'),13:()=>G.npcData.yue.met,14:()=>G.quest.bosses.worm_king
   };
   const reward={
     5:()=>G.giveOrDrop(G.stack('chart_reef')),
@@ -51,6 +52,7 @@
   G.questVisit=(id,first)=>{
     if(!G.quest.visited.includes(id))G.quest.visited.push(id);
     if(first&&id==='reef')G.note('已抵达萤光礁');
+    if(first&&id==='cavern')G.tip('cavern','地底一直很暗，把火把装进副手，留出主手战斗。');
   };
   G.pillarInteract=(t,held)=>{
     if(G.world.obj[t.i]!==o.star_pillar||!t.near)return false;

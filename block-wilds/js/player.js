@@ -10,7 +10,7 @@
   G.pointTarget=(screenX,screenY)=>{
     const {left,top,tile}=G.view,x=(screenX+left)/tile,y=(screenY+top)/tile;
     const t=G.cellTarget(Math.floor(x),Math.floor(y));
-    t.mob=[...G.mobs,...G.animals].find(m=>(m.tame||m.hp>0)&&Math.hypot(x-m.x,y-m.y)<=m.radius+.12);
+    t.mob=[...G.combatTargets(),...G.animals].find(m=>(m.tame||m.hp>0)&&Math.hypot(x-m.x,y-m.y)<=m.radius+.12);
     return t;
   };
   G.updatePlayer=dt=>{
@@ -54,6 +54,7 @@
   const harvest=G.harvestTarget=target=>{
     if(!target.inside)return null;
     const id=G.world.obj[target.i];
+    if(G.world.objData.get(target.i)?.fixed)return null;
     if(id)return G.OBJECTS[id].hardness?G.OBJECTS[id]:null;
     const floor=G.GROUNDS[G.world.ground[target.i]]?.key;
     return G.ITEMS[floor]?.kind==='floor'?{key:floor,hardness:.8,tier:0,drops:[[floor,1]],color:G.ITEMS[floor].color,floor:true}:null;
@@ -104,7 +105,8 @@
     const o=G.OBJECTS[id];
     return t.inside&&t.near&&!G.world.obj[t.i]&&
       (floor?(g===1||G.GROUNDS[g]?.place&&G.ITEMS[G.GROUNDS[g].key]?.kind!=='floor'):(G.GROUNDS[g]?.place&&
-        (id!==20||[3,4,5,G.groundId.coral_sand].includes(g))&&(!o.solid||!G.occupied(t.x,t.y))));
+        (id!==20||[3,4,5,G.groundId.coral_sand].includes(g))&&
+        (id!==G.objectId.rope_ladder||[G.groundId.rock_floor,G.groundId.cave_floor].includes(g))&&(!o.solid||!G.occupied(t.x,t.y))));
   };
   const place=G.place=(t,def)=>{
     if(!G.canPlace(t,def)){G.player.placeError=G.clock+.6;return;}
@@ -126,7 +128,7 @@
     if(G.boatAction(t))return;
     const npc=G.residentAt(t.x+.5,t.y+.5);
     if(npc&&t.near){G.openResident(npc);return;}
-    if(G.pillarInteract(t,def))return;
+    if(G.pillarInteract(t,def)||G.petInteract(t))return;
     if(G.player.boat){if(def)G.useItem(def);return;}
     if(id===2){
       const state=G.world.objData.get(t.i);

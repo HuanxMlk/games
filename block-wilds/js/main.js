@@ -9,7 +9,7 @@
     G.godMode=false;G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
     G.paused=false;G.blockPlayer=false;G.titleMode=false;
     G.view.x=G.player.x;G.view.y=G.player.y;
-    G.voyage=null;G.resetQuest();G.resetResidents();G.weatherReset();G.eventsReset();G.rebuildRegion();G.resetLife();G.resetExtra?.();
+    G.voyage=null;G.resetPets();G.resetQuest();G.resetResidents();G.weatherReset();G.eventsReset();G.rebuildRegion();G.resetLife();G.resetExtra?.();
   };
   let acc=0,last=performance.now();
   function frame(now) {
@@ -28,7 +28,7 @@
   function update(dt){
     G.clock+=dt;G.worldTime+=dt;
     if(!G.dead)G.tickStatuses(G.player);
-    G.questCheck();G.updateResidents();G.checkArena();G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
+    G.questCheck();G.updateResidents();G.updatePets(dt);G.updateFields();G.checkArena();G.updatePlayer(dt);G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
     G.tickWorld();G.lifeStep(dt);G.weatherStep();G.eventStep();G.updateDefenses();G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
   }
   if(new URLSearchParams(location.search).get('debug')==='1'){
