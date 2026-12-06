@@ -1,5 +1,5 @@
 (() => {
-  const BW=16, {W,H}=G.C;
+  const BW=16, NIGHT_DARK=.93, {W,H}=G.C;
   let buckets=new Map(),mask,mc;
   G.rebuildLights=()=>{
     buckets=new Map();
@@ -32,10 +32,11 @@
     const held=heldLight();if(held)check(held);
     return value;
   };
-  G.darkness=(time=G.time)=>time<360?0:time<390?(time-360)/30*.88:time<570?.88:(600-time)/30*.88;
+  G.darkness=(time=G.time)=>time<360?0:time<390?(time-360)/30*NIGHT_DARK:time<570?NIGHT_DARK:(600-time)/30*NIGHT_DARK;
   G.isNight=()=>G.time>=390&&G.time<570;
   G.updateTime=dt=>{
     const old=G.time;G.time+=dt;
+    if(old<330&&G.time>=330)G.note('太阳快落山了，准备火把和住处');
     if(old<360&&G.time>=360){G.note('天快黑了，点起火把！');G.sound('dusk');}
     if(G.time>=600){G.time-=600;G.day++;G.note('天亮了');}
   };

@@ -311,7 +311,13 @@
   function bigMap(){
     const node=panel('map','荒野地图',closePanel),map=G.canvas(512,512);
     map.id='world-map';map.setAttribute('aria-label','已探索的荒野地图');
-    node.append(map,element('p','hint','白点：当前位置　绿旗：复活点　红叉：遗落包'));
+    const oreLegend=element('p','map-ores');
+    for(const [id,color] of Object.entries(G.mapOreColors)){
+      const entry=element('span'),swatch=element('span','map-swatch');
+      swatch.style.backgroundColor=color;swatch.setAttribute('aria-hidden','true');
+      entry.append(swatch,G.OBJECTS[id].name);oreLegend.append(entry);
+    }
+    node.append(map,element('p','hint','白点：当前位置　绿旗：复活点　红叉：遗落包'),oreLegend);
     G.drawLargeMap(map);
   }
   G.openDeath=()=>{

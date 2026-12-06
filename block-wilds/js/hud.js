@@ -1,13 +1,19 @@
 (() => {
   const {W,H}=G.C, map=G.canvas(W,H), mc=map.getContext('2d');
+  const largeMap=G.canvas(W*2,H*2), lc=largeMap.getContext('2d'), exploredOres=new Map();
   let lastCell=-1,mapRevision=0,largeRevision=-1,largePoint='';
-  const colors={1:'#235c29',2:'#477531',4:'#a8a5a1',5:'#9aa0a8',6:'#373742',7:'#d8a27e',8:'#ffd34d',9:'#6fe3ff'};
+  const oreColors=G.mapOreColors={6:'#373742',7:'#d8a27e',8:'#ffd34d',9:'#6fe3ff'};
+  const colors={1:'#235c29',2:'#477531',4:'#a8a5a1',5:'#9aa0a8',...oreColors};
   G.paintMapCell=i=>{
     const w=G.world,id=w.obj[i];
-    mc.fillStyle=w.explored[i]?(colors[id]||(id>=10&&id<=20?'#ad794f':G.GROUNDS[w.ground[i]].colors[0])):'#080c14';
+    const explored=w.explored[i];
+    if(explored&&oreColors[id])exploredOres.set(i,oreColors[id]);
+    else exploredOres.delete(i);
+    mc.fillStyle=explored?(colors[id]||(id>=10&&id<=20?'#ad794f':G.GROUNDS[w.ground[i]].colors[0])):'#080c14';
     mc.fillRect(i%W,i/W|0,1,1);mapRevision++;
   };
   G.resetMap=()=>{
+    exploredOres.clear();
     mc.fillStyle='#080c14';mc.fillRect(0,0,W,H);lastCell=-1;mapRevision++;largeRevision=-1;
     for(let i=0;i<W*H;i++)if(G.world.explored[i])G.paintMapCell(i);
   };
@@ -34,12 +40,23 @@
     }
     ctx.fillStyle=Math.floor(G.visualTime*3)%2?'#fff':'#b5dfee';ctx.fillRect(x(p.x)-2,y(p.y)-2,4,4);
   }
+  function paintLargeMap(){
+    lc.imageSmoothingEnabled=false;
+    lc.drawImage(map,0,0,W*2,H*2);
+    // Lay down the outlines first so adjacent outlines never cover ore colors.
+    lc.fillStyle='#0d1018';
+    for(const i of exploredOres.keys())lc.fillRect(i%W*2-2,(i/W|0)*2-2,6,6);
+    for(const [i,color] of exploredOres){
+      lc.fillStyle=color;lc.fillRect(i%W*2-1,(i/W|0)*2-1,4,4);
+    }
+  }
   G.drawLargeMap=canvas=>{
     const p=G.player,point=[p.x,p.y,...p.respawn].join(',');
     if(largeRevision===mapRevision&&largePoint===point&&canvas.dataset.drawn)return;
+    if(largeRevision!==mapRevision)paintLargeMap();
     largeRevision=mapRevision;largePoint=point;canvas.dataset.drawn='1';
     const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(map,0,0,W*2,H*2);marks(ctx,0,0,2,0,0);
+    ctx.drawImage(largeMap,0,0);marks(ctx,0,0,2,0,0);
   };
   function box(ctx,x,y,w,h,selected=false){
     ctx.fillStyle='#1d2433e8';ctx.fillRect(x,y,w,h);

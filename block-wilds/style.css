@@ -23,21 +23,22 @@ button:disabled{opacity:.54;cursor:default}
 .slot-number{top:1px;left:3px;font:10px monospace;color:#c5cde0}
 .slot-count{bottom:2px;right:3px;font:700 12px monospace}
 .durability{bottom:1px;height:2px;left:3px}
-.tabs{display:flex;gap:3px;margin-bottom:8px}
-.tab{padding:5px 7px;font-size:12px}
-.station-line{font-size:12px;color:#b9c4d5;margin-bottom:8px}
+.tabs{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:8px}
+.tab{padding:5px 7px;font-size:13px}
+.station-line{font-size:13px;color:#b9c4d5;margin-bottom:8px}
 .recipe-list{height:min(295px,55vh);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px}
-.recipe{width:100%;display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;padding:4px 6px;font-size:12px;gap:3px}
+.recipe{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;padding:4px 6px;font-size:14px;gap:3px}
 .recipe[aria-disabled="true"]{opacity:.54;cursor:default}
 .recipe small{grid-column:1/-1;color:#c3b18f}
-.recipe-icon{width:22px;height:22px}
+.recipe-icon{width:26px;height:26px}
 .ingredients{display:flex;gap:4px;flex-wrap:wrap}
+.ingredients>span{white-space:nowrap}
 .missing{color:#ff888a;font-weight:900}
 #hand{position:fixed;z-index:10;pointer-events:none;background:#11192bd9;padding:3px}
 #item-tip{position:fixed;z-index:11;pointer-events:none;width:max-content;max-width:calc(100vw - 16px);padding:8px 10px;background:#141b29;border:1px solid #78839b;box-shadow:0 3px 12px #0009;color:#dbe2ef;font-size:13px;line-height:1.45;white-space:pre-line}
 #item-tip strong{display:block;color:#ffc857;font-size:14px}
 #overlay .hint{color:#b6c2d4;font-size:12px;margin-top:12px}
-@media(max-width:640px){.pack{grid-template-columns:1fr}.recipe-list{height:22vh}.panel{padding:12px}}
+@media(max-width:640px){.pack{grid-template-columns:minmax(0,1fr)}.pack:not(.chest) .slot-grid{max-width:340px}.recipe-list{height:auto;overflow:visible}.panel{padding:12px}}
 #overlay[data-mode="title"]{align-items:start;padding-top:43vh;background:linear-gradient(180deg,#0d13214a, #0d132117 40%, #0d1321a3)}
 #overlay[data-mode="death"]{background:#10101bd8}
 .title,.pause,.instructions,.seed,.confirm,.death{width:min(385px,92vw)}
@@ -52,3 +53,5 @@ button:disabled{opacity:.54;cursor:default}
 .seed-form input{width:100%;padding:9px;background:#111827;border:1px solid #61708e}
 .map{width:auto;text-align:center}
 #world-map{width:min(512px,80vw,68vh);height:auto;border:2px solid #566078;background:#080c14}
+.map-ores{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:0;color:#b6c2d4;font-size:12px}
+.map-swatch{display:inline-block;width:12px;height:12px;border:1px solid #0d1018;margin-right:4px;vertical-align:middle}

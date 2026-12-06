@@ -22,7 +22,7 @@
       if(g>=7||G.lightAt(x+.5,y+.5)>=.15||G.occupied(x,y))continue;
       let key;
       if(g===6&&counts.rockshell<4)key='rockshell';
-      else if(G.time<570&&G.darkness()>=.6&&counts.night<Math.min(6+2*G.day,16))
+      else if(G.time<570&&G.darkness()>=.6&&counts.night<Math.min(4+2*G.day,16))
         key=G.day>=2&&Math.random()<.35?'watcher':'gloomblob';
       else if(G.time<360&&(g===3||g===4)&&counts.fluffbun<8)key='fluffbun';
       if(key){G.createMob(key,x+.5,y+.5);return;}
