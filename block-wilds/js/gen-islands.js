@@ -28,16 +28,20 @@
         const i=G.index(a,b,w);w.ground[i]=ground;w.obj[i]=0;
       }
   }
-  G.islandTrail=(w,a,b)=>{
-    const dx=b[0]-a[0],dy=b[1]-a[1],steps=Math.ceil(Math.hypot(dx,dy));
-    for(let k=0;k<=steps;k++){
-      const x=Math.floor(a[0]+dx*k/steps),y=Math.floor(a[1]+dy*k/steps);
-      const i=G.index(x,y,w);
-      if(G.GROUNDS[w.ground[i]].walk&&!G.OBJECTS[w.obj[i]]?.solid)continue;
-      const obj=G.OBJECTS[w.obj[i]];
-      if(obj?.hardness===0)continue;
-      if(!G.GROUNDS[w.ground[i]].walk)w.ground[i]=g.wood_floor;
+  G.islandTrail=(w,a,b,bridge=g.wood_floor)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)));
+    let x=Math.floor(a[0]),y=Math.floor(a[1]);
+    function clear(x,y){
+      if(!G.inside(x,y,w))return;
+      const i=G.index(x,y,w),ground=G.GROUNDS[w.ground[i]],obj=G.OBJECTS[w.obj[i]];
+      if(ground.walk&&!obj?.solid||obj?.hardness===0)return;
+      if(!ground.walk)w.ground[i]=bridge;
       w.obj[i]=0;
+    }
+    for(let k=0;k<=steps;k++){
+      const nx=Math.floor(a[0]+dx*k/steps),ny=Math.floor(a[1]+dy*k/steps);
+      if(nx!==x&&ny!==y)clear(x,ny);
+      clear(nx,ny);x=nx;y=ny;
     }
   };
   G.makeArena=(w,x,y,r,ground,boundary,theme)=>{

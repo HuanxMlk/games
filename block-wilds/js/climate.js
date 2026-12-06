@@ -80,7 +80,7 @@
     G.consumeSelected();G.sound('water');
   };
   G.finishHomeCast=()=>{
-    const p=G.player;if(!(p.homeCast<=G.clock))return;
+    const p=G.player;if(!p.homeCast||p.homeCast>G.clock)return;
     p.homeCast=null;
     const {region,x,y}=p.respawn;
     if(G.activeBoss){G.note('一股力量阻止了归巢');return;}

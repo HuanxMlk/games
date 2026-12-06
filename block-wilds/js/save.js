@@ -52,7 +52,11 @@
   const validPoint=(point,world)=>Array.isArray(point)&&point.length===2&&G.inside(...point,world);
   const validCell=(i,size)=>Number.isInteger(i)&&i>=0&&i<size;
   function packRegion(w,drops){
-    return {w:w.w,h:w.h,seed:w.seed,spawn:w.spawn,ground:encode(w.ground),obj:encode(w.obj),
+    let ground=w.ground;
+    if(w===G.world&&G.activeBoss?.lavaEdges){
+      ground=ground.slice();for(const [i,id] of G.activeBoss.lavaEdges)ground[i]=id;
+    }
+    return {w:w.w,h:w.h,seed:w.seed,spawn:w.spawn,ground:encode(ground),obj:encode(w.obj),
       explored:encode(w.explored),bridges:[...w.bridges],bridgeFrom:[...w.bridgeFrom],objData:Object.fromEntries(w.objData),
       drops:drops.map(d=>[...packed(d.stack),d.x,d.y,d.expiresAt,!!d.mobDrop,!!d.laid,!!d.persistent]),
       boats:w.boats,animals:w.animals,lastVisit:w.lastVisit,lastSail:w.lastSail,structures:w.structures,ratNight:w.ratNight,dock:w.dock,arena:w.arena,rubble:w.rubble,springs:w.springs,vines:w.vines,vineDead:w.vineDead};

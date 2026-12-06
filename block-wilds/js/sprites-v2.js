@@ -3,7 +3,10 @@
     const [base,dark,pale]=g.colors;
     r(base,0,0,16,16);
     for(let i=0;i<13;i++)r(i%2?dark:pale,Math.floor(rng()*16),Math.floor(rng()*16));
-    if(g.pattern==='brick'){
+    if(g.key==='lava'){
+      for(let i=0;i<7;i++)r(i%2?pale:dark,(i*3+v*2)%14,i*2,3,1);
+      r('#563542',v*3,10,3,2);
+    }else if(g.pattern==='brick'){
       for(let y=0;y<16;y+=4){r(dark,0,y,16);r(dark,y%8?4:8,y,1,4);}
     }else if(g.pattern==='furrow'){
       for(let x=2;x<16;x+=4){r(dark,x,0,2,16);r(base,x+1,v*3,1,4);}
@@ -165,6 +168,9 @@
         r('#684a4e',6,2,4,10);r(c,3,3,8,3);r(c,7,0,2,14);r(c,3,9,5,2);r(c,9,11,5,2);break;
       case 'egg':
         oval('#786d82',8,9,4,5);oval(c,8,8,3,5);r('#e9dce8',7,5,2,2);break;
+      case 'gate':
+        r('#634c83',2,6,12,8);r('#9e7dcf',3,7,10,6);r('#c2a5e9',5,5,6,7);
+        r('#d7baf5',6,4,4,1);r('#f4d6ff',7,7,2,3);break;
       case 'lilypad':
         oval('#335d52',8,9,6,3);oval(c,8,8,6,3);r('#5f8d6e',8,8,4);r('#f4b4d3',5,6,2,2);break;
       case 'pine':

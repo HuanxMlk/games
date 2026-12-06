@@ -132,7 +132,7 @@
     if(G.boatAction(t))return;
     const npc=G.residentAt(t.x+.5,t.y+.5);
     if(npc&&t.near){G.openResident(npc);return;}
-    if(G.pillarInteract(t,def)||G.petInteract(t))return;
+    if(G.pillarInteract(t,def)||G.petInteract(t)||G.takeDiary(t))return;
     if(G.player.boat){if(def)G.useItem(def);return;}
     if(id===2||id===G.objectId.snowberry){
       const state=G.world.objData.get(t.i);
@@ -165,7 +165,7 @@
     if(p.boat){p.mine=null;G.melee(t,true);return;}
     const boat=G.boatAt(t.x+.5,t.y+.5);
     if(boat&&G.recoverBoat(boat,dt))return;
-    if(G.iceHole(t)||G.catchFirefly(t)||G.farmInteract(t,held(),true)){p.mine=null;return;}
+    if(G.takeDiary(t)||G.iceHole(t)||G.catchFirefly(t)||G.farmInteract(t,held(),true)){p.mine=null;return;}
     if(!G.useLandTool(t,dt)){
       if(harvest(t))mine(t,dt);
       else{p.mine=null;G.melee(t,true);}

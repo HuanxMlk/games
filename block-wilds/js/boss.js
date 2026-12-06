@@ -4,7 +4,7 @@
   const phase=m=>m.hp/m.maxHp<(data[m.key].phaseAt??.5)?1:0;
   const current=()=>G.activeBoss;
   G.clearBoss=()=>{
-    const m=current();
+    const m=current();G.restoreArena(m);
     if(m?.arena){
       for(const i of m.arena.gates)if(G.world.obj[i]===o.boss_seal)G.setObject(i,0);
       for(const i of m.braziers??[])G.setObject(i,o.brazier);
@@ -55,7 +55,7 @@
   G.bossDamage=(m,amount)=>{
     if(!m.boss)return amount;
     if(m.mode==='sleep'||m.mode==='wake'||m.underground)return 0;
-    return amount*(m.stuckUntil>G.clock?1.5:1);
+    return G.bossThermalDamage(m,amount)*(m.stuckUntil>G.clock?1.5:1);
   };
   function warning(m,strike){
     const p=G.player,angle=Math.atan2(p.y-m.y,p.x-m.x);
@@ -111,6 +111,7 @@
     }
   }
   function activeAttack(m,a,dt){
+    if(G.laterBossActive(m,a,dt,hit,recover))return;
     const state=m.action,p=G.player;
     if(a.key==='charge'){
       const x=m.x,y=m.y;
@@ -132,7 +133,7 @@
   }
   G.bossBehavior=(m,dt)=>{
     if(m.mode==='sleep')return;
-    const def=data[m.key];G.bossFrontierPhase(m);
+    const def=data[m.key];G.bossFrontierPhase(m);G.emberPhase(m);
     if(m.key==='worm_king'&&phase(m)&&!m.summoned){
       m.summoned=true;G.spawnNear('burrow_worm',5);G.spawnNear('burrow_worm',6);
     }

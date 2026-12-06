@@ -132,6 +132,7 @@
   G.buildingHint=(t,held=G.heldItem())=>{
     if(!t.inside)return '';
     const def=tileDef(t);
+    if(Number.isInteger(G.diaryAt(t)))return '阅读日记';
     if(G.eventNPC(t.x+.5,t.y+.5))return '与阿蔓交易';
     if(G.residentAt(t.x+.5,t.y+.5))return '对话';
     if(G.petNear(t.x+.5,t.y+.5))return '伙伴';
@@ -194,7 +195,10 @@
     if(id===o.easel)return {p:Math.floor(G.hash2(t.x,t.y,G.seed)*6)};
     return null;
   };
-  G.onBuildingPlaced=(t,id)=>{if(id===o.sign)editSign(t);};
+  G.onBuildingPlaced=(t,id)=>{
+    if(id===o.sign)editSign(t);
+    if(id===o.star_gate)G.linkGate(t);
+  };
   G.snapBuildLine=(a,b)=>{
     const dx=b.x-a.x,dy=b.y-a.y;
     if(!dx&&!dy)return [a];

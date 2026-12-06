@@ -1,10 +1,10 @@
 (() => {
   const steps=G.STORY.questSteps,o=G.objectId;
-  G.resetQuest=()=>{G.quest={active:false,step:1,done:[],flags:{},steles:[],visited:['main'],bosses:{},pillars:[null,null,null,null],tips:[],commissions:{day:-1,list:[]}};};
+  G.resetQuest=()=>{G.quest={active:false,step:1,done:[],flags:{},steles:[],visited:['main'],bosses:{},pillars:[null,null,null,null],diaries:[],tips:[],commissions:{day:-1,list:[]}};};
   G.loadQuest=s=>{
     if(!s||typeof s!=='object')return;
     const q=G.quest;
-    for(const key of ['done','steles','visited','pillars','tips'])if(Array.isArray(s[key]))q[key]=s[key];
+    for(const key of ['done','steles','visited','pillars','tips','diaries'])if(Array.isArray(s[key]))q[key]=s[key];
     for(const key of ['flags','bosses','commissions'])if(s[key]&&typeof s[key]==='object')q[key]=s[key];
     q.active=!!s.active;q.step=Number.isInteger(s.step)&&s.step>0?s.step:1;
   };
@@ -31,11 +31,13 @@
     12:()=>G.quest.visited.includes('cavern'),13:()=>G.npcData.yue.met,14:()=>G.quest.bosses.worm_king,
     15:()=>G.count('sailboat')||Object.values(G.regions).some(w=>w.boats.some(b=>b.type==='sailboat')),
     16:()=>G.npcData.tai.met,17:()=>G.quest.bosses.mushroom_mother,
-    18:()=>G.npcData.rin.met,19:()=>G.quest.bosses.frost_fang
+    18:()=>G.npcData.rin.met,19:()=>G.quest.bosses.frost_fang,
+    20:()=>G.quest.diaries.length>0,21:()=>G.quest.diaries.length===5,22:()=>G.quest.bosses.ember_colossus
   };
   const reward={
     5:()=>G.giveOrDrop(G.stack('chart_reef')),
-    11:()=>{G.giveOrDrop(G.stack('stardust',5));G.note('伊格在地图上标记了古矿井');}
+    11:()=>{G.giveOrDrop(G.stack('stardust',5));G.note('伊格在地图上标记了古矿井');},
+    21:()=>G.giveOrDrop(G.stack('keeper_badge'))
   };
   G.questCheck=()=>{
     const q=G.quest;

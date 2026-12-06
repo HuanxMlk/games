@@ -23,6 +23,7 @@
         continue;
       }
       if(G.dist(e,p)>e.r||G.rollInvulnerable())continue;
+      if(e.key==='lava'&&(G.hasStatus(p,'fireproof')||G.armorSet()==='ember'))continue;
       if(e.key==='poison'&&G.lightAt(p.x,p.y)>.85){G.effects.splice(i,1);continue;}
       e.at=G.clock+def.interval;
       if(def.damage)G.damagePlayer(def.damage,e.source,{periodic:true});

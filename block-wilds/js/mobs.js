@@ -131,13 +131,13 @@
       }
       return;
     }
-    if(G.reefBehavior(m,dt,move,path,wander)||G.regionBehavior?.(m,dt,move,path,wander))return;
     if(m.key==='crimson_walker'){G.crimsonBehavior(m,dt,move,path);return;}
     if(def.wallDamage){
       const mx=Math.floor(m.x)-field.x0,my=Math.floor(m.y)-field.y0;
       const canReach=mx>=0&&my>=0&&mx<S&&my<S&&field.open[my*S+mx]>=0;
       if(!canReach&&G.wallAttack(m,dt,move))return;
     }
+    if(G.reefBehavior(m,dt,move,path,wander)||G.regionBehavior(m,dt,move,path,wander))return;
     if(m.key==='night_rat'){G.ratBehavior(m,dt);return;}
     if(m.key==='bees'){
       if(d<.65&&m.attackAt<=G.clock){m.attackAt=G.clock+.9;G.damagePlayer(def.damage,m);}

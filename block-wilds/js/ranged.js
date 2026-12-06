@@ -109,7 +109,7 @@
     G.burst(x,y,shot.color,18);
     if(inflict)G.burst(x,y,'#ffe2a1',12);
   }
-  const naturalRock=new Set(['stone','coal_ore','iron_ore','gold_ore','ice_block','basalt_rock','stalagmite','rubble']);
+  const naturalRock=new Set(['stone','coal_ore','iron_ore','gold_ore','ice_block','basalt','stalagmite','rubble']);
   function detonate(shot){
     const {x,y,radius}=shot;
     for(const m of G.mobs.slice())if(G.dist(m,shot)<=radius)G.attackMob(m,10,{elem:'fire',knockback:1});

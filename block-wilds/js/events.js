@@ -202,6 +202,9 @@
   };
   G.eventPickup=()=>{
     const p=G.player,i=G.index(Math.floor(p.x),Math.floor(p.y));
+    if(G.world.obj[i]===o.bottle&&Number.isInteger(G.world.objData.get(i)?.diary)){
+      G.takeDiary(G.cellTarget(p.x|0,p.y|0),false);return;
+    }
     if(G.world.obj[i]===o.bottle&&!G.acquire(G.stack('bottle'))){G.setObject(i,0);G.sound('pickup');}
   };
   G.fireflyPoints=()=>{
