@@ -18,7 +18,7 @@
     m.mode='wake';m.next=G.clock+1.5;m.attackId=null;
     G.activeBoss=m;m.damageAtStart=G.player.stats.damageTaken||0;
     G.banner={text:def.name,sub:def.title+' · '+def.line,until:G.clock+2.6};
-    G.sound('dusk');
+    G.sound('bossAwake');
     if(arena){
       for(const i of arena.gates)if(!G.world.obj[i])G.setObject(i,o.boss_seal);
       m.braziers=[];
@@ -30,7 +30,8 @@
   }
   function create(key,x,y,arena=null){
     const def=data[key];if(!def)return null;
-    const m=G.createMob(key,x,y),difficulty={easy:.7,normal:1,peaceful:1,hard:1.3,hardcore:1.5};
+    const m=G.createMob(key,x,y);if(!m)return null;
+    const difficulty={easy:.7,normal:1,peaceful:1,hard:1.3,hardcore:1.5};
     m.hp=m.maxHp=Math.round(def.hp*(difficulty[G.difficulty]??1)*G.echoScale(true));
     Object.assign(m,{boss:true,story:true,arena,mode:'sleep',cd:{},recent:[],kbResist:1});
     if(def.segments)m.parts=Array.from({length:def.segments},(_,i)=>({
@@ -166,6 +167,7 @@
       p.coins+=def.coins;
     }
     G.clearBoss();G.sound('goal');G.burst(m.x,m.y,def.color,32);
+    if(G.settings.shake)G.bossFlashAt=performance.now()+500;
     G.banner={text:'击败 '+def.name+'！',until:G.clock+2.5};
     G.saveGame();return true;
   };

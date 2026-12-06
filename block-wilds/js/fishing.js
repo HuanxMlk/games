@@ -64,7 +64,7 @@
       stats.fishCount=(stats.fishCount||0)+1;
     }else G.note((treasure?'钓到小宝箱：':'钓到：')+G.ITEMS[item[0]].name);
     G.burst(state.x,state.y,'#aeeafa',15);
-    G.sound('harvest');G.stopFishing();G.wearTool();
+    G.sound('fishCatch');G.stopFishing();G.wearTool();
   }
   G.fishAct=()=>{
     const s=current();if(!s)return false;
@@ -79,10 +79,10 @@
     const success=Math.abs(G.fishPosition(s)-s.center)<=s.width/2;
     s.flash=G.clock+.18;s.success=success;
     if(success){
-      s.hit++;G.sound('goal');
+      s.hit++;G.sound('fishHit');
       if(s.hit>=s.required)land(s);else resetZone(s);
     }else{
-      s.miss++;G.sound('hit');
+      s.miss++;G.sound('fishMiss');
       if(s.miss>=3)G.stopFishing('鱼挣脱了');
     }
     return true;
@@ -93,7 +93,7 @@
     if(G.dead||G.regionTransition||G.player.roll||G.heldItem()?.id!==s.rod||G.dist(s,G.player)>5.5){
       G.stopFishing();return;
     }
-    if(s.stage==='cast'&&G.clock-s.castAt>=.4){s.stage='wait';G.sound('water');}
+    if(s.stage==='cast'&&G.clock-s.castAt>=.4){s.stage='wait';G.sound('bobber');}
     if(s.stage==='wait'&&G.clock>=s.biteAt){
       s.stage='bite';s.loot=pickLoot(s);s.until=G.clock+.8;G.sound('bite');
     }else if((s.stage==='bite'||s.stage==='game')&&G.clock>s.until)G.stopFishing('鱼跑了');

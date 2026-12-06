@@ -35,7 +35,7 @@
   function board(boat){
     const p=pointer();
     p.boat=boat;p.x=boat.x;p.y=boat.y;boat.vx=boat.vy=0;
-    G.stopFishing();G.sound('water');
+    G.stopFishing();G.sound('board');
   }
   function disembark(t){
     const p=pointer();
@@ -96,7 +96,7 @@
     if(p.mine.progress>=1){
       G.giveOrDrop(G.stack(boat.type,1,boat.dur));
       G.boats.splice(G.boats.indexOf(boat),1);p.mine=null;
-      G.sound('water');
+      G.sound('board');
     }
     return true;
   };
@@ -118,6 +118,7 @@
     if(G.world.obj[i]===o.coral&&(b.bumpAt??0)<=G.clock){b.bumpAt=G.clock+1;G.hitBoat(1);}
     if(!p.boat)return;
     stepBoat(b,nx,ny);p.x=b.x;p.y=b.y;
+    if((dx||dy)&&(b.soundAt??0)<=G.clock){b.soundAt=G.clock+(b.type==='raft'?.75:1.35);G.sound(b.type==='raft'?'oar':'sail');}
     if(dx||dy)b.facing=Math.abs(dx)>Math.abs(dy)?(dx>0?2:1):(dy>0?0:3);
   };
   G.hitBoat=amount=>{

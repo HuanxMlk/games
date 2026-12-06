@@ -278,7 +278,9 @@
       handInfo=element('div','touch-hand-info');handInfo.hidden=true;
       handInfo.append(element('span'),button('丢掉',()=>{
         if(!G.touchMode||!carry)return;
-        G.dropInFront(carry);carry=null;updateHand();
+        carry.count=G.dropInFront(carry);
+        if(!carry.count)carry=null;else G.note('地上的东西太多了');
+        updateHand();
       }));
       overlay.firstElementChild.append(pack,handInfo);
       packView={grids,recipes};
@@ -419,6 +421,7 @@
       button('音效：'+(G.audio?.muted?'关':'开'),()=>{
         G.audio?.toggle();pauseMenu();
       }),
+      button('拍照',()=>{resume();G.takePhoto();}),
       button('重置引导',()=>{G.resetTutorial();resume();}),
       button('保存并回到标题',()=>{
         G.saveGame();G.resetGame(G.makeWorld(G.seedFor('')));G.openTitle();

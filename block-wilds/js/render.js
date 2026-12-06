@@ -37,6 +37,14 @@
         if(y<H-1&&G.world.ground[i+W]>=2)ctx.fillRect(sx,sy+tile-z,tile,z);
       }
     }
+    if(id===G.groundId.marsh_water){
+      const dry=cell=>cell!==undefined&&cell!==id&&cell>=2;
+      ctx.fillStyle=Math.floor(G.visualTime*3+x+y)%4?'#5d8b72':'#6e9d83';
+      if(x&&dry(G.world.ground[i-1]))ctx.fillRect(sx,sy,z,tile);
+      if(x<W-1&&dry(G.world.ground[i+1]))ctx.fillRect(sx+tile-z,sy,z,tile);
+      if(y&&dry(G.world.ground[i-W]))ctx.fillRect(sx,sy,tile,z);
+      if(y<H-1&&dry(G.world.ground[i+W]))ctx.fillRect(sx,sy+tile-z,tile,z);
+    }
     if(id===3&&G.world.ground[i+W]===2){ctx.fillStyle='#4e9140';ctx.fillRect(sx,sy+tile-z,tile,z);}
   }
   function object(i,id,sx,sy,tile){
@@ -85,6 +93,12 @@
     const offset=o.shape==='altar'?tile:o.shape==='wreck'?tile*.5:0;
     sprite('o'+id+':'+f,sx-offset,sy-(o.shape==='wreck'?tile*.25:offset));
     if(o.shape==='pillar'&&f){ctx.fillStyle=G.pillarColors[state.core]??'#abe7ff';ctx.fillRect(sx+7*z,sy+4*z,z*2,z*2);}
+    const mark=G.oreSymbols?.[o.key];
+    if(mark&&G.settings.oreMarks&&!G.photoMode){
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+Math.round(7*z)+'px sans-serif';
+      ctx.lineWidth=2;ctx.strokeStyle='#0c1322';ctx.strokeText(mark,sx+tile/2,sy+tile*.54);
+      ctx.fillStyle='#fff3c1';ctx.fillText(mark,sx+tile/2,sy+tile*.54);
+    }
     if(o.hp||o.shape==='table')drawJoins(i,o,sx,sy,tile);
     if(o.hp&&state?.hp<o.hp)sprite('crack'+Math.min(3,Math.floor(4*(1-state.hp/o.hp))),sx,sy);
     if(o.tall&&!G.OBJECTS[G.world.obj[i+W]]?.tall){
@@ -262,6 +276,7 @@
     const x1=Math.min(W,Math.ceil((view.left+width)/tile)+2),y1=Math.min(H,Math.ceil((view.top+height)/tile)+2);
     ctx.fillStyle='#22608a';ctx.fillRect(0,0,width,height);
     for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)ground(G.index(x,y),x,y,x*tile-view.left,y*tile-view.top,tile);
+    G.drawFootprints(ctx);
     const rows=Array.from({length:y1-y0},()=>[]);
     function add(e,kind){
       const row=rows[Math.floor(e.y)-y0];
@@ -297,7 +312,7 @@
       sprite('crown',(x-.25)*tile-view.left,(y-.75)*tile-view.top);
       ctx.globalAlpha=1;
     }
-    const showTarget=!G.titleMode&&!G.blockPlayer&&!G.dead&&G.panels.mode!=='map';
+    const showTarget=!G.photoMode&&!G.titleMode&&!G.blockPlayer&&!G.dead&&G.panels.mode!=='map';
     if(showTarget&&!G.touchMode){
       const t=G.target(),x=t.x*tile-view.left,y=t.y*tile-view.top;
       if(p.mine)sprite('crack'+Math.min(3,Math.floor(p.mine.progress*4)),x,y);
@@ -312,7 +327,7 @@
       const i=p.mine.i;
       sprite('crack'+Math.min(3,Math.floor(p.mine.progress*4)),(i%W)*tile-view.left,Math.floor(i/W)*tile-view.top);
     }
-    if(!G.titleMode){
+    if(!G.titleMode&&!G.photoMode){
       const throwDef=!G.touchMode&&!G.blockPlayer&&G.heldItem()?.throwable;
       if(throwDef){
         const t=G.target(),p=G.throwPoint(t.x+.5,t.y+.5);
@@ -340,7 +355,16 @@
       touchOutline(G.touchActionTarget,false);
       touchOutline(G.touchOrder?.target,true);
     }
-    G.drawDefenses(ctx);G.drawEvents(ctx);G.drawWeather(ctx);G.drawAsh(ctx);if(!G.titleMode)G.drawClimate(ctx);G.drawBossExtras(ctx);G.drawEmberAttack(ctx);G.drawFishing(ctx);G.drawHud?.(ctx,dt);
+    G.drawDefenses(ctx);G.drawEvents(ctx);G.drawWeather(ctx);G.drawAsh(ctx);if(!G.titleMode)G.drawClimate(ctx);G.drawBossExtras(ctx);G.drawEmberAttack(ctx);G.drawFishing(ctx);G.drawRegionalEffects(ctx);
+    if(G.endingScene){G.drawEndingLandscape(ctx);return;}
+    if(G.photoMode)return;
+    if(G.settings.pickupRange&&!G.dead&&!G.titleMode){
+      ctx.strokeStyle='#ffdfa379';ctx.lineWidth=1.2;
+      ctx.setLineDash([4,5]);ctx.beginPath();
+      ctx.arc(p.x*tile-view.left,p.y*tile-view.top,G.pickupRadius(false)*tile,0,2*Math.PI);
+      ctx.stroke();ctx.setLineDash([]);
+    }
+    G.drawHud?.(ctx,dt);
     G.drawRaid(ctx);G.drawEyeExtras(ctx);
     G.drawQuestArrow(ctx);G.drawPinnedRecipe(ctx);G.drawProgress(ctx);G.drawVoyage(ctx);
   };
@@ -389,6 +413,7 @@
     particles=particles.filter(p=>p.age<p.life);letters=letters.filter(l=>l.age<.85);
   };
   G.drawEffects=ctx=>{
+    G.metrics.particles=particles.length;
     const {tile,left,top,zoom}=G.view;
     for(const p of particles){
       const life=p.age/p.life,x=Math.round(p.x*tile-left),y=Math.round((p.y-p.z*.45)*tile-top);

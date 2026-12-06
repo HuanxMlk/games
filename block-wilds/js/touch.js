@@ -49,7 +49,6 @@
 
   let joystick=null,working=null,scene=null,bar=null,locked=null;
   let nextBerryAt=0;
-  let safe={left:0,right:0,top:0,bottom:0};
   const {REACH}=G.C;
   const actionLabels={tree:'砍树',tallgrass:'割草',pebbles:'捡石子',stone:'挖石头',
     coal_ore:'挖煤',iron_ore:'挖铁',gold_ore:'挖金',crystal_ore:'挖星晶',driftwood:'拾漂流木',
@@ -63,31 +62,7 @@
   G.touchMode=coarse.matches;
   const active=()=>G.player&&!G.titleMode&&!G.dead&&!G.panels.mode&&!G.touchPortrait&&!G.paused&&!G.sleepUntil&&!G.regionTransition;
 
-  G.touchLayout=()=>{
-    const {width,height}=G.view;
-    const usable=width-safe.left-safe.right;
-    const slot=G.clamp(Math.floor((usable-340)/9),34,48);
-    const start=safe.left+Math.round((usable-slot*9)/2);
-    const size=usable<760?96:116;
-    const bottom=height-safe.bottom;
-    const stickLeft=Math.max(safe.left,Math.min(safe.left+34,start-120));
-    return {safe,slot,start,bottom,stickLeft,stickX:stickLeft+56,stickY:bottom-90,
-      mini:{x:width-safe.right-size-15,y:safe.top+15,width:size,height:size}};
-  };
-  function refresh(){
-    const css=getComputedStyle(probe);
-    safe=Object.fromEntries(['left','right','top','bottom'].map(side=>[side,parseFloat(css.getPropertyValue('padding-'+side))||0]));
-    const {width,height,tile}=G.view;
-    const rotate=G.touchMode&&width<height&&width<600;
-    if(rotate&&!G.touchPortrait)G.cancelTouchGestures?.();
-    G.touchPortrait=rotate;
-    portrait.hidden=!rotate;
-    if(!tile)return;
-    const {mini:box,stickLeft}=G.touchLayout();
-    ui.style.setProperty('--stick-left',stickLeft+'px');
-    Object.assign(mini.style,{left:box.x-3+'px',top:box.y-3+'px',width:box.width+6+'px',height:box.height+6+'px'});
-    Object.assign(pause.node.style,{left:box.x-55+'px',top:box.y-3+'px'});
-  }
+  G.attachTouchLayout({ui,probe,portrait,mini,pause:pause.node,pack:pack.node});
   G.setTouchMode=enabled=>{
     if(enabled===G.touchMode)return;
     G.touchMode=enabled;
@@ -100,7 +75,6 @@
     G.syncTouchUI();
   };
   document.documentElement.classList.toggle('touch-mode',G.touchMode);
-  G.touchResized=refresh;
 
   function setIcon(control,id){
     if(control.icon.dataset.icon===id)return;
@@ -119,7 +93,8 @@
     const farm=G.farmHint(t);
     return G.tileWork(t)||(['收获','浇水','装水'].includes(farm)?farm:'')||actionLabels[G.OBJECTS[objectAt(t)]?.key];
   };
-  const ripeBush=t=>objectAt(t)===bush&&(G.world.objData.get(t.i)?.ripeAt??0)<=G.worldTime;
+  const berryBush=t=>[bush,G.objectId.snowberry].includes(objectAt(t));
+  const ripeBush=t=>berryBush(t)&&(G.world.objData.get(t.i)?.ripeAt??0)<=G.worldTime;
   const natural=t=>t.inside&&(Boolean(actionLabel(t))||ripeBush(t));
   const cellDistance=t=>Math.hypot(t.x+.5-G.player.x,t.y+.5-G.player.y);
 
@@ -132,6 +107,7 @@
     const def=G.heldItem(),tool=def?.tool?.type,p=G.player;
     shield.node.hidden=!G.ITEMS[p.equip.off?.id]?.block;
     shield.node.classList.toggle('pressed',!!p.guarding);
+    roll.node.hidden=!!p.boat;
     roll.node.disabled=!!p.roll||G.clock<p.rollAt;
     if(p.fishing){
       setLabel(action,p.fishing.stage==='game'?'点！':p.fishing.stage==='bite'?'咬钩！':'收杆');
@@ -141,12 +117,12 @@
     const enemy=nearestMob(true);
     const target=G.touchActionTarget=working===null?chooseAction(enemy):actionLock(enemy);
     const picking=target&&!target.mob&&ripeBush(target);
-    const toolIcon=(target?.mob?tool:target&&['pick','axe','shovel','hoe'].includes(tool))?def.id:'hand';
-    setLabel(action,target?.mob?(def?.ranged?(def.ranged.mp?'施法':'射击'):'攻击'):picking?'摘浆果':target?actionLabel(target):'——');
-    setIcon(action,picking?'berry':toolIcon);
+    const toolIcon=(target?.care||target?.mob?tool:target&&['pick','axe','shovel','hoe'].includes(tool))?def.id:'hand';
+    setLabel(action,target?.care?'剪毛':target?.mob?(def?.ranged?(def.ranged.mp?'施法':'射击'):'攻击'):picking?(objectAt(target)===bush?'摘浆果':'摘雪莓'):target?actionLabel(target):'——');
+    setIcon(action,picking?(objectAt(target)===bush?'berry':'snowberry'):toolIcon);
     action.node.classList.toggle('danger',Boolean(enemy));
     action.node.classList.toggle('idle',!target);
-    const itemText=def?.throwable?'投掷':def?.ranged?.healing?'施法':itemLabels[def?.kind];
+    const itemText=def?.throwable?'投掷':def?.ranged?.healing?'施法':def?.kind==='core'?'嵌入':def?.id==='keeper_lamp'?'点灯':itemLabels[def?.kind];
     item.node.hidden=!itemText;
     if(!item.node.hidden){
       setLabel(item,itemText);
@@ -167,8 +143,9 @@
   }
   function chooseAction(enemy){
     if(enemy)return {mob:enemy};
-    const rabbit=nearestMob(false);
-    if(rabbit)return {mob:rabbit};
+    const def=G.heldItem(),rabbit=nearestMob(false);
+    const wool=def?.id==='shears'&&G.animals.find(m=>G.dist(G.player,m)<=2&&G.animalHint(m,def)==='剪毛');
+    if(wool)return {mob:wool,care:true};
     const p=G.player,[dx,dy]=G.directions[p.facing];
     let target=null,fallback=null,best=Infinity,blocked=Infinity;
     for(let y=Math.floor(p.y-REACH);y<=Math.floor(p.y+REACH);y++){
@@ -176,18 +153,20 @@
         const t=G.cellTarget(x,y);
         if(!t.near||!natural(t))continue;
         const d=cellDistance(t);
-        const score=d-.8*(dx*(x+.5-p.x)+dy*(y+.5-p.y))/(d||1);
+        const action=actionLabel(t),priority=action==='翻地'||action==='浇水'?40:action==='装水'?G.player.inv[G.player.selected]?.dur?5:40:action==='收获'?30:action==='挖宝'?35:action==='挖'?24:ripeBush(t)?0:10;
+        const score=d-priority-.8*(dx*(x+.5-p.x)+dy*(y+.5-p.y))/(d||1);
         if(G.requirement(t)){
           if(score<blocked){blocked=score;fallback=t;}
         }else if(score<best){best=score;target=t;}
       }
     }
-    return target||fallback;
+    return target||(rabbit?{mob:rabbit}:fallback);
   }
   function live(mob){return mob.tame?G.animals.includes(mob):mob.hp>0&&(G.mobs.includes(mob)||mob.parent?.parts?.includes(mob)&&G.mobs.includes(mob.parent));}
   function actionLock(enemy){
     if(enemy&&!hostile(locked?.mob))return {mob:enemy};
     if(locked?.mob){
+      if(locked.care&&G.animalHint(locked.mob)==='剪毛')return locked;
       if(live(locked.mob)&&G.dist(G.player,locked.mob)<=(G.heldItem()?.ranged?9:G.meleeReach())+G.settings.aimRange)return locked;
     }else if(locked){
       const t=G.cellTarget(locked.x,locked.y);
@@ -218,6 +197,16 @@
       const p=G.player,t=G.touchActionTarget,m=t?.mob;
       const [dx,dy]=G.directions[p.facing];
       G.throwHeld(m?.x??(t?t.x+.5:p.x+dx*4),m?.y??(t?t.y+.5:p.y+dy*4));return;
+    }
+    if(def?.kind==='core'||def?.id==='keeper_lamp'){
+      const p=G.player,r=(G.C.REACH+1)|0,target=def.kind==='core'?G.objectId.star_pillar:G.objectId.altar;
+      let near,best=Infinity;
+      for(let y=(p.y|0)-r;y<=(p.y|0)+r;y++)for(let x=(p.x|0)-r;x<=(p.x|0)+r;x++){
+        const t=G.cellTarget(x,y),d=cellDistance(t);
+        if(t.near&&t.inside&&objectAt(t)===target&&d<best){near=t;best=d;}
+      }
+      if(near)G.interact(near,0);
+      return;
     }
     if(!canHoldPlace(def))return;
     const p=G.player,[fx,fy]=G.directions[p.facing],x=Math.floor(p.x),y=Math.floor(p.y);
@@ -448,12 +437,13 @@
   function runAction(dt){
     lockAction(actionLock(nearestMob(true)));
     if(locked){
+      if(locked.care){if(dt===0)G.animalInteract(locked.mob);return;}
       if(G.heldItem()?.ranged){if(locked.mob)G.chargeShot(locked,true,true);return;}
       if(!locked.mob&&G.farmHint(locked)&&!G.tileWork(locked)){
         if(G.clock>=nextBerryAt){G.farmInteract(locked);nextBerryAt=G.clock+.5;}
         return;
       }
-      if(!locked.mob&&objectAt(locked)===bush){
+      if(!locked.mob&&berryBush(locked)){
         G.player.mine=null;
         if(G.clock+1e-8>=nextBerryAt){G.interact(locked,dt);nextBerryAt=G.clock+.4;}
         return;
@@ -473,7 +463,7 @@
   };
 
   function moveStick(x,y){
-    const dx=x-joystick.x,dy=y-joystick.y,d=Math.hypot(dx,dy),radius=32;
+    const dx=x-joystick.x,dy=y-joystick.y,d=Math.hypot(dx,dy),radius=G.touchLayout().stickSize*.29;
     const speed=d/radius<=.15?0:.3+.7*G.clamp((d/radius-.15)/.7,0,1);
     joystick.moving=Boolean(speed);
     if(speed){cancelOrder();stopScene();}
@@ -516,7 +506,7 @@
     if(event.pointerType!=='touch'||!active())return;
     const x=event.clientX,y=event.clientY,id=event.pointerId;
     if(G.statusAtPoint?.(x,y,true)){event.preventDefault();return;}
-    const {slot,start,bottom,stickX,stickY}=G.touchLayout();
+    const {slot,start,bottom,stickX,stickY,stickSize}=G.touchLayout();
     event.preventDefault();
     const index=Math.floor((x-start)/slot);
     const slotY=bottom-slot-14-(index===G.player.selected%9?4:0);
@@ -526,7 +516,7 @@
         if(!active())return;
         G.select(bar.index);G.dropSelected();bar.dropped=true;
       },600)};
-    }else if(Math.hypot(x-stickX,y-stickY)<=78){
+    }else if(Math.hypot(x-stickX,y-stickY)<=stickSize/2+18){
       if(joystick)return;
       joystick={id,x:stickX,y:stickY};
       moveStick(x,y);
@@ -582,7 +572,7 @@
   }
   G.drawTouchHold=ctx=>{
     if(!active()||!scene||scene.drawing)return;
-    const elapsed=performance.now()-scene.started;
+    const {safe}=G.touchLayout(),elapsed=performance.now()-scene.started;
     const progress=scene.held?1:G.clamp(elapsed/HOLD_MS,0,1);
     const x=G.clamp(scene.x+22,safe.left+13,G.view.width-safe.right-13);
     const y=G.clamp(scene.y-22,safe.top+13,G.view.height-safe.bottom-13);

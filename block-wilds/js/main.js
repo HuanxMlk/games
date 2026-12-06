@@ -6,23 +6,25 @@
     G.time=10;G.day=1;G.clock=0;G.worldTime=10;G.notes=[];
     G.activeSlot=0;G.difficulty='normal';G.changedDifficulty=false;G.worldTitle='';
     G.echo=0;G.echoRecord=0;G.pastClearDay=null;G.endingScene=null;G.raidReset();G.cleared=false;G.clearDay=null;G.tomb=null;G.migratedNotice=false;
-    G.godMode=false;G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
+    G.godMode=false;G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.bossFlashAt=0;G.banner=null;G.shake=null;
     G.paused=false;G.blockPlayer=false;G.titleMode=false;
     G.view.x=G.player.x;G.view.y=G.player.y;
     G.voyage=null;G.geyserAt=0;G.resetPets();G.resetQuest();G.resetProgress();G.resetResidents();G.weatherReset();G.eventsReset();G.rebuildRegion();G.resetLife();G.resetExtra?.();
   };
-  let acc=0,last=performance.now();
+  let acc=0,last=performance.now(),slowWeather=0;
   function frame(now) {
     const dt=Math.min(.1,(now-last)/1000);last=now;
-    G.endingFrame(now);G.voyageFrame(now);G.regionFrame(dt);
+    G.photoFrame(now);G.music.step();G.audio.step();G.endingFrame(now);G.voyageFrame(now);G.regionFrame(dt);
     if(!G.touchPortrait&&!G.regionTransition)G.handleUI?.();
     if(!G.paused&&!G.titleMode&&!G.touchPortrait&&!G.regionTransition){
-      acc+=dt*(G.gameSpeed??1);
+      acc+=dt*(G.gameSpeed??1)*(G.bossFlashAt>now?.3:1);
       while(acc>=G.C.TICK&&!G.paused&&!G.regionTransition){update(G.C.TICK);acc-=G.C.TICK;}
     } else acc=0;
     if(dt>0)G.fps=G.fps?G.fps*.95+(1/dt)*.05:1/dt;
+    slowWeather=G.fps<45?Math.min(6,slowWeather+dt):Math.max(0,slowWeather-dt*2);
+    G.lowWeatherDetail=slowWeather>=5;
     G.syncTouchUI?.();G.syncBoatButton();
-    G.render(dt);
+    G.render(dt);G.photoCapture();
     requestAnimationFrame(frame);
   }
   function update(dt){
@@ -59,6 +61,11 @@
       hearts(key,n){if(G.npcData[key])G.npcData[key].points=G.clamp(n,0,10)*10;},
       pillars(n){G.syncPillars(G.clamp(n|0,0,4));},
       tide(){return G.beginRaid();},
+      perf(show){
+        G.showPerf=typeof show==='boolean'?show:!G.showPerf;
+        return {...G.metrics,fps:G.fps,mobs:G.mobs.length+G.animals.length,drops:G.drops.length,
+          shots:G.projectiles.length,fields:G.effects.length,voices:G.music.voices};
+      },
       clear(){if(G.currentRegion==='main')return G.winEnding();},
       weather(key){return G.setWeather(key,240,true);},
       event(key){return G.triggerEvent(key);},

@@ -24,7 +24,7 @@
   function apply(){
     const compact=G.touchMode&&innerHeight<=500&&!scaleChosen;
     document.documentElement.style.setProperty('--ui-scale',compact ? .9 : G.settings.scale/100);
-    G.audio.updateVolume();
+    G.audio.updateVolume();G.touchResized?.();
   }
   G.loadSettings=()=>{
     try{

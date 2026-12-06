@@ -12,7 +12,8 @@
   G.updateFields=()=>{
     const p=G.player;
     for(let i=G.effects.length-1;i>=0;i--){
-      const e=G.effects[i],def=themes[e.key];
+      const e=G.effects[i];if(!e)continue;
+      const def=themes[e.key];
       if(e.until<=G.clock){G.effects.splice(i,1);continue;}
       if(e.at>G.clock)continue;
       if(e.source?.ours){

@@ -51,10 +51,24 @@
   };
   G.drop=(stack,x,y,{angle=Math.random()*Math.PI*2,force=1.7,delay=.15,age=0,mobDrop=false,laid=false,persistent=false}={})=>{
     for(let left=stack.count;left>0;){
-      const count=Math.min(left,G.ITEMS[stack.id].stack);
+      const limit=G.ITEMS[stack.id].stack;
+      if(G.drops.length>=200){
+        const options=G.drops.filter(e=>!e.laid&&!laid&&G.sameStack(e.stack,stack)&&e.stack.count<limit&&e.persistent===persistent);
+        const matching=options.reduce((nearest,e)=>!nearest||Math.hypot(e.x-x,e.y-y)<Math.hypot(nearest.x-x,nearest.y-y)?e:nearest,null);
+        if(matching){
+          const n=Math.min(left,limit-matching.stack.count);
+          matching.stack.count+=n;left-=n;continue;
+        }
+        if(!persistent&&!laid)return left;
+        const prior=G.drops.findIndex(e=>!e.persistent&&!e.laid);
+        if(prior<0)return left;
+        G.drops.splice(prior,1);
+      }
+      const count=Math.min(left,limit);
       G.drops.push({stack:{...stack,count},x,y,age,laid,persistent,expiresAt:persistent?Number.MAX_SAFE_INTEGER:G.worldTime+(laid?660:300)-age,vx:Math.cos(angle)*force,vy:Math.sin(angle)*force,delay,mobDrop,phase:Math.random()*6});
       left-=count;
     }
+    return 0;
   };
   G.rollDrops=(table,x,y,options)=>{
     const bonus=options?.bonus??0;
@@ -64,6 +78,7 @@
       G.drop(G.stack(id,count+(chance===1&&bonus&&Math.random()<bonus?1:0)),x,y,options);
     }
   };
+  G.pickupRadius=mob=>(mob?3.2:1.5)*(G.hasAccessory('magnet')?2:1);
   G.updateDrops=dt=>{
     const p=G.player;
     for(let i=G.drops.length-1;i>=0;i--){
@@ -74,7 +89,7 @@
         continue;
       }
       if(e.laid&&e.expiresAt-G.worldTime<=60&&G.lightAt(e.x,e.y)>.28){
-        if(Math.random()<.1&&G.animals.length<30){
+        if(Math.random()<.1&&G.animals.length<30&&G.canAddMob()){
           G.animals.push({key:'peepbird',x:e.x,y:e.y,radius:.34,tame:true,friendly:true,
             grownAt:G.worldTime+600,productDay:G.day});G.drops.splice(i,1);continue;
         }
@@ -90,7 +105,7 @@
           e.stack.count=left;e.delay=.35;e.vx=e.vy=0;
           if((p.fullAt??-Infinity)<G.clock){G.note('背包满了');p.fullAt=G.clock+3;}
         }
-      }else if(d<(e.mobDrop?3.2:1.5)*(G.hasAccessory('magnet')?2:1)){
+      }else if(d<G.pickupRadius(e.mobDrop)){
         const amount=Math.min(1,dt*11),dx=(p.x-e.x)*amount,dy=(p.y-e.y)*amount;
         if(e.mobDrop){
           const {x,y}=e;

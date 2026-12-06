@@ -2,7 +2,8 @@
   const map=G.canvas(1,1), mc=map.getContext('2d');
   const largeMap=G.canvas(1,1), lc=largeMap.getContext('2d'), exploredOres=new Map();
   let lastCell=-1,mapRevision=0,largeRevision=-1,largePoint='';
-  const oreColors=G.mapOreColors={6:'#373742',7:'#d8a27e',8:'#ffd34d',9:'#6fe3ff'};
+  G.oreSymbols={coal_ore:'●',iron_ore:'▲',gold_ore:'◆',crystal_ore:'✦',frost_ore:'❄',silver_ore:'◇',ember_ore:'✹'};
+  const oreColors=G.mapOreColors={6:'#373742',7:'#d8a27e',8:'#ffd34d',9:'#6fe3ff',[G.objectId.frost_ore]:'#a5d9ed',[G.objectId.silver_ore]:'#c3c9ec',[G.objectId.ember_ore]:'#df8557'};
   const colors={1:'#235c29',2:'#477531',4:'#a8a5a1',5:'#9aa0a8',...oreColors};
   G.paintMapCell=i=>{
     const w=G.world,id=w.obj[i],W=w.w;
@@ -251,7 +252,11 @@
       ctx.fillStyle='#b47b3b';ctx.fillText('方块荒野',width/2,y+3);ctx.fillStyle='#ffdb92';ctx.fillText('方块荒野',width/2,y);
       label(ctx,'Block Wilds',width/2,y+size*.68+(compact?3:0),compact?14:18,'#ffdb92','center');return;
     }
-    const layout=G.touchMode?G.touchLayout():null;
+    let layout=G.touchMode?G.touchLayout():null;
+    if(layout&&G.settings.leftHand){
+      const left=width-layout.safe.right-Math.max(230,Math.min(310,200+(p.maxHp-20)*1.7));
+      layout={...layout,safe:{...layout.safe,left}};
+    }
     bars(ctx,p,dt,layout?.safe);const extra=drawStatuses(ctx,p,layout);mini(ctx,layout);hotbar(ctx,p,layout);objective(ctx,p,layout,extra);
     bossHud(ctx,layout);
     const visible=G.notes.filter(n=>G.clock-n.at<4);
@@ -312,6 +317,18 @@
       box(ctx,width/2-130,height*.35,260,38);
       label(ctx,G.banner.text,width/2,height*.35+19,20,'#ffc857','center');
       if(G.banner.sub)label(ctx,G.banner.sub,width/2,height*.35+48,13,'#fff5e7','center');
+    }
+    if(G.showPerf){
+      const m=G.metrics,pad=layout?.safe.left&&G.settings.leftHand?22:(layout?.safe.left??0)+12;
+      const bottom=(layout?.bottom??height)-(layout?.slot??48)-31;
+      const lines=[
+        '生物 '+(G.mobs.length+G.animals.length)+' · 掉落 '+G.drops.length+' · 投射 '+G.projectiles.length+' · 地面 '+G.effects.length,
+        '光源 '+m.lights+' · 粒子 '+m.particles+' · 音乐 '+G.music.voices+' · 存档 '+Math.round(m.saveSize/1024)+' KiB',
+        '写入 '+m.saveMs.toFixed(1)+' ms · 区域 '+m.regionMs.toFixed(1)+' ms · 生成 '+m.generationMs.toFixed(1)+' ms',
+        G.WEATHER[G.weather.key].name+' · '+G.moonNames[G.moonPhase()]+' · 体温 '+Math.round(p.heat)
+      ];
+      box(ctx,pad,bottom-68,305,71);
+      lines.forEach((text,i)=>label(ctx,text,pad+7,bottom-57+i*16,11,'#c8deef'));
     }
     if(G.debug||G.settings.showFps){
       const debug='帧率 '+Math.round(G.fps||0)+(G.debug?' · '+G.currentRegion+' · '+p.x.toFixed(1)+', '+p.y.toFixed(1)+' · 世界秒 '+Math.floor(G.worldTime):'');

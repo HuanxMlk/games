@@ -89,7 +89,7 @@
   };
   G.onThrowEffect=s=>{
     G.createField(s.effect,s.x,s.y,s.radius,s.effect==='lava'?4:s.effect==='ice'?3:5,s);
-    G.sound('water');G.burst(s.x,s.y,s.color,14);
+    G.sound('geyser');G.burst(s.x,s.y,s.color,14);
     if(s.effect==='ice')for(const m of G.mobs)if(G.dist(m,s)<=s.radius)G.applyStatus(m,'chill',3,3);
   };
 })();

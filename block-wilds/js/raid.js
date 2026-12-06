@@ -29,7 +29,7 @@
     G.quest.altarLit=true;G.quest.countdown=3;G.quest.tideReady=false;
     G.altarGlow=G.clock+seconds;setAltar(true);
     G.banner={text:'古坛亮了',sub:'暗潮将在 3 晚后来袭',until:G.clock+3.5};
-    G.sound('parry');G.saveGame();
+    G.sound('altar');G.saveGame();
   };
   const gate=()=>{const p=pos();return {x:p.x+4,y:p.y+2};};
   G.echoPortal=()=>G.cleared&&G.currentRegion==='main'&&G.isNight()&&G.moonPhase()===0?gate():null;
@@ -108,15 +108,16 @@
   G.raidDusk=()=>{
     if(!G.quest.altarLit||G.cleared||G.raid)return false;
     if(G.quest.countdown>0)G.quest.countdown--;
-    if(G.quest.countdown<=0&&G.currentRegion!=='main'){
-      G.quest.countdown=1;G.note('古坛在呼唤你……回主岛等待下一晚');return true;
-    }
-    if(G.quest.countdown<=0&&!G.beginRaid())G.quest.countdown=1;
-    else if(G.quest.countdown>0){
-      const n=3-G.quest.countdown;
-      G.note('暗潮将在 '+G.quest.countdown+' 晚后来袭');
+    if(G.quest.countdown<=0){
+      if(G.beginRaid())return true;
+      G.quest.countdown=1;
+      G.quest.flags.tideDelays=(G.quest.flags.tideDelays||0)+1;
+      G.note('古坛在呼唤你……回主岛等待下一晚');
+    }else G.note('暗潮将在 '+G.quest.countdown+' 晚后来袭');
+    if(G.difficultyRules().night){
+      const n=Math.min(8,3-G.quest.countdown+(G.quest.flags.tideDelays||0));
       G.triggerEvent('tide_surge');
-      if(G.difficultyRules().night)for(let k=1;k<n;k++)G.spawnNear('tide_colossus',16+k);
+      for(let k=1;k<n;k++)G.spawnNear('tide_colossus',16+k);
     }
     G.saveGame();return true;
   };

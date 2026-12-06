@@ -137,6 +137,7 @@
     if(!G.storage.set(slotKey(slot),raw)){
       G.note('存档空间不足或不可用，建议导出备份');return false;
     }
+    G.metrics.saveSize=raw.length*2;
     if(raw.length*2>2*1024*1024)G.note('存档快满了，建议导出备份');
     const index=readIndex();index.slots[slot-1]=summary(s);
     if(latest)index.last=slot;
@@ -205,7 +206,9 @@
   }
   G.saveGame=()=>{
     if(!G.world||G.titleMode||!validSlot(G.activeSlot))return false;
+    const start=performance.now();
     if(!writeSlot(G.activeSlot,snapshot(),true))return false;
+    G.metrics.saveMs=performance.now()-start;
     G.savedUntil=G.clock+1;return true;
   };
   G.loadGame=(slot=G.lastSlot())=>{
@@ -303,9 +306,18 @@
     const s=JSON.parse(text);readSnapshot(s);return s;
   };
   G.importSlot=(slot,s)=>validSlot(slot)&&writeSlot(slot,s,false);
+  let pendingSave=false;
   G.autosave=dt=>{
     G.saveElapsed+=dt;
-    if(G.saveElapsed>=G.settings.autosave){G.saveElapsed=0;G.saveGame();}
+    if(G.saveElapsed<G.settings.autosave||pendingSave)return;
+    G.saveElapsed=0;
+    if(G.metrics.saveSize<240000||!window.requestIdleCallback){G.saveGame();return;}
+    const player=G.player;
+    pendingSave=true;
+    requestIdleCallback(()=>{
+      pendingSave=false;
+      if(G.player===player)G.saveGame();
+    },{timeout:1800});
   };
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){G.saveGame();G.pauseTouchOnBackground?.();}

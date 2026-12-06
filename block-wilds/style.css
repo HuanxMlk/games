@@ -184,3 +184,19 @@ button:disabled{opacity:.54;cursor:default}
 .endingIntro p,.ending p { margin: .55em 0; }
 .ending-credits { height:clamp(72px,35vh,260px); overflow:hidden; cursor:pointer; }
 .ending-roll { padding:clamp(50px,30vh,240px) 0 60px; }
+
+.touch-stick { width:var(--stick-size,112px); height:var(--stick-size,112px); bottom:calc(var(--control-bottom,0px) + 34px); }
+.touch-stick,.touch-control { background:rgb(29 36 51 / var(--touch-alpha,.55)); }
+.touch-stick div { width:43%; height:43%; }
+.touch-pack { width:44px; height:44px; inset:auto; border-radius:8px; font-size:10px; }
+.touch-action { --side:32px; --clearance:37px; }
+.touch-item { --side:38px; --clearance:124px; }
+.touch-roll { --side:117px; --clearance:69px; }
+.touch-shield { --side:123px; --clearance:124px; }
+:is(.touch-action,.touch-item,.touch-roll,.touch-shield) { right:calc(var(--control-inset,0px) + var(--side)); bottom:calc(var(--control-bottom,0px) + var(--clearance)); }
+.left-hand :is(.touch-action,.touch-item,.touch-roll,.touch-shield) { right:auto; left:calc(var(--control-inset,0px) + var(--side)); }
+.photo-mode :is(#touch-ui,#sail-map) { visibility:hidden; }
+#region-fade { display:grid; place-items:center; color:#ffe1a0; font-size:16px; }
+
+@media (max-height:360px) { .touch-item { width:56px; height:56px; --side:42px; --clearance:116px; } }
+.touch-mode :is(.dialogue,.merchant,.voyage-map,.slots,.settings) button { min-height:40px; }

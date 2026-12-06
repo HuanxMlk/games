@@ -2,7 +2,8 @@
   const BW=16;
   const hexRGB=color=>[1,3,5].map(n=>parseInt(color.slice(n,n+2),16));
   const columns=()=>Math.ceil(G.world.w/BW);
-  let buckets=new Map(),mask,mc;
+  const halos=new Map();
+  let buckets=new Map(),mask,mc,glow,gc;
   G.rebuildLights=()=>{
     buckets=new Map();
     const clusters=new Map(),W=G.world.w;
@@ -53,7 +54,7 @@
     for(const pet of G.pets)if(pet.key==='fox'&&pet.region===G.currentRegion&&pet.hp>0)check({...pet,r:3});
     return value;
   };
-  G.darkness=(time=G.time)=>G.currentRegion==='cavern'?.97:G.maxDarkness()*(time<360?0:time<390?(time-360)/30:time<570?1:(600-time)/30);
+  G.darkness=(time=G.time)=>G.currentRegion==='cavern'?.97:(G.maxDarkness()-(G.currentRegion==='frost'?.05:0))*(time<360?0:time<390?(time-360)/30:time<570?1:(600-time)/30);
   G.isNight=()=>G.time>=390&&G.time<570;
   G.updateTime=dt=>{
     if(G.raid){G.time=450;return;}
@@ -62,17 +63,27 @@
     if(old<360&&G.time>=360){G.note('天快黑了，点起火把！');G.sound('dusk');G.eventDusk();}
     if(G.time>=600){G.time-=600;G.day++;G.dawn();G.note('天亮了');}
   };
-  function circle(c,x,y,r,center){
+  function circle(c,x,y,r,color){
     if(r<=0)return;
-    const gradient=c.createRadialGradient(x,y,0,x,y,r);
-    gradient.addColorStop(0,center);gradient.addColorStop(1,'transparent');
-    c.fillStyle=gradient;c.fillRect(x-r,y-r,r*2,r*2);
+    let halo=halos.get(color);
+    if(!halo){
+      const size=64,half=size/2;
+      halo=G.canvas(size,size);
+      const painter=halo.getContext('2d'),ramp=painter.createRadialGradient(half,half,0,half,half,half);
+      ramp.addColorStop(0,color);ramp.addColorStop(1,'transparent');
+      painter.fillStyle=ramp;painter.fillRect(0,0,size,size);halos.set(color,halo);
+    }
+    c.drawImage(halo,x-r,y-r,r*2,r*2);
   }
   G.drawLighting=ctx=>{
+    G.metrics.lights=0;
     const {width,height,left,top,tile,dpr}=G.view, dark=Math.max(0,G.darkness()-G.settings.nightBrightness-((G.hasAccessory('night_eye')||G.hasStatus(G.player,'night_vision')||G.player.equip.head?.id==='tide_crown')?.23:0));
     if(!dark&&!G.hasStatus(G.player,'dark')&&!G.hasAccessory('glow_pendant'))return;
     const w=Math.max(1,Math.ceil(width*dpr/4)),h=Math.max(1,Math.ceil(height*dpr/4));
-    if(!mask||mask.width!==w||mask.height!==h){mask=G.canvas(w,h);mc=mask.getContext('2d');}
+    if(!mask||mask.width!==w||mask.height!==h){
+      mask=G.canvas(w,h);mc=mask.getContext('2d');
+      glow=G.canvas(w,h);gc=glow.getContext('2d');
+    }
     mc.resetTransform();
     mc.globalCompositeOperation='source-over';mc.clearRect(0,0,w,h);
     mc.fillStyle='rgba('+(G.currentRegion==='cavern'?'6,12,20':G.nightPalette())+','+dark+')';mc.fillRect(0,0,w,h);
@@ -91,12 +102,19 @@
       const x=(left+width/2)/tile,y=(top+height/2)/tile;
       visible.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));visible.length=64;
     }
-    for(const l of visible)circle(mc,l.x*tile-left,l.y*tile-top,shimmer(l),'#fff');
-    ctx.imageSmoothingEnabled=true;ctx.drawImage(mask,0,0,width,height);ctx.imageSmoothingEnabled=false;
-    ctx.globalCompositeOperation='lighter';
-    for(const l of visible)circle(ctx,l.x*tile-left,l.y*tile-top,shimmer(l),
-      'rgba('+(l.color??(l.cold?[120,200,255]:[255,150,60])).join(',')+','+dark*.20+')');
-    ctx.globalCompositeOperation='source-over';
+    G.metrics.lights=visible.length;
+    gc.resetTransform();gc.clearRect(0,0,w,h);
+    gc.setTransform(w/width,0,0,h/height,0,0);gc.globalCompositeOperation='lighter';
+    gc.globalAlpha=dark*.20;
+    for(const l of visible){
+      const x=l.x*tile-left,y=l.y*tile-top,r=shimmer(l);
+      if(r<=0)continue;
+      circle(mc,x,y,r,'#fff');
+      circle(gc,x,y,r,'rgb('+(l.color??(l.cold?[120,200,255]:[255,150,60])).join(',')+')');
+    }
+    ctx.imageSmoothingEnabled=true;ctx.drawImage(mask,0,0,width,height);
+    ctx.globalCompositeOperation='lighter';ctx.drawImage(glow,0,0,width,height);
+    ctx.globalCompositeOperation='source-over';ctx.imageSmoothingEnabled=false;
     if(G.hasAccessory('glow_pendant'))circle(ctx,G.player.x*tile-left,G.player.y*tile-top,3*tile,'#8fffbd2b');
     if(G.hasStatus(G.player,'dark')||G.activeBoss?.key==='mushroom_mother'&&G.activeBoss.hp/G.activeBoss.maxHp<.5){
       const x=G.player.x*tile-left,y=G.player.y*tile-top;

@@ -4,9 +4,10 @@
   G.combatTargets=()=>G.bosses[0]?.parts?.length?[...G.mobs,...G.bosses[0].parts]:G.mobs;
   G.invalidateFlow=()=>{flowAt=0;};
   G.resetMobs=()=>{field=null;spawnAt=G.clock+2;flowAt=0;};
+  G.canAddMob=()=>G.mobs.length+G.animals.length<(G.raid?80:60);
   G.createMob=(key,x,y)=>{
     const d=G.MOBS[key];
-    if(!d)return null;
+    if(!d||!G.canAddMob())return null;
     const bloodBoost=!!(d.damage&&G.bloodMoon);
     const hp=d.damage?Math.round(d.hp*G.difficultyRules().hp*(1+.04*Math.min(G.day-1,20))*(1+.1*(G.litPillarCount?.()??0))*(bloodBoost?1.3:1)*G.echoScale()*10)/10:d.hp;
     const mob={key,x,y,hp,maxHp:hp,bloodBoost,status:Object.create(null),radius:d.radius,phase:Math.random()*6,hopAt:G.clock-.8,
@@ -239,8 +240,9 @@
       if(m.hp<=0){death(m,!dawn);G.mobs.splice(i,1);}
     }
     for(let i=0;i<G.mobs.length;i++)for(let j=i+1;j<G.mobs.length;j++){
-      const a=G.mobs[i],b=G.mobs[j],d=G.dist(a,b);
-      if(d>=.6||a.boss||b.boss)continue;
+      const a=G.mobs[i],b=G.mobs[j],dx=a.x-b.x,dy=a.y-b.y;
+      if(Math.abs(dx)>=.6||Math.abs(dy)>=.6||a.boss||b.boss)continue;
+      const d=Math.hypot(dx,dy);if(d>=.6)continue;
       const x=d?(a.x-b.x)/d:1,y=d?(a.y-b.y)/d:0;
       if(a.shellUntil<=G.clock&&G.statusMove(a))move(a,x,y,1.2,dt,a.key==='gloomblob'||a.key==='watcher',a.key==='watcher');
       if(b.shellUntil<=G.clock&&G.statusMove(b))move(b,-x,-y,1.2,dt,b.key==='gloomblob'||b.key==='watcher',b.key==='watcher');

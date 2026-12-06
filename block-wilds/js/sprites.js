@@ -1,4 +1,5 @@
 (() => {
+  const started=performance.now();
   const atlas=G.canvas(1024,1024),ctx=atlas.getContext('2d'), frames={},icons={},scenery={};
   let cursor=0;
   function put(key,draw,w=16,h=16) {
@@ -281,6 +282,7 @@
     ic.drawImage(atlas,...frames[key],0,0,32,32);
     icons[id]=icon.toDataURL();
   }
+  G.metrics.spritesMs=performance.now()-started;
   G.sprites={atlas,frames,icons,draw(c,key,x,y,scale=1){
     if(scenery[key]){const layer=scenery[key];c.drawImage(layer,Math.round(x),Math.round(y),layer.width*scale,layer.height*scale);return;}
     const frame=frames[key];if(frame)c.drawImage(atlas,...frame,Math.round(x),Math.round(y),frame[2]*scale,frame[3]*scale);

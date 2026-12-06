@@ -38,7 +38,7 @@
     }
     if(tile!==G.groundId.ice)p.iceV=null;
     const moved=Math.hypot(p.x-oldX,p.y-oldY);
-    p.walking=moved>0;p.distance+=moved;
+    p.walking=moved>0;p.distance+=moved;G.walkPrint(tile,p.x,p.y,p.x-oldX,p.y-oldY,moved);
     const viewingMap=G.panels.mode==='map';
     if(!G.touchMode&&!viewingMap&&G.clock-input.mouseAt<1){
       dx=(input.x+G.view.left)/G.view.tile-p.x;dy=(input.y+G.view.top)/G.view.tile-p.y;
@@ -86,8 +86,9 @@
     G.rollDrops(state?.item&&G.ITEMS[state.item]?[[state.item,1]]:o.drops,x,y);
     if(o.key==='tallgrass'&&G.world.ground[t.i]===G.groundId.meadow&&Math.random()<.06)
       G.drop(G.stack('carrot'),x,y);
-    if(o.key==='wild_hive'&&G.difficultyRules().night)
-      for(let k=0;k<3;k++)G.createMob('bees',x+Math.sin(k)*.4,y+Math.cos(k)*.4);
+    if(o.key==='wild_hive'&&G.difficultyRules().night){
+      G.sound('bees');for(let k=0;k<3;k++)G.createMob('bees',x+Math.sin(k)*.4,y+Math.cos(k)*.4);
+    }
     if(o.key==='bush'&&!(state?.ripeAt>G.worldTime))G.drop(G.stack('berry',2),x,y);
     if(o.capacity)for(const s of state?.items||[])if(s)G.drop(s,x,y);
     if(o.key==='flower')G.drop(G.stack(G.flowerItems[state?.c??0]),x,y);
@@ -154,12 +155,13 @@
   };
   G.dropInFront=stack=>{
     const p=G.player,[dx,dy]=G.directions[p.facing];
-    G.drop(stack,p.x,p.y,{angle:Math.atan2(dy,dx),force:1.5,delay:1,laid:stack.id==='egg'&&G.lightAt(p.x,p.y)>.28,persistent:!!G.ITEMS[stack.id].keyItem});
+    return G.drop(stack,p.x,p.y,{angle:Math.atan2(dy,dx),force:1.5,delay:1,laid:stack.id==='egg'&&G.lightAt(p.x,p.y)>.28,persistent:!!G.ITEMS[stack.id].keyItem});
   };
   G.dropSelected=()=>{
     const s=G.player.inv[G.player.selected];
     if(!s)return;
-    G.dropInFront({...s,count:1});G.consumeSelected();
+    if(!G.dropInFront({...s,count:1}))G.consumeSelected();
+    else G.note('地上的东西太多了');
   };
   G.workTarget=(t,dt)=>{
     const p=G.player;
@@ -182,6 +184,7 @@
     if(input.press.delete('Tab'))G.toggleHotbar();
     if(input.wheel){G.select(p.selected+Math.sign(input.wheel));input.wheel=0;}
     if(input.press.delete('KeyQ'))G.dropSelected();
+    if(input.press.delete('KeyR'))G.quickHeal();
     const def=held();
     if(p.fishing){
       if(input.serial!==p.fishing.serial){p.fishing.serial=input.serial;G.fishAct();}
@@ -215,6 +218,20 @@
     const p=G.player,before=p.hp;
     p.hp=G.clamp(p.hp+amount,0,p.maxHp);
     if(p.hp>before)G.floatText?.(p.x,p.y,'+'+(p.hp-before).toFixed(1).replace(/\.0$/,''),'#a2e67e');
+  };
+  G.quickHeal=()=>{
+    const p=G.player;
+    let best=null,amount=0,slot=-1;
+    for(const [i,stack] of p.inv.entries()){
+      const def=G.ITEMS[stack?.id];
+      const heal=def?.heal??def?.potion?.heal??0;
+      const usable=(def?.kind!=='potion'||(p.potionAt??0)<=G.worldTime)&&
+        (def?.kind!=='food'||p.food<G.C.MAX_FOOD||def.buff||def.mana);
+      if(usable&&heal>amount){best=def;amount=heal;slot=i;}
+    }
+    if(!best||p.hp>=p.maxHp)return;
+    const before=p.selected;
+    p.selected=slot;G.useItem(best,true);p.selected=before;G.inventoryChanged();
   };
   G.useItem=(def,confirmed=false)=>{
     const p=G.player;

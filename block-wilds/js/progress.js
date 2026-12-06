@@ -25,7 +25,7 @@
     for(const a of G.ACHIEVEMENTS){
       if(q.achievements.includes(a.id)||!a.check())continue;
       q.achievements.push(a.id);G.awardCard={text:a.name,until:G.clock+3};
-      G.sound('goal');
+      G.sound('achievement');
     }
   };
   G.residentChatted=key=>{

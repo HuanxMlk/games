@@ -35,7 +35,8 @@
     if(G.events?.active.fireflies)return .7;
     return data[G.weather.key]?.rain?1.2:1;
   };
-  G.nightPalette=()=>G.raid?'23,7,38':G.bloodMoon?'40,4,8':'8,10,30';
+  G.nightPalette=()=>G.raid?'23,7,38':G.bloodMoon?'40,4,8':
+    ({reef:'6,16,34',marsh:'10,18,14',frost:'12,18,36',ash:'30,8,4'})[G.currentRegion]??'8,10,30';
   G.maxDarkness=()=>G.bloodMoon?.96:G.weather.key==='aurora'?.8:G.moonPhase()===4?.88:G.moonPhase()===0?.96:.93;
   G.foggy=()=>G.weather.key==='fog'||!!G.events?.active.fog_night;
   function chooseLightning(){
@@ -75,7 +76,7 @@
   G.drawWeather=ctx=>{
     if(G.titleMode)return;
     const {width,height,left,top,tile}=G.view,def=data[G.weather.key],previous=data[G.weather.previous];
-    const fade=G.clamp((G.worldTime-G.weather.at)/15,0,1),t=G.visualTime,slow=G.fps>0&&G.fps<45?.5:1;
+    const fade=G.clamp((G.worldTime-G.weather.at)/15,0,1),t=G.visualTime,slow=G.lowWeatherDetail?.5:1;
     const shade=(def.shade??0)*fade+(previous?.shade??0)*(1-fade);
     if(shade){ctx.fillStyle='rgba(35,58,88,'+shade+')';ctx.fillRect(0,0,width,height);}
     const fog=(def.fog??0)*fade+(previous?.fog??0)*(1-fade);

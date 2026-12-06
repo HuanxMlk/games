@@ -31,7 +31,7 @@
   G.statusMove=entity=>{
     if(G.hasStatus(entity,'frozen')||G.hasStatus(entity,'stun'))return 0;
     const slow=G.hasStatus(entity,'chill')?1-.15*entity.status.chill.stacks:1;
-    return slow*(G.hasStatus(entity,'speed')?data.speed.move:1)*(G.hasStatus(entity,'swift')?data.swift.move:1)*(G.hasStatus(entity,'feast')?1.1:1);
+    return slow*(G.hasStatus(entity,'tide_slow')?data.tide_slow.move:1)*(G.hasStatus(entity,'speed')?data.speed.move:1)*(G.hasStatus(entity,'swift')?data.swift.move:1)*(G.hasStatus(entity,'feast')?1.1:1);
   };
   G.tickStatuses=entity=>{
     if(!entity.status)return;

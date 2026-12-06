@@ -46,6 +46,7 @@
         const point=chooseLand(21);
         if(point)G.events.meteors.push({...point,region:G.currentRegion,at:G.worldTime+3+n*12});
       }
+      if(G.events.meteors.length)G.sound('meteor');
       return G.events.meteors.length>0;
     },
     merchant(){
@@ -179,7 +180,7 @@
             if(p.coins<price)return;
             p.coins-=price;
           }
-          entry.offers--;G.giveOrDrop(G.stack(id,count));G.sound('craft');G.saveGame();show();
+          entry.offers--;G.giveOrDrop(G.stack(id,count));G.sound('coin');G.saveGame();show();
         };
         const coins=button(price+' 金币',()=>buy('coins')),bar=button(gold+' 金锭',()=>buy('gold'));
         coins.disabled=p.coins<price||!offers;bar.disabled=G.count('gold')<gold||!offers;

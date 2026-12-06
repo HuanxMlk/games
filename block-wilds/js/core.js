@@ -28,6 +28,7 @@ window.G = (() => {
   const inside = (x,y,world=G.world) => x>=0 && y>=0 && x<world.w && y<world.h;
   return { C, clamp, mulberry32, hash2, valueNoise, fbm, inside,
     index:(x,y,world=G.world)=>y*world.w+x, dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),
+    metrics:{lights:0,particles:0,saveMs:0,saveSize:0,regionMs:0,generationMs:0,spritesMs:0},
     directions:[[0,1],[-1,0],[1,0],[0,-1]], time:10, day:1, clock:0, worldTime:10,
     notes:[], mobs:[], projectiles:[], drops:[],
     note(message) { this.notes.push({message,at:this.clock}); if(this.notes.length>5)this.notes.shift(); },

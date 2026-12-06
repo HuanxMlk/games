@@ -3,17 +3,17 @@
   G.echoScale=(boss=false)=>G.echo?1+(boss?.3:.5)+(G.echo-1)*.25:1;
   G.echoLabel=level=>level?'回响 '+['','I','II','III','IV','V'][G.clamp(level,1,5)]:'';
   const at=()=>G.regions.main.structures?.ruin??G.regions.main.spawn;
-  function stats(){
+  G.worldStats=(day=G.day)=>{
     const p=G.player,s=p.stats,n=k=>Math.floor(s[k]||0),time=n('playTime');
     const guardians=Object.keys(G.BOSS_DATA).filter(key=>key!=='abyss_eye'&&G.quest.bosses[key]).length;
     return [
-      '第 '+G.clearDay+' 天 · 游玩 '+Math.floor(time/3600)+' 小时 '+Math.floor(time/60)%60+' 分',
+      '第 '+day+' 天 · 游玩 '+Math.floor(time/3600)+' 小时 '+Math.floor(time/60)%60+' 分',
       '死亡 '+n('deaths')+' 次 · 击败敌人 '+n('kills')+' 只 · 守护者 '+guardians+'/5',
       '走过 '+Math.floor(p.distance||0)+' 格 · 放置 '+n('placed')+' 块 · 挖掉 '+n('mined')+' 块',
       '钓鱼 '+n('fishCount')+' 条（'+Object.keys(s.fish??{}).length+' 种） · 收获 '+n('harvests')+' 次 · 料理 '+Object.values(s.dishes??{}).reduce((sum,n)=>sum+n,0)+' 道',
       '居民 '+Object.values(G.npcData).filter(n=>n.met).length+'/5 · 图鉴 '+Math.round(G.codexProgress()*100)+'% · 成就 '+G.quest.achievements.length+'/50'
     ];
-  }
+  };
   function credits(){
     const {element,button,panel}=G.menuUI,node=panel('ending','星海与暗潮');
     const view=element('div','ending-credits'),roll=element('div','ending-roll');
@@ -38,7 +38,7 @@
     G.endingScene={stage:'card'};
     const {element,button,panel}=G.menuUI,node=panel('ending','星海长明');
     node.append(element('h3','earned',G.quest.flags.endingTitle));
-    for(const line of stats())node.append(element('p','',line));
+    for(const line of G.worldStats(G.clearDay))node.append(element('p','',line));
     node.append(button('观看字幕',credits));
   }
   function intro(){
@@ -48,6 +48,25 @@
     node.append(...lines,button('跳到统计',card));
     G.endingScene={stage:'intro',at:performance.now(),lines};G.paused=true;
   }
+  function panorama(){
+    const w=G.regions.main,canvas=G.canvas(w.w,w.h),ctx=canvas.getContext('2d');
+    const terrain=G.GROUNDS.map(tile=>tile.colors[0]);
+    const objects=G.OBJECTS.map(tile=>tile?.color);
+    for(let i=0;i<w.ground.length;i++){
+      ctx.fillStyle=objects[w.obj[i]]??terrain[w.ground[i]];
+      ctx.fillRect(i%w.w,Math.floor(i/w.w),1,1);
+    }
+    return canvas;
+  }
+  G.drawEndingLandscape=ctx=>{
+    const shot=G.endingScene;if(shot?.stage!=='intro'||(shot.zoom??1)>.66)return;
+    if(!shot.panorama)shot.panorama=panorama();
+    const {width,height}=G.view,alpha=G.clamp((.66-shot.zoom)/.15,0,1);
+    const size=Math.min(width,height)*(1.32-(1-shot.zoom)*.59);
+    ctx.globalAlpha=alpha;ctx.fillStyle='#193a59';ctx.fillRect(0,0,width,height);
+    ctx.drawImage(shot.panorama,(width-size)/2,(height-size)/2,size,size);
+    ctx.globalAlpha=1;
+  };
   G.endingFrame=now=>{
     const scene=G.endingScene;
     if(scene?.stage!=='intro')return;

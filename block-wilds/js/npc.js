@@ -59,15 +59,21 @@
     }
     G.npcs=list;
   };
-  const textFor=(npc,state)=>npc.chat[(G.day+Math.floor(state.points/10))%npc.chat.length];
+  const textFor=(npc,state)=>{
+    const key=Object.keys(data).find(id=>data[id]===npc);
+    const choices=[...npc.chat,...G.RESIDENT_CHAT[key].filter(([hearts])=>state.points>=hearts*10).map(([,line])=>line)];
+    return choices[((G.day-1)*7+Math.floor(state.points/10)+(state.chatTurn??0))%choices.length];
+  };
   const ui=()=>G.menuUI;
-  function tell(node,text){
+  function tell(node,text,key){
     node.textContent='';
     const start=performance.now();
+    let spoken=0;
     const tick=now=>{
       if(!node.isConnected)return;
       const count=Math.floor((now-start)*.03);
       node.textContent=text.slice(0,count);
+      if(count>=spoken+4&&count<text.length&&!node.dataset.full){spoken=count;G.sound('npc_'+key);}
       if(count<text.length&&!node.dataset.full)requestAnimationFrame(tick);
       else node.textContent=text;
     };
@@ -81,11 +87,12 @@
     if(first){state.met=true;G.residentReward(n.key);}
     const reopen=text=>{
       const node=panel('dialogue',def.name+' · '+def.role,G.panels.closePanel),speech=element('p','npc-speech');
-      speech.tabIndex=0;node.append(speech);tell(speech,text);
+      speech.tabIndex=0;node.append(speech);tell(speech,text,n.key);
       if(!state.rescued)return;
       const actions=element('div','chest-actions');
       actions.append(button('聊天',()=>{
         if(state.talkDay!==G.day){state.talkDay=G.day;state.points=Math.min(100,state.points+1);}
+        state.chatTurn=(state.chatTurn??0)+1;
         G.residentChatted?.(n.key,state);reopen(G.cleared?G.STORY.endingResidents[n.key]:textFor(def,state));
       }),button('送礼',()=>gift(n.key,reopen)),button('商店',()=>shop(n.key,()=>reopen(textFor(def,state)))));
       G.npcServices?.(n.key,state,actions);
@@ -142,7 +149,7 @@
         const base=Math.ceil(price*(state.points>=80?.8:state.points>=30?.9:1)),cost=gold?Math.ceil(base/12):base;
         const buy=button(G.ITEMS[id].name+' ×'+count+' · '+cost+(gold?' 金锭':' 金币'),()=>{
           if(gold)G.remove('gold',cost);else p.coins-=cost;
-          G.giveOrDrop(G.stack(id,count));row.remaining--;G.sound('craft');draw();
+          G.giveOrDrop(G.stack(id,count));row.remaining--;G.sound('coin');draw();
         });
         buy.disabled=!remaining||(gold?G.count('gold'):p.coins)<cost;market.append(buy);
       }
@@ -150,7 +157,7 @@
         const item=G.ITEMS[id],price=Math.round(G.sellPrice(id)*(def.likesFish&&item.fish?1.2:1));
         const sell=button(item.name+' · '+price+' 金币',event=>{
           const n=event.shiftKey?G.count(id):1;
-          G.remove(id,n);p.coins+=n*price;G.sound('craft');draw();
+          G.remove(id,n);p.coins+=n*price;G.sound('coin');draw();
         });
         sell.disabled=!price;pack.append(sell);
       }

@@ -55,7 +55,7 @@
           homing:w.homing,split:w.split,blast:w.blast,bullet:w.mp?'magic':w.ammo==='stone'?'stone':'arrow'});
       }
     }
-    G.wearTool();G.sound(w.mp?'cast':'shoot');
+    G.wearTool();G.sound(w.mp?(w.elem==='frost'?'castFrost':w.elem==='fire'?'castEmber':'cast'):'shoot');
     return true;
   };
   G.chargeShot=(t,held,automatic=false)=>{
@@ -101,6 +101,7 @@
   };
   function projectileHit(m,shot){
     G.attackMob(m,shot.damage,{elem:shot.elem,knockback:.2});
+    if(shot.bullet==='arrow')G.sound('arrowHit');
     if(m.hp>0&&shot.inflict)G.applyStatus(m,...shot.inflict);
   }
   function burstShot(shot){
@@ -181,7 +182,8 @@
   G.updateProjectiles=dt=>{
     if(G.dead||G.sleepUntil)return;
     for(let i=G.projectiles.length-1;i>=0;i--){
-      const s=G.projectiles[i];s.age+=dt;
+      const s=G.projectiles[i];if(!s)continue;
+      s.age+=dt;
       if(s.bullet==='throw'){
         if(updateThrown(s))G.projectiles.splice(i,1);
       }else if(s.ours){

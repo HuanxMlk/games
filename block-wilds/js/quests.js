@@ -109,10 +109,10 @@
     q.pillars[slot]=held.id;G.setObject(t.i,o.star_pillar,{lit:true,core:held.id});
     G.consumeSelected();G.giveOrDrop(G.stack('stardust',5));
     G.pillarGlow={x:t.x+.5,y:t.y+.5,until:G.clock+2};
-    G.shake={power:2,until:G.clock+.3};G.note('星火柱点亮了，石卫回到了遗迹');G.sound('parry');G.saveGame();
+    G.shake={power:2,until:G.clock+.3};G.note('星火柱点亮了，石卫回到了遗迹');G.sound('pillar');G.saveGame();
     return true;
   };
-  G.questLine=()=>G.quest.step===26&&G.quest.countdown>0?['暗潮将在 '+G.quest.countdown+' 晚后来袭','main','ruin']:steps[G.quest.step-1]??G.moreQuestLine?.();
+  G.questLine=()=>G.quest.altarLit&&!G.cleared&&!G.raid&&G.quest.countdown>0?['暗潮将在 '+G.quest.countdown+' 晚后来袭','main','ruin']:steps[G.quest.step-1]??G.moreQuestLine?.();
   G.questTarget=()=>{
     const step=G.questLine();
     if(!step)return null;
@@ -127,7 +127,7 @@
     if(G.titleMode||G.dead)return;
     const {element,button,panel}=G.menuUI,node=panel('quest','星海日志',G.panels.closePanel),q=G.quest;
     const tabs=element('div','tabs');
-    for(const [key,label] of [['main','主线'],['jobs','委托'],['achievements','成就'],['tips','提示'],['letters','信件'],['events','事件'],['diary','日记']]){
+    for(const [key,label] of [['main','主线'],['jobs','委托'],['achievements','成就'],['tips','提示'],['letters','信件'],['events','事件'],['diary','日记'],['stats','统计']]){
       const choose=button(label,()=>G.openQuest(key),'tab');
       choose.classList.toggle('active',key===tab);tabs.append(choose);
     }
@@ -159,12 +159,14 @@
     }else if(tab==='events'){
       for(const event of G.events.log.slice().reverse())row('第 '+event.day+' 天 · '+(G.EVENT_DATA[event.key]?.name??'岛上见闻'));
       if(!G.events.log.length)row('岛上暂时没有新的见闻。');
+    }else if(tab==='stats'){
+      for(const line of G.worldStats())row(line);
     }else if(q.diaries.length)G.extendQuestPanel(node);
     else row('还没找到守灯人的日记。');
   };
   G.tip=(key,text)=>{
     if(G.quest.tips.some(t=>t.key===key))return;
-    G.quest.tips.push({key,text});G.activeTip={text,until:G.clock+6};G.sound('pickup');
+    G.quest.tips.push({key,text});G.activeTip={text,until:G.clock+6};G.sound('tip');
   };
   G.drawQuestArrow=ctx=>{
     if(!G.quest.active||G.titleMode||G.panels.mode)return;

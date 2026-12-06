@@ -39,7 +39,7 @@
       if(item!=='clay'||Math.random()<.2)G.giveOrDrop(G.stack(item));
     }
     if(action!=='翻地')G.setObject(t.i,0);
-    G.wearTool();G.sound('break');p.mine=null;
+    G.wearTool();G.sound(action==='翻地'?'hoe':'break');p.mine=null;
     return true;
   };
   G.isDamagedWall=t=>{
@@ -278,7 +278,7 @@
       if(!G.inside(a,b)||!G.OBJECTS[G.world.obj[i]]?.hp)return false;
       if(d>1.1)move(mob,a+.5-x,b+.5-y,G.MOBS[mob.key].speed,dt);
       else if(mob.attackAt<=G.clock){
-        mob.attackAt=G.clock+1.4;G.damageWall(i,G.MOBS[mob.key].wallDamage);
+        mob.attackAt=G.clock+1.4;G.sound(G.OBJECTS[G.world.obj[i]].repair==='plank'?'wallWood':'wallStone');G.damageWall(i,G.MOBS[mob.key].wallDamage);
       }
       return true;
     }

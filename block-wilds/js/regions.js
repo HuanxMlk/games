@@ -11,7 +11,7 @@
     drops:[],boats:[],animals:[],lastVisit:0,lastSail:null});
   G.regionGenerators={};
   const fade=document.querySelector('#region-fade');
-  G.cancelRegionTransition=()=>{G.regionTransition=null;fade.style.opacity=0;};
+  G.cancelRegionTransition=()=>{G.regionTransition=null;fade.style.opacity=0;fade.textContent='';};
   function generate(id,seed){
     const def=G.REGIONS[id],{w,h}=def;
     if(id==='main')return G.makeWorld(seed);
@@ -19,7 +19,12 @@
     return {w,h,seed,spawn:[w/2+.5,h/2+.5],ground:new Uint8Array(w*h).fill(3),
       obj:new Uint8Array(w*h),...G.regionState(w,h)};
   }
-  G.ensureRegion=id=>G.regions[id]??=generate(id,G.seed^G.seedFor(id));
+  G.ensureRegion=id=>{
+    if(G.regions[id])return G.regions[id];
+    const start=performance.now(),world=generate(id,G.seed^G.seedFor(id));
+    G.metrics.generationMs=performance.now()-start;
+    return G.regions[id]=world;
+  };
   G.regionPoint=(x,y,from,to)=>{
     const a=G.REGIONS[from],b=G.REGIONS[to];
     return [G.clamp(x*b.w/a.w,.5,b.w-.5),G.clamp(y*b.h/a.h,.5,b.h-.5)];
@@ -40,11 +45,11 @@
   };
   G.rebuildRegion=()=>{
     G.activeBoss=null;G.mobs=[];G.projectiles=[];G.effects=[];G.bosses=[];G.npcs=[];
-    G.invalidateRooms?.();G.resetMap();G.resetEffects();G.rebuildLights();G.resetMobs();G.resetDefenses();
+    G.invalidateRooms?.();G.resetMap();G.resetEffects();G.resetFootprints();G.rebuildLights();G.resetMobs();G.resetDefenses();
   };
   function switchRegion(id,x,y,save){
     const first=!G.quest.visited.includes(id);
-    const next=G.ensureRegion(id);
+    const next=G.ensureRegion(id),start=performance.now();
     G.cancelTouchGestures?.();G.stopFishing();G.panels.closePanel();
     G.world.lastVisit=G.worldTime;G.world.drops=G.drops;
     G.regions[id]=next;G.bindRegion(id,next);
@@ -60,6 +65,7 @@
     G.rebuildRegion();G.chooseWeather(true);G.tickWorld();G.explore();
     G.followPet();G.resumeLife(next,elapsed);G.resumeRegion?.(next,elapsed);G.questVisit(id,first);G.onRegionEntered?.(id,first);
     G.banner={text:G.REGIONS[id].name,sub:first?'第一次到访':'',until:G.clock+2.5};
+    G.metrics.regionMs=performance.now()-start;
     if(save)G.saveGame();
   }
   G.enterRegion=(id,x,y,{instant=false,save=true}={})=>{
@@ -70,12 +76,13 @@
     if(instant){switchRegion(id,x,y,save);return true;}
     G.cancelTouchGestures?.();
     G.regionTransition={id,x,y,save,elapsed:0,switched:false};
+    if(!G.regions[id])fade.textContent='正在生成 '+G.REGIONS[id].name+'……';
     return true;
   };
   G.regionFrame=dt=>{
     const t=G.regionTransition;if(!t)return;
     t.elapsed+=dt;
-    if(t.elapsed>=.6&&!t.switched){switchRegion(t.id,t.x,t.y,t.save);t.switched=true;}
+    if(t.elapsed>=.6&&!t.switched){switchRegion(t.id,t.x,t.y,t.save);t.switched=true;fade.textContent='';}
     if(t.elapsed>=1.2)G.cancelRegionTransition();
     else fade.style.opacity=G.clamp(1-Math.abs(t.elapsed-.6)/.6,0,1);
   };

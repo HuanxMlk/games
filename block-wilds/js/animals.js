@@ -11,7 +11,7 @@
   const ready=a=>a.tame&&!a.grownAt&&(a.nextBreed??0)<=G.worldTime&&(a.fedUntil??0)>G.worldTime;
   function feed(a){
     a.fedUntil=G.worldTime+600;
-    G.sound('pickup');G.burst(a.x,a.y,'#ec87a3',5);
+    G.sound(({peepbird:'bird',hornwool:'sheep'})[a.key]??'rabbit');G.burst(a.x,a.y,'#ec87a3',5);
     if(!ready(a)||G.animals.length>=30)return;
     const mate=G.animals.find(b=>b!==a&&b.key===a.key&&ready(b)&&G.dist(a,b)<=5);
     if(!mate)return;
@@ -63,7 +63,7 @@
   function tickAnimal(a,dt){
     if(a.grownAt<=G.worldTime)delete a.grownAt;
     if(a.birthAt<=G.worldTime){
-      if(G.animals.length<30)G.animals.push({key:a.key,x:a.x,y:a.y,radius:a.radius,
+      if(G.animals.length<30&&G.canAddMob())G.animals.push({key:a.key,x:a.x,y:a.y,radius:a.radius,
         tame:true,friendly:true,grownAt:G.worldTime+600,productDay:G.day});
       delete a.birthAt;
     }
