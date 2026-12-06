@@ -63,7 +63,9 @@
     if(save)G.saveGame();
   }
   G.enterRegion=(id,x,y,{instant=false,save=true}={})=>{
-    if(!Object.hasOwn(G.REGIONS,id)||G.titleMode||G.regionTransition||G.activeBoss)return false;
+    if(!Object.hasOwn(G.REGIONS,id)||G.titleMode||G.regionTransition)return false;
+    if(id!=='main'&&G.raid)G.failRaid();
+    if(G.activeBoss)return false;
     if(save)G.saveGame();
     if(instant){switchRegion(id,x,y,save);return true;}
     G.cancelTouchGestures?.();

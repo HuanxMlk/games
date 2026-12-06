@@ -14,13 +14,14 @@
       const difficulty=G.DIFFICULTIES[summary?.difficulty]?.name??'普通';
       const status=summary?.broken?'需要恢复':summary?
         [difficulty,summary.changedDifficulty?'改过难度':null,'第 '+day+' 天',G.REGIONS[summary.region]?.name,
-          Math.floor(summary.playTime/60)+' 分钟',summary.tomb?'墓碑记录':null].filter(Boolean).join(' · '):'空';
+          Math.floor(summary.playTime/60)+' 分钟',G.echoLabel(summary.echo),summary.echoRecord?'最高 '+summary.echoRecord+' 波':null,summary.tomb?'墓碑记录':null].filter(Boolean).join(' · '):'空';
       info.append(element('p','hint',status));
       if(summary){
         actions.append(button(summary.tomb?'查看墓碑':'继续',()=>G.loadGame(slot)),
           button('重命名',()=>rename(slot,summary.name,open)),
           button('导出',()=>exportSave(slot,open)),
           button('删除',()=>confirm('删除存档位 '+slot+'？',open,()=>{G.deleteSlot(slot);open();})));
+        if(summary.cleared)actions.append(button('回响',()=>G.openEcho(slot,open)));
       }else actions.append(button('新世界',()=>newWorld(open,slot)));
       card.append(info,actions);node.append(card);
     }

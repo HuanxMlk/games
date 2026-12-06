@@ -86,7 +86,7 @@
       const actions=element('div','chest-actions');
       actions.append(button('聊天',()=>{
         if(state.talkDay!==G.day){state.talkDay=G.day;state.points=Math.min(100,state.points+1);}
-        G.residentChatted?.(n.key,state);reopen(textFor(def,state));
+        G.residentChatted?.(n.key,state);reopen(G.cleared?G.STORY.endingResidents[n.key]:textFor(def,state));
       }),button('送礼',()=>gift(n.key,reopen)),button('商店',()=>shop(n.key,()=>reopen(textFor(def,state)))));
       G.npcServices?.(n.key,state,actions);
       actions.append(button('再见',G.panels.closePanel));

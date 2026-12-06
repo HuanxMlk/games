@@ -35,7 +35,7 @@
     if(G.events?.active.fireflies)return .7;
     return data[G.weather.key]?.rain?1.2:1;
   };
-  G.nightPalette=()=>G.bloodMoon?'40,4,8':'8,10,30';
+  G.nightPalette=()=>G.raid?'23,7,38':G.bloodMoon?'40,4,8':'8,10,30';
   G.maxDarkness=()=>G.bloodMoon?.96:G.weather.key==='aurora'?.8:G.moonPhase()===4?.88:G.moonPhase()===0?.96:.93;
   G.foggy=()=>G.weather.key==='fog'||!!G.events?.active.fog_night;
   function chooseLightning(){

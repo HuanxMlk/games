@@ -64,6 +64,9 @@
     if(['flower','bed','banner','lamp'].includes(o.shape))f=state?.c??0;
     if(o.shape==='pot')f=Number.isInteger(state?.c)?state.c+1:0;
     if(o.shape==='pillar'||o.shape==='altar')f=+!!state?.lit;
+    if(['pillar','lamp','torch','campfire','lantern'].includes(o.shape??o.key)&&G.tideUnlit(i,i%W+.5,(i/W|0)+.5)){
+      ctx.fillStyle='#242333';ctx.fillRect(sx+6*z,sy+2*z,4*z,7*z);return;
+    }
     if(o.door)f=+(Math.hypot(G.player.x-(i%W+.5),G.player.y-((i/W|0)+.5))<1);
     if(o.tall) {
       ctx.fillStyle='#0000002e';
@@ -81,6 +84,7 @@
     if(id===G.objectId.beehive&&state?.honey)f=1;
     const offset=o.shape==='altar'?tile:o.shape==='wreck'?tile*.5:0;
     sprite('o'+id+':'+f,sx-offset,sy-(o.shape==='wreck'?tile*.25:offset));
+    if(o.shape==='pillar'&&f){ctx.fillStyle=G.pillarColors[state.core]??'#abe7ff';ctx.fillRect(sx+7*z,sy+4*z,z*2,z*2);}
     if(o.hp||o.shape==='table')drawJoins(i,o,sx,sy,tile);
     if(o.hp&&state?.hp<o.hp)sprite('crack'+Math.min(3,Math.floor(4*(1-state.hp/o.hp))),sx,sy);
     if(o.tall&&!G.OBJECTS[G.world.obj[i+W]]?.tall){
@@ -128,6 +132,10 @@
     if(kind==='drop'){
       const bounce=e.age<.3?Math.sin(e.age/.3*Math.PI)*9:Math.sin(G.visualTime*5+e.phase)*3;
       sprite(G.ITEMS[e.stack.id].icon,x-tile*.25,y-tile*.27-bounce,.5);return;
+    }
+    if(kind==='ally'){
+      sprite('sentinel:0',x-tile*.5,y-tile*.63);
+      ctx.fillStyle='#78e8cb';ctx.fillRect(x-3,y-tile*.34,6,3);return;
     }
     if(kind==='pet'){sprite('pet:'+e.key,x-tile*.31,y-tile*.36,.62);return;}
     if(kind==='boat'){G.drawBoat(ctx,e,x,y,tile);return;}
@@ -190,8 +198,9 @@
     if(e.key==='marsh_wisp'&&!(e.visibleUntil>G.clock)){
       ctx.globalAlpha=.4;sprite(e.key+':'+f,x-tile*.31,y-tile*.46,.62);ctx.globalAlpha=1;return;
     }
-    const scale=e.boss?(e.mode==='sleep'?1.48:2):e.grownAt?.6:1;
+    const scale=e.key==='abyss_eye'?3:e.boss?(e.mode==='sleep'?1.48:2):e.grownAt?.6:1;
     sprite(e.key+':'+f,x-tile*scale/2,y-tile*.65*scale-offset,scale);
+    if(e.key==='abyss_eye'&&!G.eyeOpen(e)){ctx.fillStyle='#552e75';ctx.fillRect(x-tile*.65,y-tile*.55-offset,tile*1.3,tile*.12);}
     if(e.tame){ctx.fillStyle='#94ea92';ctx.fillRect(x-3,y+2,6,3);}
     if(e.birthAt>G.worldTime){ctx.fillStyle='#f48ba7';ctx.fillRect(x-2,y-tile*.72,4,3);}
     if(e.flashUntil>G.clock){
@@ -238,9 +247,12 @@
   G.render=dt=>{
     if(!G.world)return;
     if(view.dpr!==pixelRatio())resize();
+    const camera=G.endingCamera();
+    view.zoom=G.clamp(Math.round(Math.min(view.width,view.height)/300),2,4)*(camera?.zoom??1);
+    view.tile=view.zoom*16;
     const {width,height,tile}=view,p=G.player,{w:W,h:H}=G.world;
     G.visualTime=(G.visualTime||0)+(G.paused||G.touchPortrait?0:dt);
-    const target=G.titleMode?G.previewCamera():p;
+    const target=camera??(G.titleMode?G.previewCamera():p);
     view.x+=(target.x-view.x)*Math.min(1,dt*10);
     view.y+=(target.y-view.y)*Math.min(1,dt*10);
     const shake=G.settings.shake&&G.shake?.until>G.clock?G.shake.power:0;
@@ -259,6 +271,7 @@
       for(const e of G.boats)add(e,'boat');
       if(!G.dead)add(p,'player');
       for(const e of G.npcs)add(e,'resident');
+      for(const e of G.allies.slice(0,G.litPillarCount()))add(e,'ally');
       for(const e of G.pets)if(e.region===G.currentRegion&&e.hp>0)add(e,'pet');
       for(const e of G.drops)add(e,'drop');
       for(const e of G.mobs){
@@ -328,6 +341,7 @@
       touchOutline(G.touchOrder?.target,true);
     }
     G.drawDefenses(ctx);G.drawEvents(ctx);G.drawWeather(ctx);G.drawAsh(ctx);if(!G.titleMode)G.drawClimate(ctx);G.drawBossExtras(ctx);G.drawEmberAttack(ctx);G.drawFishing(ctx);G.drawHud?.(ctx,dt);
+    G.drawRaid(ctx);G.drawEyeExtras(ctx);
     G.drawQuestArrow(ctx);G.drawPinnedRecipe(ctx);G.drawProgress(ctx);G.drawVoyage(ctx);
   };
 })();

@@ -1,5 +1,6 @@
 (() => {
   const BW=16;
+  const hexRGB=color=>[1,3,5].map(n=>parseInt(color.slice(n,n+2),16));
   const columns=()=>Math.ceil(G.world.w/BW);
   let buckets=new Map(),mask,mc;
   G.rebuildLights=()=>{
@@ -22,7 +23,7 @@
     const o=G.OBJECTS[G.world.obj[i]],state=G.world.objData.get(i);
     if((!o?.light&&!state?.lit)||state?.dark){buckets.get(key)?.delete(i);return;}
     if(!buckets.has(key))buckets.set(key,new Map());
-    buckets.get(key).set(i,{x:x+.5,y:y+.5,r:(state?.lit?(o.key==='star_pillar'?7:5):o.light)+(state?.keeper?2:0),color:o.key==='color_lamp'?G.buildColors.lamps[state?.c??0]:o.lightColor,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
+    buckets.get(key).set(i,{x:x+.5,y:y+.5,r:(state?.lit?(o.key==='star_pillar'?7:o.key==='altar'?12:5):o.light)+(state?.keeper?2:0),color:o.key==='star_pillar'?hexRGB(G.pillarColors[state?.core]??'#a4d9ff'):o.key==='color_lamp'?G.buildColors.lamps[state?.c??0]:o.lightColor,kind:o.key,i,cold:o.id===9||o.id===19,flicker:o.id===13||o.id===14,phase:i%19});
   };
   function nearby(x0,y0,x1,y1,visit){
     const bx0=Math.max(0,Math.floor(x0/BW)), by0=Math.max(0,Math.floor(y0/BW));
@@ -34,19 +35,20 @@
     }
   }
   const fogRadius=l=>{
-    if(G.currentRegion!=='marsh')return l.r;
-    return G.mobs.some(m=>m.key==='marsh_wisp'&&G.dist(m,l)<4)?l.r*.5:l.r;
+    const radius=G.tideLight(l);
+    if(G.currentRegion!=='marsh')return radius;
+    return G.mobs.some(m=>m.key==='marsh_wisp'&&G.dist(m,l)<4)?radius*.5:radius;
   };
   function heldLight(){
     const p=G.player,key=['torch','lantern','firefly_jar'].includes(p.equip.off?.id)?p.equip.off.id:p.inv[p.selected]?.id;
     if(G.dead||!(key==='torch'||key==='lantern'||key==='firefly_jar'))return null;
-    return {x:p.x,y:p.y,r:key==='torch'?4:key==='firefly_jar'?3:5,cold:key==='lantern',flicker:key==='torch',phase:0};
+    return {x:p.x,y:p.y,held:true,r:key==='torch'?4:key==='firefly_jar'?3:5,cold:key==='lantern',flicker:key==='torch',phase:0};
   }
   const shipLight=()=>G.player.boat?.type==='sailboat'?{x:G.player.x,y:G.player.y,r:3}:null;
   G.lightAt=(x,y)=>{
     let value=0;
-    const check=l=>{value=Math.max(value,1-Math.hypot(x-l.x,y-l.y)/fogRadius(l));};
-    nearby(x-8,y-8,x+8,y+8,check);
+    const check=l=>{const r=fogRadius(l);if(r>0)value=Math.max(value,1-Math.hypot(x-l.x,y-l.y)/r);};
+    nearby(x-12,y-12,x+12,y+12,check);
     const held=heldLight(),ship=shipLight();if(held)check(held);if(ship)check(ship);
     for(const pet of G.pets)if(pet.key==='fox'&&pet.region===G.currentRegion&&pet.hp>0)check({...pet,r:3});
     return value;
@@ -54,12 +56,14 @@
   G.darkness=(time=G.time)=>G.currentRegion==='cavern'?.97:G.maxDarkness()*(time<360?0:time<390?(time-360)/30:time<570?1:(600-time)/30);
   G.isNight=()=>G.time>=390&&G.time<570;
   G.updateTime=dt=>{
+    if(G.raid){G.time=450;return;}
     const old=G.time;G.time+=dt;
     if(old<330&&G.time>=330)G.note('太阳快落山了，准备火把和住处');
     if(old<360&&G.time>=360){G.note('天快黑了，点起火把！');G.sound('dusk');G.eventDusk();}
     if(G.time>=600){G.time-=600;G.day++;G.dawn();G.note('天亮了');}
   };
   function circle(c,x,y,r,center){
+    if(r<=0)return;
     const gradient=c.createRadialGradient(x,y,0,x,y,r);
     gradient.addColorStop(0,center);gradient.addColorStop(1,'transparent');
     c.fillStyle=gradient;c.fillRect(x-r,y-r,r*2,r*2);

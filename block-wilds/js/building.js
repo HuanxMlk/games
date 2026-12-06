@@ -136,6 +136,7 @@
   G.buildingHint=(t,held=G.heldItem())=>{
     if(!t.inside)return '';
     const def=tileDef(t);
+    if(G.altarHint(t))return G.altarHint(t);
     if(Number.isInteger(G.diaryAt(t)))return '阅读日记';
     if(G.eventNPC(t.x+.5,t.y+.5))return '与阿蔓交易';
     if(G.residentAt(t.x+.5,t.y+.5))return '对话';
@@ -162,7 +163,7 @@
     switch(def.key){
       case 'sign':editSign(t);return true;
       case 'board':G.openCommission();return true;
-      case 'stele':G.questReadStele(state?.page??0);read('古代石碑',G.STORY.steles[state?.page??0]);return true;
+      case 'stele':G.questReadStele(state?.page??0);read('古代石碑',G.steleText(state?.page??0));return true;
       case 'chair':
         G.player.seated=G.player.seated?null:{x:G.player.x,y:G.player.y,next:G.clock+2};
         G.note(G.player.seated?'坐下来歇一会儿':'站起来了');return true;
@@ -266,8 +267,8 @@
     }
     return chests.sort((a,b)=>a.distance-b.distance).map(c=>c.items);
   };
-  G.wallAttack=(mob,dt,move)=>{
-    const {x,y,radius}=mob,player=G.player;
+  G.wallAttack=(mob,dt,move,player=G.player)=>{
+    const {x,y}=mob;
     const dx=player.x-x,dy=player.y-y,distance=Math.hypot(dx,dy);
     if(distance<1||distance>22)return false;
     for(let d=.5;d<distance;d+=.35){

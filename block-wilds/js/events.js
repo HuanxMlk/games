@@ -108,7 +108,7 @@
     for(const [key,def] of Object.entries(data)){
       if(def.phase!==phase||G.day<(def.day??1)||(def.regions&&!def.regions.includes(G.currentRegion)))continue;
       const since=G.day-(e.cooldowns[key]??-100);
-      if(since<def.cooldown||key==='tide_surge'&&((G.litPillarCount?.()??0)<3||G.altarLit||G.cleared))continue;
+      if(since<def.cooldown||key==='tide_surge'&&((G.litPillarCount?.()??0)<3||G.quest.altarLit||G.cleared))continue;
       const chance=key==='merchant'&&e.cooldowns[key]&&since>=5?.4:def.chance;
       cursor+=chance;
       if(roll<cursor){G.triggerEvent(key);return;}
@@ -125,6 +125,7 @@
     G.events.nightKills=0;
   };
   G.eventDusk=()=>{
+    if(G.raidDusk())return;
     if(G.events.merchant?.region===G.currentRegion)G.events.merchant=null;
     const chance=(G.moonPhase()===4?.20:.08)*(G.difficulty==='hard'?1.5:1)*(G.cleared?.5:1);
     if(G.day>=6&&G.day-G.lastBloodMoon>=4&&Math.random()<chance)blood();

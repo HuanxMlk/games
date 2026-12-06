@@ -191,7 +191,7 @@
         if(s.age>=(s.expires??3)||G.blocked(Math.floor(s.x),Math.floor(s.y),'fly'))G.projectiles.splice(i,1);
         else if(G.dist(s,G.player)<.43){
           if(G.damagePlayer(s.damage??3,s)&&s.inflict)G.applyStatus(G.player,...s.inflict);
-          if(!s.ours)G.projectiles.splice(i,1);
+          if(!s.ours&&G.projectiles[i]===s)G.projectiles.splice(i,1);
         }
       }
     }

@@ -2,6 +2,7 @@
   const themes={
     poison:{color:'#799d5d75',status:['poison',6],interval:.9},
     lava:{color:'#d486527d',damage:2,status:['burn',3],interval:.5},
+    dark:{color:'#372346ad',status:['tide_slow',.65],interval:.4},
     ice:{color:'#8dd5f073',status:['chill',3,1],interval:.65}
   };
   G.createField=(key,x,y,r,duration,source=null)=>{

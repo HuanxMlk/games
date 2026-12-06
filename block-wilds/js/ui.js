@@ -369,11 +369,11 @@
     const pan=(t,range)=>range-Math.abs(t%(range*4)-range*2);
     return {x:x+pan(elapsed*.52+12,12),y:y+pan(elapsed*.30+8,8)};
   };
-  G.startWorld=(seed,slot=G.activeSlot||1,difficulty='normal',name='')=>{
+  G.startWorld=(seed,slot=G.activeSlot||1,difficulty='normal',name='',prepare)=>{
     restoreHand();
     const world=G.makeWorld(G.seedFor(seed));
     G.resetGame(world);G.activeSlot=slot;G.difficulty=difficulty;
-    G.worldTitle=name||'世界 '+slot;
+    G.worldTitle=name||'世界 '+slot;prepare?.();
     closePanel();G.explore();G.saveGame();
   };
   function newWorld(parent,slot){

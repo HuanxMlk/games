@@ -65,9 +65,9 @@
     if(!p.guarding||!def?.block||!source)return amount;
     const facing=p.aim??G.directions[p.facing],dx=source.x-p.x,dy=source.y-p.y,length=Math.hypot(dx,dy);
     if(facing[0]*dx+facing[1]*dy<length*.5)return amount;
-    const parry=G.clock-p.guardAt<=def.parry;
+    const parry=!source.noParry&&G.clock-p.guardAt<=def.parry;
     G.damageGear('off');
-    if(!parry&&!(source.enemyShot&&def.id==='coral_shield'&&Math.random()<.3))return amount*(1-def.block);
+    if(!parry&&!(!source.noParry&&source.enemyShot&&def.id==='coral_shield'&&Math.random()<.3))return amount*(1-def.block);
     if(source.enemyShot){
       source.enemyShot=false;source.ours=true;source.vx*=-1;source.vy*=-1;source.age=0;
       source.range=12;source.distance=0;source.damage=source.damage??3;

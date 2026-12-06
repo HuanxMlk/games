@@ -1,0 +1,37 @@
+(() => {
+  G.addItem('star_heart','星辉之心','upgrade',{color:'#ffe5a9',stack:1,keyItem:true});
+  G.addItem('echo_badge','回响徽记','material',{color:'#c69af0',stack:1,keyItem:true});
+  G.addMob('eye_tentacle',{name:'暗潮触手',hp:60,speed:0,damage:5,radius:.56,kbResist:1,color:'#8c629f'});
+  G.addMob('abyss_eye',{name:'渊瞳',hp:900,speed:0,damage:8,radius:1.5,kbResist:1,color:'#9974bf',elem:{poison:.55,frost:.7}});
+  G.BOSS_DATA.abyss_eye={name:'渊瞳',title:'暗潮之主',line:'它从海的最深处抬起头来看你。',region:'main',
+    hp:900,radius:1.5,arena:16,color:'#ab79d4',coins:1000,stages:[{speed:.12},{speed:.21},{speed:.5}],
+    drops:[['tide_crown',1],['star_heart',1],['stardust',20]],
+    attacks:[
+      {key:'tentacle_sweep',weight:4,cooldown:3,windup:.8,range:16,radius:11,arc:2.1,shape:'fan',damage:5,maxStage:1},
+      {key:'impale',weight:3,cooldown:4,windup:.6,range:18,radius:1.2,shape:'circle',target:true,damage:6,maxStage:1},
+      {key:'dark_wave',weight:3,cooldown:5,windup:1.5,range:30,length:24,width:2.8,shape:'line',damage:3,maxStage:1},
+      {key:'summon_tide',weight:1,cooldown:12,windup:1,range:25,radius:4,shape:'circle',maxStage:1},
+      {key:'dark_gaze',weight:4,cooldown:5,windup:1.2,range:20,length:24,width:.75,shape:'line',damage:8,stage:1,maxStage:1},
+      {key:'watcher_rain',weight:1,cooldown:11,windup:1,range:25,radius:5,shape:'circle',stage:1,maxStage:1},
+      {key:'star_ring',weight:5,cooldown:5,windup:.6,range:30,radius:4,shape:'circle',damage:3,stage:2},
+      {key:'spiral',weight:4,cooldown:5,windup:.6,range:30,radius:4,shape:'circle',damage:2,stage:2},
+      {key:'falling_stars',weight:3,cooldown:4,windup:1.2,range:30,radius:1.6,shape:'circle',damage:6,stage:2,target:true},
+      {key:'gaze_sweep',weight:3,cooldown:5,windup:1,range:30,length:23,width:.8,shape:'line',damage:8,stage:2}
+    ]};
+  G.TIDE_WAVES=[
+    [['gloomblob',12],['tide_shade',4]],
+    [['gloomblob',10],['watcher',6],['sporeling',4]],
+    [['tide_colossus',2],['gloomblob',10],['frost_hyena',3],['ember_bat',5]],
+    [['tide_colossus',3],['basalt_guard',1],['ice_wisp',3],['slagworm',2],['watcher',6]]
+  ];
+  G.STORY.ending=[
+    '古坛的灯，重新亮了起来。','暗潮退回了海的最深处。',
+    '影子们还会在夜里出现，','但它们再也不会淹没这片群岛。',
+    '你砍下的第一棵树，','你点起的第一支火把，','你走过的每一座岛，',
+    '都成了这片星海的一部分。','欢迎回家，守灯人。'
+  ];
+  G.STORY.endingResidents={
+    ige:'最后一章，叫《点灯的人》。',lin:'海很大，所以才装得下这么多岛。',
+    yue:'好刀要挂在墙上。',tai:'熬药，也是一种点灯。',rin:'两个人，也不错。'
+  };
+})();

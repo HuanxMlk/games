@@ -1,7 +1,7 @@
 (() => {
   const data=G.BOSS_DATA,o=G.objectId;
   const bosses=()=>G.quest.bosses;
-  const phase=m=>m.hp/m.maxHp<(data[m.key].phaseAt??.5)?1:0;
+  const phase=m=>m.key==='abyss_eye'?G.eyePhase(m):m.hp/m.maxHp<(data[m.key].phaseAt??.5)?1:0;
   const current=()=>G.activeBoss;
   G.clearBoss=()=>{
     const m=current();G.restoreArena(m);
@@ -10,6 +10,7 @@
       for(const i of m.braziers??[])G.setObject(i,o.brazier);
     }
     if(m&&G.mobs.includes(m))G.mobs.splice(G.mobs.indexOf(m),1);
+    if(m?.key==='abyss_eye')G.mobs=G.mobs.filter(e=>e.eyeParent!==m);
     G.activeBoss=null;G.bosses=[];
   };
   function awaken(m){
@@ -30,7 +31,7 @@
   function create(key,x,y,arena=null){
     const def=data[key];if(!def)return null;
     const m=G.createMob(key,x,y),difficulty={easy:.7,normal:1,peaceful:1,hard:1.3,hardcore:1.5};
-    m.hp=m.maxHp=Math.round(def.hp*(difficulty[G.difficulty]??1));
+    m.hp=m.maxHp=Math.round(def.hp*(difficulty[G.difficulty]??1)*G.echoScale(true));
     Object.assign(m,{boss:true,story:true,arena,mode:'sleep',cd:{},recent:[],kbResist:1});
     if(def.segments)m.parts=Array.from({length:def.segments},(_,i)=>({
       key,x,y,hp:1,parent:m,radius:.6,tail:i===def.segments-1,boss:true
@@ -55,7 +56,7 @@
   G.bossDamage=(m,amount)=>{
     if(!m.boss)return amount;
     if(m.mode==='sleep'||m.mode==='wake'||m.underground)return 0;
-    return G.bossThermalDamage(m,amount)*(m.stuckUntil>G.clock?1.5:1);
+    return G.bossThermalDamage(m,G.eyeDamage(m,amount))*(m.stuckUntil>G.clock?1.5:1);
   };
   function warning(m,strike){
     const p=G.player,angle=Math.atan2(p.y-m.y,p.x-m.x);
@@ -74,7 +75,7 @@
     m.mode='rest';m.next=G.clock+delay*(phase(m)?.7:1);m.warning=null;m.underground=false;m.action=null;
   }
   function select(m,d){
-    const options=data[m.key].attacks.filter(a=>(a.stage??0)<=phase(m)&&d<=a.range&&
+    const options=data[m.key].attacks.filter(a=>(a.stage??0)<=phase(m)&&phase(m)<=(a.maxStage??2)&&d<=a.range&&(a.key!=='dark_gaze'||G.eyeOpen(m))&&
       (m.cd[a.key]??0)<=G.clock&&!(m.recent.length===2&&m.recent.every(key=>key===a.key)));
     let weight=options.reduce((n,a)=>n+a.weight,0)*Math.random();
     return options.find(a=>(weight-=a.weight)<0);
@@ -133,7 +134,7 @@
   }
   G.bossBehavior=(m,dt)=>{
     if(m.mode==='sleep')return;
-    const def=data[m.key];G.bossFrontierPhase(m);G.emberPhase(m);
+    const def=data[m.key];G.bossFrontierPhase(m);G.emberPhase(m);G.eyeStep(m);
     if(m.key==='worm_king'&&phase(m)&&!m.summoned){
       m.summoned=true;G.spawnNear('burrow_worm',5);G.spawnNear('burrow_worm',6);
     }
@@ -156,7 +157,9 @@
   G.bossDefeat=m=>{
     if(!m.boss)return false;
     const def=data[m.key],p=G.player;
-    if(!m.echo){
+    if(m.key==='abyss_eye'&&!m.echo)return G.winEnding(m);
+    if(m.echo)G.echoWon(m);
+    else{
       bosses()[m.key]=true;p.stats.bossKills=(p.stats.bossKills||0)+1;
       if((p.stats.damageTaken||0)===m.damageAtStart)p.stats.flawlessBoss=true;
       for(const [id,n] of def.drops)G.drop(G.stack(id,n),m.x,m.y,{force:.45,persistent:true});

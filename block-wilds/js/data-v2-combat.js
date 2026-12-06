@@ -132,6 +132,7 @@
     frozen:{name:'冻结',icon:'冰',color:'#d4f5ff',duration:1.2,stop:true},
     stun:{name:'眩晕',icon:'★',color:'#ffdc79',duration:.5,stop:true},
     armor_break:{name:'破甲',icon:'裂',color:'#f9979d',duration:4},
+    tide_slow:{name:'暗星减速',icon:'◒',color:'#c77de3',duration:.65,move:.5},
     dark:{name:'黑暗',icon:'◐',color:'#bd98fc',duration:4},
     regen:{name:'再生',icon:'＋',color:'#a2e895',tick:5,heal:1},
     speed:{name:'迅捷',icon:'»',color:'#88e9d4',move:1.2},

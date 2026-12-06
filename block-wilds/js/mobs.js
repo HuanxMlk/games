@@ -8,7 +8,7 @@
     const d=G.MOBS[key];
     if(!d)return null;
     const bloodBoost=!!(d.damage&&G.bloodMoon);
-    const hp=d.damage?Math.round(d.hp*G.difficultyRules().hp*(1+.04*Math.min(G.day-1,20))*(1+.1*(G.litPillarCount?.()??0))*(bloodBoost?1.3:1)*10)/10:d.hp;
+    const hp=d.damage?Math.round(d.hp*G.difficultyRules().hp*(1+.04*Math.min(G.day-1,20))*(1+.1*(G.litPillarCount?.()??0))*(bloodBoost?1.3:1)*G.echoScale()*10)/10:d.hp;
     const mob={key,x,y,hp,maxHp:hp,bloodBoost,status:Object.create(null),radius:d.radius,phase:Math.random()*6,hopAt:G.clock-.8,
       shotAt:G.clock+2.5,attackAt:G.clock,shellUntil:0,dirAt:0,dir:0,fleeUntil:0,flashUntil:0};
     G.mobs.push(mob);return mob;
@@ -23,10 +23,10 @@
   };
   G.nightMobCap=()=>{
     const rules=G.difficultyRules();
-    return Math.ceil((Math.ceil(Math.min(4+2*G.day,16)*rules.night)+rules.extra)*G.weatherNightFactor());
+    return Math.ceil((Math.ceil(Math.min(4+2*G.day,16)*rules.night)+rules.extra)*G.weatherNightFactor()*(G.cleared?.7:1));
   };
   function spawn(){
-    if(G.activeBoss||G.mobs.length>=60)return;
+    if(G.raid||G.activeBoss||G.mobs.length>=60)return;
     const rules=G.difficultyRules();
     const p=G.player,view=G.view,counts={fluffbun:0,rockshell:0,night:0};
     for(const m of G.mobs){
@@ -120,6 +120,7 @@
       const [x,y]=wander(m);move(m,x,y,def.speed*.5,dt);return;
     }
     if(m.boss){G.bossBehavior(m,dt);G.wormParts(m,dt);return;}
+    if(m.key==='eye_tentacle'||G.raidBehavior(m,dt,move))return;
     if(G.petTaunt(m,dt,move)||G.cavernBehavior(m,dt,move,path,wander))return;
     if(m.key==='sentinel'){
       const [x,y]=path(m,false);move(m,x,y,def.speed,dt);
@@ -184,7 +185,7 @@
     if(drop){
       const luck=(G.hasAccessory('lucky_shell')?.2:0)+(G.hasStatus(G.player,'luck')?.25:0);
       const rolls=G.bloodMoon&&G.MOBS[m.key].damage?2:1;
-      for(let i=0;i<rolls;i++)G.rollDrops(G.MOBS[m.key].drops,m.x,m.y,{force:.55,mobDrop:true,bonus:luck});
+      for(let i=0;i<rolls;i++)G.rollDrops(G.MOBS[m.key].drops,m.x,m.y,{force:.55,mobDrop:true,bonus:luck+(G.echo?.25:0)});
     }
     G.burst?.(m.x,m.y,G.MOBS[m.key].color,14);
     G.burst?.(m.x,m.y,'#c1a3cc',7,'smoke');G.sound('mob');
@@ -198,6 +199,7 @@
     const def=G.MOBS[m.key];
     if(m.key==='marsh_wisp'&&!(m.visibleUntil>G.clock)&&G.lightAt(m.x,m.y)<.6)return 0;
     if(def.neutral||m.key==='frost_hyena')m.angered=true;
+    if(G.quest.flags.echoBadge)amount*=1.05;
     amount=G.bossDamage(m,amount);if(amount<=0)return 0;
     if(m.puffed)amount*=.5;
     amount*=m.elem?.[elem]??def.elem?.[elem]??1;
@@ -213,7 +215,7 @@
     const index=G.mobs.indexOf(m);
     if(m.hp<=0&&index>=0){
       if(def.damage)p.stats.kills=(p.stats.kills||0)+1;
-      death(m,true);G.mobs.splice(index,1);G.residentGuardDefeat(m);G.codexDefeat(m);G.bossDefeat(m);G.onMobDefeat?.(m);
+      death(m,true);G.mobs.splice(index,1);G.residentGuardDefeat(m);G.codexDefeat(m);G.eyeTentacleDefeat(m);G.bossDefeat(m);G.onMobDefeat?.(m);
     }
     return amount;
   };
@@ -223,10 +225,11 @@
     if(spawnAt<=G.clock){spawnAt=G.clock+2;spawn();}
     if(flowAt<=G.clock){flowAt=G.clock+.5;rebuild();}
     for(let i=G.mobs.length-1;i>=0;i--){
-      const m=G.mobs[i],d=G.dist(m,p),nightMob=m.key==='gloomblob'||m.key==='watcher';
-      if(d>40&&!m.story){G.mobs.splice(i,1);continue;}
+      const m=G.mobs[i];if(!m)continue;
+      const d=G.dist(m,p),nightMob=m.key==='gloomblob'||m.key==='watcher';
+      if(d>40&&!m.story&&!m.raid){G.mobs.splice(i,1);continue;}
       const dawn=nightMob&&(G.time>=570||G.time<360);
-      if(dawn&&!m.story){m.hp-=2*dt;if(Math.random()<dt*4)G.burst?.(m.x,m.y,'#9175ba',1,'smoke');}
+      if(dawn&&!m.story&&!m.raid){m.hp-=2*dt;if(Math.random()<dt*4)G.burst?.(m.x,m.y,'#9175ba',1,'smoke');}
       if(m.hp>0)G.tickStatuses(m);
       if(G.mobs[i]!==m)continue;
       const movement=G.statusMove(m),x=m.x,y=m.y;

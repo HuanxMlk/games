@@ -97,7 +97,7 @@
       G.world.ground[t.i]=G.world.bridges.delete(t.i)?G.world.bridgeFrom.get(t.i)??1:5;
       G.world.bridgeFrom.delete(t.i);
     }else if(G.world.obj[t.i]>=5&&G.world.obj[t.i]<=9)G.world.ground[t.i]=6;
-    G.setObject(t.i,0);
+    G.setObject(t.i,0);p.stats.mined=(p.stats.mined||0)+1;
     if(matchingTool)G.wearTool();
     G.sound('break');G.burst?.(x,y,o.color,10);
     G.shake={power:.5,until:G.clock+.12};p.mine=null;
@@ -135,7 +135,7 @@
     if(G.boatAction(t))return;
     const npc=G.residentAt(t.x+.5,t.y+.5);
     if(npc&&t.near){G.openResident(npc);return;}
-    if(G.pillarInteract(t,def)||G.petInteract(t)||G.takeDiary(t))return;
+    if(G.altarAction(t,def)||G.pillarInteract(t,def)||G.petInteract(t)||G.takeDiary(t))return;
     if(G.player.boat){if(def)G.useItem(def);return;}
     if(id===2||id===G.objectId.snowberry){
       const state=G.world.objData.get(t.i);
@@ -188,6 +188,8 @@
       if(input.right){input.right=false;G.stopFishing('收起了鱼竿');}
       p.mine=null;return;
     }
+    if(input.rightHeld&&G.absorbingPillar(t)){input.right=false;G.breakAbsorption(t,dt);return;}
+    p.tideAssist=0;
     if(def?.ranged)G.chargeShot(t,left);
     else p.charge=null;
     if(input.right){
@@ -220,6 +222,7 @@
     if(def.kind==='potion'){G.usePotion(def);return;}
     if(def.kind==='upgrade'){
       const n=def.id==='star_heart'?10:5;
+      if(def.id==='star_heart'){p.maxMana=(p.maxMana||20)+10;p.mana=Math.min(p.maxMana,(p.mana||0)+10);}
       p.maxHp=Math.min(55,p.maxHp+n);p.hp=Math.min(p.maxHp,p.hp+n);
       G.consumeSelected();G.sound('goal');G.note('生命上限 '+p.maxHp);return;
     }
@@ -256,7 +259,7 @@
     if(p.boat&&source?.key&&!source.enemyShot){G.hitBoat(source.key==='finback'?5:1);return true;}
     const set=G.armorSet();
     if(source){
-      if(G.MOBS[source.key]?.damage||source.enemyShot)amount*=G.difficultyRules().damage*(source.boss?1:1+.02*Math.min(G.day-1,20));
+      if(G.MOBS[source.key]?.damage||source.enemyShot)amount*=G.difficultyRules().damage*G.echoScale(!!source.boss)*(source.boss?1:1+.02*Math.min(G.day-1,20));
       amount=G.guardDamage(amount,source);
       if(!amount)return false;
       amount=G.equipmentDamage(amount,source);
@@ -306,7 +309,7 @@
   }
   function die(){
     const p=G.player;
-    G.panels?.restoreHand();G.clearBoss();p.boat=null;
+    G.panels?.restoreHand();if(!G.raidDeath())G.clearBoss();p.boat=null;
     p.stats.deaths++;p.bandage=null;p.mine=null;p.walking=false;
     if(G.difficultyRules().drop)dropBag(p);
     G.dead=true;G.openDeath?.();
@@ -316,7 +319,7 @@
     if(![G.objectId.bedroll,G.objectId.bed].includes(world?.obj[G.index(Math.floor(x),Math.floor(y),world)])){
       const [sx,sy]=G.regions.main.spawn;p.respawn={region:'main',x:sx,y:sy};
     }
-    const spawn=p.respawn;
+    const spawn=G.raidRespawn()??p.respawn;
     if(spawn.region!==G.currentRegion)G.enterRegion(spawn.region,spawn.x,spawn.y,{instant:true,save:false});
     [p.x,p.y]=G.regionArrival(G.world,spawn.x,spawn.y);G.view.x=p.x;G.view.y=p.y;
     p.hp=p.maxHp;p.food=12;p.status=Object.create(null);p.invUntil=G.isNight()?G.clock+3:0;
@@ -324,7 +327,7 @@
     G.panels?.closePanel();G.saveGame?.();
   };
   G.useBed=(t,bed=false,skipHousing=false)=>{
-    if(G.activeBoss){G.note('首领战中无法入睡');return;}
+    if(G.raid||G.activeBoss){G.note(G.raid?'暗潮之夜无法入睡':'首领战中无法入睡');return;}
     if(bed&&!skipHousing&&G.offerHousing(t))return;
     if(G.bloodMoon){G.note('血月之下无法入眠');return;}
     if(G.isNight()&&G.mobs.some(m=>G.MOBS[m.key].damage&&G.dist(m,G.player)<12)){

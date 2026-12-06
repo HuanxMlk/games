@@ -137,7 +137,8 @@
     if(!moon){ctx.fillStyle='#ffe39b';ctx.fillRect(left+20,top+73+extra,4,4);}
     const weather=G.WEATHER[G.weather.key];
     label(ctx,'第 '+G.day+' 天 '+clock+' '+weather.icon,left+37,top+75+extra);
-    if(G.debug)label(ctx,weather.name+' · '+G.moonNames[G.moonPhase()],left+145,top+75+extra,10,'#cfdef0');
+    if(G.echo)label(ctx,G.echoLabel(G.echo),left+145,top+75+extra,11,'#d7a0ff');
+    else if(G.debug)label(ctx,weather.name+' · '+G.moonNames[G.moonPhase()],left+145,top+75+extra,10,'#cfdef0');
   }
   let statusHits=[],statusHint=null;
   G.statusAtPoint=(x,y,tap=false)=>{

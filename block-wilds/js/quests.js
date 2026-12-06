@@ -7,6 +7,8 @@
     for(const key of ['done','steles','visited','pillars','tips','diaries','achievements','titles'])if(Array.isArray(s[key]))q[key]=s[key];
     for(const key of ['flags','bosses','commissions','codex'])if(s[key]&&typeof s[key]==='object')q[key]=s[key];
     q.codex={mobs:{},plants:[],reward:0,...q.codex};
+    q.altarLit=!!s.altarLit;q.tideReady=!!s.tideReady;
+    q.countdown=G.clamp(Number(s.countdown)||0,0,3);
     q.active=!!s.active;q.step=Number.isInteger(s.step)&&s.step>0?s.step:1;
   };
   G.litPillarCount=()=>G.quest.pillars.filter(Boolean).length;
@@ -40,7 +42,7 @@
   };
   const reward={
     5:()=>G.giveOrDrop(G.stack('chart_reef')),
-    11:()=>{G.giveOrDrop(G.stack('stardust',5));G.note('伊格在地图上标记了古矿井');},
+    11:()=>G.note('伊格在地图上标记了古矿井'),
     21:()=>G.giveOrDrop(G.stack('keeper_badge'))
   };
   G.questAvailable=()=>{
@@ -72,13 +74,21 @@
     for(const [n,id] of [[5,'chart_reef'],[13,'chart_marsh'],[13,'chart_frost'],[18,'chart_ash'],[14,'ancient_wick'],[24,'keeper_lamp']])
       if(step>n&&!G.count(id))G.giveOrDrop(G.stack(id));
     const cores=['core_tide','core_mist','core_frost','core_ember'],count=step>=24?4:step>=12?1:0;
+    G.syncPillars(count);
     for(let k=0;k<4;k++){
-      q.pillars[k]=cores[k]&&k<count?cores[k]:null;
       if(!q.pillars[k]&&step>=10&&!G.count(cores[k]))G.giveOrDrop(G.stack(cores[k]));
     }
     q.altarLit=step>=26;q.tideReady=step>=27;
     G.cleared=step>=28;
     return true;
+  };
+  G.steleText=page=>{
+    const extra=[
+      [[1,'四颗星核守着四座岛。把它们带回来，柱子就会记得光。']],
+      [[2,'影团只是暗潮伸出的指尖。打退指尖，手还在。']],
+      [[3,'灯芯埋在地底最深处，被一张永远饥饿的嘴守着。'],[4,'四柱齐明，灯可复燃。点灯的人啊，三夜之后，它会来看你。']]
+    ];
+    return [G.STORY.steles[page],...(extra[page]??[]).filter(([lit])=>G.litPillarCount()>=lit).map(([,text])=>text)].join('\n\n');
   };
   G.questReadStele=page=>{
     if(!G.quest.steles.includes(page))G.quest.steles.push(page);
@@ -97,10 +107,12 @@
     const slot=q.pillars.indexOf(null);
     if(slot<0)return true;
     q.pillars[slot]=held.id;G.setObject(t.i,o.star_pillar,{lit:true,core:held.id});
-    G.consumeSelected();G.note('星火柱点亮了');G.sound('parry');G.saveGame();
+    G.consumeSelected();G.giveOrDrop(G.stack('stardust',5));
+    G.pillarGlow={x:t.x+.5,y:t.y+.5,until:G.clock+2};
+    G.shake={power:2,until:G.clock+.3};G.note('星火柱点亮了，石卫回到了遗迹');G.sound('parry');G.saveGame();
     return true;
   };
-  G.questLine=()=>steps[G.quest.step-1]??G.moreQuestLine?.();
+  G.questLine=()=>G.quest.step===26&&G.quest.countdown>0?['暗潮将在 '+G.quest.countdown+' 晚后来袭','main','ruin']:steps[G.quest.step-1]??G.moreQuestLine?.();
   G.questTarget=()=>{
     const step=G.questLine();
     if(!step)return null;
@@ -126,7 +138,8 @@
       else{
         const pending=G.questAvailable();
         if(!pending.length)row('星海长明。');
-        for(const step of pending)row('★ '+steps[step-1][0],'');
+        if(G.echoRecord)row('暗潮回响 · 最高 '+G.echoRecord+' 波');
+        for(const step of pending)row('★ '+(step===G.quest.step?G.questLine():steps[step-1])[0],'');
         for(const step of q.done.slice().sort((a,b)=>a-b))row('✓ '+steps[step-1]?.[0]);
       }
     }else if(tab==='jobs'){

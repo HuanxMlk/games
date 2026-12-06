@@ -130,7 +130,7 @@
     return {v:2,last:1,slots:[null,null,null]};
   }
   const summary=s=>({name:s.title,seed:s.seed,difficulty:s.difficulty,day:s.day,playTime:s.player.stats?.playTime||0,
-    region:s.current,cleared:!!s.cleared,echo:s.echo||0,thumb:s.thumb,savedAt:s.savedAt,
+    region:s.current,cleared:!!s.cleared,echo:s.echo||0,echoRecord:s.echoRecord||0,thumb:s.thumb,savedAt:s.savedAt,
     changedDifficulty:!!s.changedDifficulty,tomb:!!s.tomb});
   function writeSlot(slot,s,latest){
     const raw=JSON.stringify(s);
@@ -157,6 +157,14 @@
     }catch{}
     return {broken:true};
   };
+  G.readEchoSource=slot=>{
+    if(!validSlot(slot)||!G.saveSummary(slot)?.cleared)return null;
+    try{
+      const save=JSON.parse(G.storage.get(slotKey(slot)));
+      const {player}=readSnapshot(save);
+      return {...save,player};
+    }catch{return null;}
+  };
   G.freeSlot=()=>slotIds.find(n=>!G.saveSummary(n));
   G.deleteSlot=slot=>{
     if(!validSlot(slot))return;
@@ -180,7 +188,7 @@
       if(left)drops=[...drops,{stack:{...carry,count:left},x:p.x,y:p.y,expiresAt:G.worldTime+300}];
     }
     return {v:2,seed:G.seed,difficulty:G.difficulty,changedDifficulty:G.changedDifficulty,
-      echo:G.echo||0,cleared:!!G.cleared,clearDay:G.clearDay,title:G.worldTitle,tomb:G.tomb,
+      echo:G.echo||0,echoRecord:G.echoRecord||0,pastClearDay:G.pastClearDay,cleared:!!G.cleared,clearDay:G.clearDay,title:G.worldTitle,tomb:G.tomb,
       time:G.time,day:G.day,worldTime:G.worldTime,savedAt:Date.now(),current:G.currentRegion,
       weather:G.weather,lastBloodMoon:G.lastBloodMoon,bloodMoon:G.bloodMoon,bloodMoonDeaths:G.bloodMoonDeaths,
       events:G.events,npcs:G.npcData,quests:G.quest,pets:G.pets,
@@ -218,7 +226,7 @@
     G.resetGame(regions.main);G.regions=regions;G.seed=s.seed;G.activeSlot=slot;
     G.worldTitle=typeof s.title==='string'?s.title.slice(0,32):'世界 '+slot;
     G.difficulty=Object.hasOwn(G.DIFFICULTIES,s.difficulty)?s.difficulty:'normal';
-    G.changedDifficulty=!!s.changedDifficulty;G.cleared=!!s.cleared;G.echo=s.echo||0;G.clearDay=s.clearDay;
+    G.changedDifficulty=!!s.changedDifficulty;G.cleared=!!s.cleared;G.echo=G.clamp(Math.floor(number(s.echo)),0,5);G.echoRecord=number(s.echoRecord);G.pastClearDay=s.pastClearDay??null;G.clearDay=s.clearDay;
     G.worldTime=worldTime;G.day=s.day;G.time=G.clamp(s.time,0,DAY_LENGTH-.001);
     G.bindRegion(s.current,regions[s.current]);G.player=player;
     player.boat=G.boats.find(boat=>boat.id===s.player.boat)??null;
@@ -233,7 +241,7 @@
       fireflyCaught:record(events.fireflyCaught),merchant:events.merchant?.stock?.length?events.merchant:null,
       specialSpawned:array(events.specialSpawned)};
     G.view.x=player.x;G.view.y=player.y;
-    G.rebuildRegion();G.loadExtra?.(s);G.panels.closePanel();
+    G.rebuildRegion();G.restoreTide();G.loadExtra?.(s);G.panels.closePanel();
     const index=readIndex();index.last=slot;G.storage.set(indexKey,JSON.stringify(index));
     if(s.migratedNotice){
       G.note('「星海与暗潮」已更新，完成引导后留意地图上的「？」');G.saveGame();

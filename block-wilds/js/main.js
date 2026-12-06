@@ -5,7 +5,7 @@
     G.player=G.makePlayer(world.spawn);
     G.time=10;G.day=1;G.clock=0;G.worldTime=10;G.notes=[];
     G.activeSlot=0;G.difficulty='normal';G.changedDifficulty=false;G.worldTitle='';
-    G.echo=0;G.cleared=false;G.clearDay=null;G.tomb=null;G.migratedNotice=false;
+    G.echo=0;G.echoRecord=0;G.pastClearDay=null;G.endingScene=null;G.raidReset();G.cleared=false;G.clearDay=null;G.tomb=null;G.migratedNotice=false;
     G.godMode=false;G.dead=false;G.sleepUntil=0;G.saveElapsed=0;G.savedUntil=0;G.banner=null;G.shake=null;
     G.paused=false;G.blockPlayer=false;G.titleMode=false;
     G.view.x=G.player.x;G.view.y=G.player.y;
@@ -14,7 +14,7 @@
   let acc=0,last=performance.now();
   function frame(now) {
     const dt=Math.min(.1,(now-last)/1000);last=now;
-    G.voyageFrame(now);G.regionFrame(dt);
+    G.endingFrame(now);G.voyageFrame(now);G.regionFrame(dt);
     if(!G.touchPortrait&&!G.regionTransition)G.handleUI?.();
     if(!G.paused&&!G.titleMode&&!G.touchPortrait&&!G.regionTransition){
       acc+=dt*(G.gameSpeed??1);
@@ -28,7 +28,7 @@
   function update(dt){
     G.clock+=dt;G.worldTime+=dt;
     if(!G.dead)G.tickStatuses(G.player);
-    G.questCheck();G.progressStep();G.updateResidents();G.updatePets(dt);G.updateFields();G.temperatureStep();G.finishHomeCast();G.checkArena();G.updatePlayer(dt);G.stepGate();G.geyserStep();G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
+    G.questCheck();G.progressStep();G.updateResidents();G.updatePets(dt);G.updateFields();G.temperatureStep();G.finishHomeCast();G.checkArena();G.updatePlayer(dt);G.stepGate();G.geyserStep();G.raidStep();G.updateMobs?.(dt);G.updateProjectiles?.(dt);G.updateDrops?.(dt);
     G.tickWorld();G.lifeStep(dt);G.weatherStep();G.eventStep();G.updateDefenses();G.explore?.();G.updateTime?.(dt);G.updateSurvival?.(dt);G.updateTutorial?.(dt);G.autosave?.(dt);G.updateEffects(dt);
   }
   if(new URLSearchParams(location.search).get('debug')==='1'){
@@ -57,9 +57,9 @@
         return G.openResident({key,x:G.player.x,y:G.player.y});
       },
       hearts(key,n){if(G.npcData[key])G.npcData[key].points=G.clamp(n,0,10)*10;},
-      pillars(n){
-        for(let k=0;k<4;k++)G.quest.pillars[k]=k<n?['core_tide','core_mist','core_frost','core_ember'][k]:null;
-      },
+      pillars(n){G.syncPillars(G.clamp(n|0,0,4));},
+      tide(){return G.beginRaid();},
+      clear(){if(G.currentRegion==='main')return G.winEnding();},
       weather(key){return G.setWeather(key,240,true);},
       event(key){return G.triggerEvent(key);},
       moon(n){if(Number.isInteger(n)&&n>=0&&n<8)G.moonOverride=n;},

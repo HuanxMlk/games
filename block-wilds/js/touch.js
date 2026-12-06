@@ -278,7 +278,7 @@
     if(canHoldUse(def)&&Math.hypot((screenX+left)/tile-p.x,(screenY+top)/tile-p.y)<=.5){
       G.useItem(def);return;
     }
-    if(G.farmHint(t,def)||G.buildingHint(t,def)){
+    if(G.altarHint(t)||G.farmHint(t,def)||G.buildingHint(t,def)){
       startOrder('interact',t);
     }else if(actionLabel(t)){
       const message=G.requirement(t);
@@ -306,6 +306,7 @@
     if(previous===identity)return;
     scene.target=identity;
     cancelOrder();G.touchFeedback=null;
+    if(G.absorbingPillar(t)){startOrder('absorb',t);return;}
     if(t.mob){startOrder(G.heldItem()?.ranged?'shot':'attack',t,G.heldItem()?.ranged?G.heldItem().id:null);return;}
     if(!t.mob&&G.boatAt(t.x+.5,t.y+.5)&&!G.player.boat){startOrder('boatRecover',t);return;}
     if(!G.harvestTarget(t)&&!G.tileWork(t))return;
@@ -369,6 +370,10 @@
       return;
     }
     order.progress=order.stalledFor=0;
+    if(order.kind==='absorb'){
+      if(!scene?.held||!G.breakAbsorption(t,dt)||!G.absorbingPillar(t))cancelOrder();
+      return;
+    }
     if(order.kind==='pickup')return;
     if(order.kind==='shot'){
       if(G.chargeShot(t,true,true)||!G.heldItem()?.ranged)cancelOrder();

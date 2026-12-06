@@ -177,3 +177,10 @@ button:disabled{opacity:.54;cursor:default}
 .crafting input[type="search"]{display:block;width:100%;background:#111827;border:1px solid #5c6e8e;padding:8px;margin-bottom:8px}
 .gear-choice{border-bottom:1px solid #465471;padding:8px 0}
 .gear-choice h3{font-size:15px;margin-bottom:4px}
+
+.panel.ending,.panel.endingIntro { text-align:center; color:#ffeec9; }
+.panel.endingIntro { background:#101020ce; }
+.endingIntro .panel-head,.ending .panel-head { justify-content:center; }
+.endingIntro p,.ending p { margin: .55em 0; }
+.ending-credits { height:clamp(72px,35vh,260px); overflow:hidden; cursor:pointer; }
+.ending-roll { padding:clamp(50px,30vh,240px) 0 60px; }
