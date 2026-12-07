@@ -90,3 +90,68 @@
 
   const render = G.render = { frame, resize, canvas, context, ellipse, polygon, dpr: 1, entities: 0 };
 })();
+
+(() => {
+  'use strict';
+  const C = G.camera;
+  const { ellipse, polygon } = G.render;
+  const floaters = [];
+  G.say = (text, actor = G.player, duration = 1.5) => {
+    floaters.push({ text, actor, end: G.clock + duration });
+    if (floaters.length > 12) floaters.shift();
+  };
+  function figure(g, actor, opacity = 1, point = actor) {
+    const p = C.screen(point.x, point.y, point.h);
+    const scale = C.cell / 22;
+    const facing = actor.facing || 1;
+    const flutter = Math.sin(G.clock * (actor.motion ? 20 : 4)) * (actor.motion ? 2.5 : .8);
+    g.save();
+    g.globalAlpha = opacity;
+    g.translate(p.x, p.y);
+    g.scale(scale, scale);
+    ellipse(g, 3, 2, 10, 4, '#19252c45');
+    const fabric = actor.color || '#e8604c';
+    polygon(g, fabric, [[-facing*4,-20],[-facing*18,-18+flutter],[-facing*20,-13+flutter],[-facing*6,-15]]);
+    G.emit('drawCarry', g, actor);
+    polygon(g, actor.cloak || '#eae4d3', [[-2, -21], [3, -21], [9, -1], [-9, -1]]);
+    polygon(g, actor.cloakShadow || '#bcb7a6', [[2, -20], [9, -1], [3, -1]]);
+    ellipse(g, facing, -26, 5.8, 6.1, actor.skin || '#fff0d6');
+    ellipse(g, 3*facing, -26, .85, 1.05, '#243742');
+    g.strokeStyle = fabric;
+    g.lineWidth = 3.6;
+    g.beginPath();
+    g.moveTo(-4,-20);
+    g.lineTo(4,-19);
+    g.stroke();
+    g.restore();
+  }
+  G.render.figure = figure;
+  G.renderEntities = () => G.player ? [G.player] : [];
+  G.on('drawEntity', (g, item) => {
+    if (item.kind === 'player') figure(g, item, item.dead ? G.clamp(item.dead - G.clock, 0, 1) : 1);
+  });
+  G.on('drawWorld', g => {
+    if (!G.player?.destination) return;
+    const p = C.screen(G.player.destination.x, G.player.destination.y);
+    g.strokeStyle = '#f9f2e6bf';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.ellipse(p.x, p.y, 8 + Math.sin(G.clock * 5), 4, 0, 0, Math.PI * 2);
+    g.stroke();
+  });
+  G.on('drawFeedback', g => {
+    g.font = 'bold 14px -apple-system, sans-serif';
+    g.textAlign = 'center';
+    for (let i = floaters.length - 1; i >= 0; i--) {
+      const label = floaters[i];
+      if (label.end <= G.clock) { floaters.splice(i, 1); continue; }
+      const point = C.screen(label.actor.x, label.actor.y, label.actor.h);
+      const height = point.y - C.cell * 1.6 - 10 * (1 - Math.min(label.end - G.clock, 1));
+      g.strokeStyle = '#1c2e38';
+      g.lineWidth = 3;
+      g.strokeText(label.text, point.x, height);
+      g.fillStyle = '#fff3db';
+      g.fillText(label.text, point.x, height);
+    }
+  });
+})();

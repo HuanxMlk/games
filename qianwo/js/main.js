@@ -29,30 +29,4 @@
   document.addEventListener('visibilitychange', () => { previous = undefined; accumulator = 0; });
   requestAnimationFrame(frame);
 
-  const canvas = G.render.canvas;
-  const pointers = new Map();
-  function midpoint() {
-    const [a, b] = pointers.values();
-    if (!b) return { x: a.x, y: a.y, gap: 0 };
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: G.distance(a, b) };
-  }
-  canvas.addEventListener('pointerdown', event => {
-    canvas.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  });
-  canvas.addEventListener('pointermove', event => {
-    if (!pointers.has(event.pointerId)) return;
-    const before = midpoint();
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    const after = midpoint();
-    G.camera.pan(after.x - before.x, after.y - before.y);
-    if (after.gap && before.gap) G.camera.zoom(G.camera.cell * after.gap / before.gap, after.x, after.y);
-  });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    canvas.addEventListener(type, event => pointers.delete(event.pointerId));
-  }
-  canvas.addEventListener('wheel', event => {
-    event.preventDefault();
-    G.camera.zoom(G.camera.cell * Math.exp(-event.deltaY * .0015), event.clientX, event.clientY);
-  }, { passive: false });
 })();

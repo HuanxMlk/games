@@ -24,3 +24,8 @@
     output.value = `${p.renderMs.toFixed(1)} ms · ${p.fps.toFixed(0)} 帧 · ${p.chunks} 块 · ${p.entities} 物件`;
   });
 })();
+
+if (G.debug) {
+  G.debug.ladder = (x, y, dx, dy) => G.path.debugLadders.set(G.terrain.index(x, y), G.terrain.index(x + dx, y + dy));
+  G.debug.movement = type => { G.settings.movement = type; };
+}

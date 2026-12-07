@@ -1,0 +1,133 @@
+(() => {
+  'use strict';
+  const C = G.camera;
+  const canvas = document.getElementById('world');
+  const D = G.data.gestures;
+  const keys = new Set();
+  const pointers = new Map();
+  let drag = null;
+  let multi = false;
+  let aim = { x: 0, y: 0 };
+  const axis = (positive, negative) => Number(positive.some(key => keys.has(key))) - Number(negative.some(key => keys.has(key)));
+
+  function pair() {
+    const [a, b] = pointers.values();
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || G.paused) return;
+    document.activeElement?.blur?.();
+    canvas.setPointerCapture(event.pointerId);
+    const p = { x: event.clientX, y: event.clientY, sx: event.clientX, sy: event.clientY, time: performance.now(), distance: 0 };
+    pointers.set(event.pointerId, p);
+    if (pointers.size > 1) {
+      multi = true;
+      drag = null;
+      return;
+    }
+    p.timer = setTimeout(() => {
+      if (multi || p.distance >= D.tapRadius || G.mode === 'terraform') return;
+      p.long = true;
+      G.emit('long', p.x, p.y);
+    }, D.holdMs);
+  });
+  canvas.addEventListener('pointermove', event => {
+    aim = { x: event.clientX, y: event.clientY };
+    const pointer = pointers.get(event.pointerId);
+    if (!pointer) return;
+    const before = pointers.size > 1 ? pair() : null;
+    pointer.x = aim.x;
+    pointer.y = aim.y;
+    pointer.distance = Math.max(pointer.distance, Math.hypot(pointer.x - pointer.sx, pointer.y - pointer.sy));
+    if (before) {
+      const after = pair();
+      C.pan(after.x - before.x, after.y - before.y);
+      if (before.gap > 0 && after.gap > 0) C.zoom(C.cell * after.gap / before.gap, after.x, after.y);
+      return;
+    }
+    if (multi || pointer.long || pointer.distance < D.tapRadius) return;
+    clearTimeout(pointer.timer);
+    if (G.mode === 'terraform') {
+      G.emit('stroke', pointer.x, pointer.y, !pointer.stroke, pointer.sx, pointer.sy);
+      pointer.stroke = true;
+      return;
+    }
+    if (G.mode || (performance.now() - pointer.time < D.swipeMs && pointer.distance > D.swipeDistance && !drag)) return;
+    if (!drag) G.cancelMove?.('manual');
+    drag = pointer;
+  });
+  function release(event, cancelled) {
+    const p = pointers.get(event.pointerId);
+    if (!p) return;
+    pointers.delete(event.pointerId);
+    clearTimeout(p.timer);
+    drag = null;
+    if (multi) {
+      if (!pointers.size) multi = false;
+      return;
+    }
+    if (cancelled) return;
+    if (p.long) { G.emit('longRelease', event.clientX, event.clientY); return; }
+    const elapsed = performance.now() - p.time;
+    const dx = event.clientX - p.sx;
+    const dy = event.clientY - p.sy;
+    if (p.stroke) G.emit('strokeEnd');
+    else if (elapsed < D.swipeMs && Math.hypot(dx, dy) > D.swipeDistance && !G.mode) G.actor.dash(G.player, dx, dy);
+    else if (elapsed <= D.tapMs && p.distance < D.tapRadius) G.emit('tap', event.clientX, event.clientY);
+  }
+  canvas.addEventListener('pointerup', event => release(event, false));
+  canvas.addEventListener('pointercancel', event => release(event, true));
+  canvas.addEventListener('lostpointercapture', event => release(event, true));
+  canvas.addEventListener('contextmenu', event => {
+    event.preventDefault();
+    if (!G.paused) G.emit('long', event.clientX, event.clientY);
+  });
+  canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    C.zoom(C.cell * Math.exp(-event.deltaY * .0015), event.clientX, event.clientY);
+  }, { passive: false });
+
+  const shortcuts = { r:'record', f:'terraform', '1':'raise', '2':'dig', '3':'fort', b:'build', m:'map', escape:'pause' };
+  document.addEventListener('keydown', event => {
+    if (event.target instanceof HTMLInputElement || event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === ' ' || key.startsWith('arrow') || shortcuts[key]) event.preventDefault();
+    if (!G.paused) keys.add(key);
+    if (event.repeat) return;
+    if (shortcuts[key]) G.emit('shortcut', shortcuts[key]);
+    if (G.paused) return;
+    if (key === 'q') G.items?.drop(G.player, event.shiftKey);
+    if (key === ' ') {
+      const point = C.screen(G.player.x, G.player.y, G.player.h);
+      G.actor.dash(G.player, aim.x - point.x, aim.y - point.y);
+    }
+  });
+  document.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+  window.addEventListener('blur', () => { keys.clear(); drag = null; });
+  G.input = {
+    direction() {
+      if (drag) {
+        const point = G.settings.movement === 'joystick' ? {x: drag.sx, y: drag.sy} : C.screen(G.player.x, G.player.y, G.player.h);
+        const x = drag.x - point.x;
+        const y = drag.y - point.y;
+        const distance = Math.hypot(x, y);
+        const angle = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * Math.PI / 4;
+        if (distance > 7) return { x: Math.round(Math.cos(angle)), y: Math.round(Math.sin(angle)), rate: G.clamp(distance / 70, .2, 1) };
+      }
+      return { x: axis(['d', 'arrowright'], ['a', 'arrowleft']), y: axis(['s', 'arrowdown'], ['w', 'arrowup']) };
+    },
+    aim: () => aim
+  };
+  G.on('drawWorld', context => {
+    const p = pointers.size === 1 && !multi && !G.mode ? pointers.values().next().value : null;
+    if (!p || p.distance >= D.tapRadius || p.long) return;
+    const f = G.clamp((performance.now() - p.time - 160) / (D.holdMs - 160), 0, 1);
+    if (!f) return;
+    context.strokeStyle = '#f2eee4c0';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(p.x, p.y, 23, -Math.PI/2, (-.5 + f * 2) * Math.PI);
+    context.stroke();
+  });
+})();

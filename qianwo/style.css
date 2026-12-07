@@ -29,3 +29,15 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 #portrait span { font-size: 54px; }
 #performance { position: absolute; z-index: 11; left: var(--left); bottom: var(--bottom); background: #10222ae8; border-radius: 8px; padding: 6px 10px; font: 12px/1.4 monospace; pointer-events: none; }
 @media (orientation: portrait) and (max-width: 700px) { #portrait { display: grid; } }
+#player-status {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  padding: 6px 12px 8px;
+  border-radius: 8px;
+  color: var(--paper);
+  background: #1a2c35d8;
+  font-size: 12px;
+}
+#hearts { color: #fa9782; font-size: 17px; letter-spacing: .1em; line-height: 1.25; }
+#carry, #objective { margin-top: 3px; }

@@ -27,3 +27,9 @@
     initialSeed: 3107
   };
 })();
+
+Object.assign(G.data, {
+  player: { speed: 4.5, health: 5, carry: 4, uphill: .12, dashTime: .25, dashRange: 2.5, dashCooldown: 1, maxClimb: 4 },
+  gestures: { tapMs: 300, holdMs: 450, swipeMs: 250, tapRadius: 10, swipeDistance: 40 },
+  text: { blocked: '上不去，太高了', ledge: '走不到那里', empty: '背上没有东西' }
+});
