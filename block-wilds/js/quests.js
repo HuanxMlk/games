@@ -179,7 +179,12 @@
     }
     if(!point)return;
     const [x,y]=point,p=G.player,d=Math.hypot(x-p.x,y-p.y);if(d<=20)return;
-    const a=Math.atan2(y-p.y,x-p.x),px=G.clamp(x*tile-left,32,width-32),py=G.clamp(y*tile-top,42,height-86);
+    const cx=width/2,cy=height/2,dx=x*tile-left-cx,dy=y*tile-top-cy;
+    if(cx<=32||cy<=86||!dx&&!dy)return;
+    const toSide=dx?(cx-32)/Math.abs(dx):Infinity;
+    const toTopOrBottom=dy?(dy<0?42-cy:height-86-cy)/dy:Infinity;
+    const scale=Math.min(toSide,toTopOrBottom),a=Math.atan2(dy,dx);
+    const px=cx+dx*scale,py=cy+dy*scale;
     ctx.save();ctx.translate(px,py);ctx.rotate(a);ctx.fillStyle='#ffc96a';ctx.beginPath();
     ctx.moveTo(9,0);ctx.lineTo(-5,5);ctx.lineTo(-5,-5);ctx.closePath();ctx.fill();ctx.restore();
     ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ffe69c';ctx.fillText(Math.round(d)+' 格',px,py+17);

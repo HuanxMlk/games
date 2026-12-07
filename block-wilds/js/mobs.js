@@ -115,6 +115,21 @@
     }
     return dir;
   }
+  const meleeWindup=.35;
+  G.meleeContact=(m,range,cooldown,{damage=G.MOBS[m.key].damage,status}={})=>{
+    const p=G.player;
+    if(G.dist(m,p)>range||!G.lineClear(m.x,m.y,p.x,p.y))return false;
+    // 冷却期间也停在攻击距离内，避免追到与玩家重叠。
+    if(m.attackAt<=G.clock)m.melee={until:G.clock+meleeWindup,range,cooldown,damage,status};
+    return true;
+  };
+  function finishMelee(m,movement){
+    const {until,range,cooldown,damage,status}=m.melee,p=G.player;
+    if(G.clock<until)return;
+    m.melee=null;m.attackAt=G.clock+cooldown;
+    if(movement&&m.shellUntil<=G.clock&&G.dist(m,p)<=range+.3&&
+      G.lineClear(m.x,m.y,p.x,p.y)&&G.damagePlayer(damage,m)&&status)G.applyStatus(p,...status);
+  }
   function behavior(m,d,dt){
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y;
     if(!m.story&&G.hasStatus(p,'stealth')&&d>7&&def.damage){
@@ -161,6 +176,7 @@
       }
       return;
     }
+    if(m.key==='tide_colossus'&&G.meleeContact(m,.8,1))return;
     if(m.key==='gloomblob'){
       if(G.lightAt(m.x,m.y)>.35){
         m.hp-=dt*2;
@@ -176,7 +192,7 @@
       const [x,y]=d<(G.foggy()?5.6:8)?path(m,false):wander(m);
       move(m,x,y,d<8?def.speed:.48,dt);
     }
-    if(d<.8&&m.attackAt<=G.clock&&m.shellUntil<=G.clock&&
+    if(m.key!=='tide_colossus'&&d<.8&&m.attackAt<=G.clock&&m.shellUntil<=G.clock&&
       !G.blocked(Math.floor((m.x+p.x)/2),Math.floor((m.y+p.y)/2),'mob')){
       m.attackAt=G.clock+1;G.damagePlayer?.(def.damage,m);
     }
@@ -234,7 +250,10 @@
       if(m.hp>0)G.tickStatuses(m);
       if(G.mobs[i]!==m)continue;
       const movement=G.statusMove(m),x=m.x,y=m.y;
-      if(m.hp>0&&movement)behavior(m,d,dt*movement);
+      if(m.hp>0){
+        if(m.melee)finishMelee(m,movement);
+        else if(movement)behavior(m,d,dt*movement);
+      }
       const length=Math.hypot(m.x-x,m.y-y);
       if(length)m.heading=[(m.x-x)/length,(m.y-y)/length];
       if(m.hp<=0){death(m,!dawn);G.mobs.splice(i,1);}
@@ -244,8 +263,8 @@
       if(Math.abs(dx)>=.6||Math.abs(dy)>=.6||a.boss||b.boss)continue;
       const d=Math.hypot(dx,dy);if(d>=.6)continue;
       const x=d?(a.x-b.x)/d:1,y=d?(a.y-b.y)/d:0;
-      if(a.shellUntil<=G.clock&&G.statusMove(a))move(a,x,y,1.2,dt,a.key==='gloomblob'||a.key==='watcher',a.key==='watcher');
-      if(b.shellUntil<=G.clock&&G.statusMove(b))move(b,-x,-y,1.2,dt,b.key==='gloomblob'||b.key==='watcher',b.key==='watcher');
+      if(!a.melee&&a.shellUntil<=G.clock&&G.statusMove(a))move(a,x,y,1.2,dt,a.key==='gloomblob'||a.key==='watcher',a.key==='watcher');
+      if(!b.melee&&b.shellUntil<=G.clock&&G.statusMove(b))move(b,-x,-y,1.2,dt,b.key==='gloomblob'||b.key==='watcher',b.key==='watcher');
     }
   };
 })();

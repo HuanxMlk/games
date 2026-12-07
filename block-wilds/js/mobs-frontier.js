@@ -71,12 +71,11 @@
         m.warning=null;m.attackAt=G.clock+2;
       }else if(!m.warning&&d<=3&&m.attackAt<=G.clock)telegraph(m,'line',m.x,m.y,.4,3,Math.atan2(dy,dx));
     }else if(m.key==='sporeling'){
+      if(G.meleeContact(m,.8,1.1,{status:['poison',6]}))return true;
       const [a,b]=path(m,false);move(m,a,b,def.speed,dt);
-      if(d<.8)melee(m,def,.8,1.1,['poison',6]);
     }else if(m.key==='marsh_wisp'){
-      move(m,dx,dy,def.speed,dt,false,true);
       if(G.lightAt(m.x,m.y)>=.6)m.visibleUntil=G.clock+2;
-      if(d<.95)melee(m,def,.95,1.4,['dark',4]);
+      if(!G.meleeContact(m,.95,1.4,{status:['dark',4]}))move(m,dx,dy,def.speed,dt,false,true);
     }else if(m.key==='whipvine'){
       if(m.warning?.until<=G.clock){melee(m,def,2.2,1.5,['poison',6]);m.warning=null;}
       if(!m.warning&&d<=2.2&&m.attackAt<=G.clock)telegraph(m,'line',m.x,m.y,.4,2.2,Math.atan2(dy,dx));
@@ -105,8 +104,8 @@
       if(m.growsAt<=G.clock&&(m.layers??0)<6&&G.world.ground[G.index(m.x|0,m.y|0)]===g.snow){
         m.layers=(m.layers||0)+1;m.radius+=.04;m.maxHp+=2;m.hp+=2;m.growsAt=G.clock+1;
       }
+      if(G.meleeContact(m,1,1,{damage:def.damage+(m.layers??0)*.6}))return true;
       const [a,b]=path(m,false);move(m,a,b,def.speed+(m.layers??0)*.16,dt);
-      if(d<1)melee(m,{damage:def.damage+(m.layers??0)*.6},1,1);
     }else if(m.key==='frost_blob'){
       const [a,b]=path(m,true);move(m,a,b,def.speed,dt,true);
       if(d<.88)melee(m,def,.88,1.1,['chill',3,1]);

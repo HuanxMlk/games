@@ -276,6 +276,11 @@
   }
   put('hand',(r,o)=>{o('#8c5a47',8,9,5,5);o('#ecc096',8,8,4,4);r('#ecc096',4,5,2,5);r('#ffe0ba',6,5,5,3);});
   saveIcon('hand','hand');
+  for(const [key,def] of Object.entries(G.BOSS_DATA)){
+    if(key==='abyss_eye')continue;
+    const statue={...G.OBJECTS[G.objectId.statue],color:def.color};
+    put('guardianStatue:'+key,(r,o)=>G.drawNewObject(statue,0,r,o));
+  }
   function saveIcon(id,key){
     const icon=G.canvas(32,32),ic=icon.getContext('2d');
     ic.imageSmoothingEnabled=false;

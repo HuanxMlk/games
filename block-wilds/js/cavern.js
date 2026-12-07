@@ -64,11 +64,14 @@
   G.cavernBehavior=(m,dt,move,path,wander)=>{
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y,d=G.dist(m,p)||1;
     if(m.key==='blind_bat'){
+      if(G.meleeContact(m,.72,1)){
+        if(m.melee)m.rush=m.melee.until+3;
+        return true;
+      }
       m.rush??=G.clock+3;
       const heard=p.mine||p.roll||m.rush<=G.clock;
       const [a,b]=heard?[dx,dy]:wander(m);
       move(m,a,b,def.speed,dt,false,true);
-      if(nearby(m,p,.72)&&m.attackAt<=G.clock){m.attackAt=G.clock+1;G.damagePlayer(def.damage,m);m.rush=G.clock+3;}
     }else if(m.key==='burrow_worm'){
       if(m.warning){
         if(m.warning.until>G.clock)return true;
@@ -80,9 +83,8 @@
         if(nearby(m,p,.9))m.warning={x:p.x,y:p.y,radius:1.1,until:G.clock+.8,duration:.8};
       }
     }else if(m.key==='crystal_shell'){
-      if(m.shellUntil<=G.clock){
+      if(m.shellUntil<=G.clock&&!G.meleeContact(m,.85,1.2)){
         const [a,b]=path(m,false);move(m,a,b,def.speed,dt);
-        if(d<.85&&m.attackAt<=G.clock){m.attackAt=G.clock+1.2;G.damagePlayer(def.damage,m);}
       }
     }else if(m.key==='rust_miner'){
       const sign=d>6?1:d<4?-1:0;

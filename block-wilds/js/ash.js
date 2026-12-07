@@ -100,17 +100,18 @@
   G.nextRegionBehavior=(m,dt,move,path,wander)=>{
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y,d=G.dist(m,p)||1;
     if(m.key==='slagworm'||m.key==='ash_blob'){
+      if(m.key==='slagworm'&&G.meleeContact(m,.87,1.2,{status:['burn',3]}))return true;
       const [a,b]=path(m,m.key==='ash_blob');move(m,a,b,def.speed,dt,m.key==='ash_blob');
       if(m.key==='slagworm'&&(m.trailAt??0)<=G.clock){
         G.createField('lava',m.x,m.y,.5,4,m);m.trailAt=G.clock+.8;
       }
-      if(d<.87&&m.attackAt<=G.clock){
-        m.attackAt=G.clock+1.2;if(G.damagePlayer(def.damage,m))G.applyStatus(p,'burn',m.key==='slagworm'?3:1);
+      if(m.key==='ash_blob'&&d<.87&&m.attackAt<=G.clock){
+        m.attackAt=G.clock+1.2;if(G.damagePlayer(def.damage,m))G.applyStatus(p,'burn',1);
       }
     }else if(m.key==='ember_bat'){
+      if(G.meleeContact(m,.7,1))return true;
       const strike=Math.sin(G.clock*2+m.phase)>.65,radial=strike?1:(d-5)*.2;
       move(m,dx*radial+dy*.45,dy*radial-dx*.45,strike?4:2.6,dt,false,true);
-      if(d<.7&&m.attackAt<=G.clock){m.attackAt=G.clock+1;G.damagePlayer(def.damage,m);}
     }else if(m.key==='basalt_guard'){
       m.stompAt??=G.clock+6;
       if(m.warning?.until<=G.clock){
@@ -118,9 +119,8 @@
         m.warning=null;m.stompAt=G.clock+6;
       }else if(!m.warning&&d<3&&m.stompAt<=G.clock){
         m.warning={x:m.x,y:m.y,radius:2,until:G.clock+.8,duration:.8};
-      }else if(!m.warning){
+      }else if(!m.warning&&!G.meleeContact(m,.85,1.5)){
         const [a,b]=path(m,false);move(m,a,b,def.speed,dt);
-        if(d<.85&&m.attackAt<=G.clock){m.attackAt=G.clock+1.5;G.damagePlayer(def.damage,m);}
       }
     }else return false;
     return true;

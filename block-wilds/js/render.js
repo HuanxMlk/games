@@ -143,6 +143,9 @@
       ctx.fillStyle='#f4eaff';ctx.fillRect(x-2,y-4,4,4);return;
     }
     shadow(x,y+tile*.23,tile*(kind==='drop'?.17:.27));
+    if(kind==='guardianStatue'){
+      sprite('guardianStatue:'+e.key,x-tile*.375,y-tile*.5,.75);return;
+    }
     if(kind==='drop'){
       const bounce=e.age<.3?Math.sin(e.age/.3*Math.PI)*9:Math.sin(G.visualTime*5+e.phase)*3;
       sprite(G.ITEMS[e.stack.id].icon,x-tile*.25,y-tile*.27-bounce,.5);return;
@@ -209,16 +212,19 @@
     if(e.key==='gloomblob')offset=Math.sin(G.clamp((G.clock-e.hopAt)/.35,0,1)*Math.PI)*8;
     if(e.key==='rockshell')f=e.shellUntil>G.clock?2:f%2;
     if(e.underground){ctx.fillStyle='#af8d70';ctx.fillRect(x-4,y+2,8,3);return;}
-    if(e.key==='marsh_wisp'&&!(e.visibleUntil>G.clock)){
+    const windingUp=!!e.melee;
+    if(e.key==='marsh_wisp'&&!(e.visibleUntil>G.clock)&&!windingUp){
       ctx.globalAlpha=.4;sprite(e.key+':'+f,x-tile*.31,y-tile*.46,.62);ctx.globalAlpha=1;return;
     }
-    const scale=e.key==='abyss_eye'?3:e.boss?(e.mode==='sleep'?1.48:2):e.grownAt?.6:1;
+    if(windingUp)f=0;
+    const baseScale=e.key==='abyss_eye'?3:e.boss?(e.mode==='sleep'?1.48:2):e.grownAt?.6:1;
+    const scale=baseScale*(windingUp?.82:1);
     sprite(e.key+':'+f,x-tile*scale/2,y-tile*.65*scale-offset,scale);
     if(e.key==='abyss_eye'&&!G.eyeOpen(e)){ctx.fillStyle='#552e75';ctx.fillRect(x-tile*.65,y-tile*.55-offset,tile*1.3,tile*.12);}
     if(e.tame){ctx.fillStyle='#94ea92';ctx.fillRect(x-3,y+2,6,3);}
     if(e.birthAt>G.worldTime){ctx.fillStyle='#f48ba7';ctx.fillRect(x-2,y-tile*.72,4,3);}
-    if(e.flashUntil>G.clock){
-      ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.75;
+    if(e.flashUntil>G.clock||windingUp){
+      ctx.globalCompositeOperation='lighter';ctx.globalAlpha=windingUp?1:.75;
       sprite(e.key+':'+f,x-tile*scale/2,y-tile*.65*scale-offset,scale);
       ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
     }
@@ -283,6 +289,8 @@
       if(row&&e.x>=x0&&e.x<x1)row.push([e,kind]);
     }
     if(!G.titleMode){
+      const arena=G.world.arena;
+      if(arena&&G.quest.bosses[arena.key])add(arena,'guardianStatue');
       for(const e of G.boats)add(e,'boat');
       if(!G.dead)add(p,'player');
       for(const e of G.npcs)add(e,'resident');

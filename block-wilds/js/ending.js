@@ -17,11 +17,12 @@
   function credits(){
     const {element,button,panel}=G.menuUI,node=panel('ending','星海与暗潮');
     const view=element('div','ending-credits'),roll=element('div','ending-roll');
-    roll.append(element('p','','方块荒野 · Block Wilds'),
-      element('p','','献给每一个在黑暗中点起火把的人。'));
-    for(const [key,state] of Object.entries(G.npcData))if(state.points>=100)
-      roll.append(element('p','',G.NPC_DATA[key].name+' · '+G.STORY.endingResidents[key]));
-    roll.append(element('p','','星海长明。'));view.append(roll);
+    const residents=Object.keys(G.STORY.endingResidents).filter(key=>G.npcData[key]?.points>=100);
+    const lines=['方块荒野 · 星海与暗潮','设计 · 验收　Claude','实现　　　　 Codex','试玩　　　　 每一位守灯人'];
+    if(residents.length)lines.push('—— 群岛的居民 ——',...residents.map(key=>
+      G.NPC_DATA[key].name+'　「'+G.STORY.endingResidents[key]+'」'));
+    lines.push('—— 还有 ——','绒绒兔、影团、幽瞳、石壳虫，','以及所有在夜里出现过的影子。','谢谢你玩到这里。');
+    roll.append(...lines.map(line=>element('p','',line)));view.append(roll);
     const animate=()=>{
       const scroll=roll.animate([{transform:'translateY(100%)'},{transform:'translateY(-100%)'}],{duration:30000});
       view.onclick=()=>{scroll.playbackRate=4;};

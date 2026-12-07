@@ -175,7 +175,7 @@
       const def=G.REGIONS[id],known=!def.chart||G.count(def.chart)>0||id===G.currentRegion;
       const distance=Math.max(def.dist??1,G.REGIONS[G.currentRegion].dist??1),ship=definitions[pointer().boat.type],okay=ship.maxDist>=distance;
       const pick=button(known?def.name:'？ 未知海域',()=>{
-        card.textContent=id===G.currentRegion?'当前位置':!okay?'船不够大':def.name+' · 距离 '+distance+' · 航行 '+Math.round(distance*(ship===definitions.raft?60:40))+' 秒';
+        card.textContent=id===G.currentRegion?'当前位置':!okay?'木筏太小，需要帆船':def.name+' · 距离 '+distance+' · 航行 '+Math.round(distance*(ship===definitions.raft?60:40))+' 秒';
         go.disabled=id===G.currentRegion||!okay;
         selected=[id,distance];
       },'sea-'+pos);

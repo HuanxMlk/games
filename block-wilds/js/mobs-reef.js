@@ -26,14 +26,14 @@
   G.reefBehavior=(m,dt,move,path,wander)=>{
     const p=G.player,def=G.MOBS[m.key],dx=p.x-m.x,dy=p.y-m.y,d=Math.hypot(dx,dy)||1;
     if(m.key==='sidecrab'){
+      if(G.meleeContact(m,.8,1.1))return true;
       const [x,y]=path(m,false);
       const dxMove=Math.abs(x)>=Math.abs(y)?x:0,dyMove=dxMove?0:y;
       move(m,dxMove,dyMove,def.speed,dt);
-      if(d<.8&&m.attackAt<=G.clock){m.attackAt=G.clock+1.1;G.damagePlayer(def.damage,m);}
     }else if(m.key==='puffer'){
       if(d<2){
-        m.puffed=true;seaMove(m,dx/d,dy/d,dt,.7);
-        if(d<.72&&m.attackAt<=G.clock){m.attackAt=G.clock+1.1;G.damagePlayer(def.damage,m);}
+        m.puffed=true;
+        if(!G.meleeContact(m,.72,1.1))seaMove(m,dx/d,dy/d,dt,.7);
       }else{
         m.puffed=false;const [x,y]=wander(m);seaMove(m,x,y,dt,def.speed);
       }

@@ -92,10 +92,14 @@
     ctx.strokeStyle=selected?'#ffc857':'#3a4560';ctx.lineWidth=selected?3:1;
     ctx.strokeRect(x+2,y+2,w-4,h-4);
   }
+  const labelFont=size=>'700 '+size+'px "PingFang SC","Microsoft YaHei",sans-serif';
   function label(ctx,text,x,y,size=14,color='#fff5e7',align='left',maxWidth=undefined){
-    ctx.font='700 '+size+'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.font=labelFont(size);
     ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle='#0d1018';ctx.fillText(text,x,y+1,maxWidth);
     ctx.fillStyle=color;ctx.fillText(text,x,y,maxWidth);
+  }
+  function labelBackdrop(ctx,x,y,w,h){
+    ctx.fillStyle='#1d2433e8';ctx.beginPath();ctx.roundRect(x,y,w,h,4);ctx.fill();
   }
   function bars(ctx,p,dt,safe){
     const left=safe?.left||0,top=safe?.top||0;
@@ -119,13 +123,19 @@
       label(ctx,Math.ceil(value)+'/'+max,left+w+5,y+height/2,12,'#fff5e7','right');
     });
     if(p.heat){
-      const color=p.heat<0?'#9bd7ff':'#ffc281',x=left+204;
+      const color=p.heat<0?'#9bd7ff':'#ffc281';
+      const x=safe&&G.settings.leftHand?left-43:left+204;
+      labelBackdrop(ctx,x-4,top+42,55,27);
       label(ctx,'温',x,top+51,12,color);ctx.fillStyle=color;
       ctx.fillRect(x+14,top+48,Math.abs(p.heat)*.32,5);
       label(ctx,Math.round(p.heat),x+17,top+62,10,color);
     }
     const minutes=(360+Math.floor(G.time*2.4))%1440;
     const clock=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+    const weather=G.WEATHER[G.weather.key],date='第 '+G.day+' 天 '+clock+' '+weather.icon;
+    ctx.font=labelFont(14);
+    const dateWidth=Math.ceil(ctx.measureText(date).width),noteX=left+Math.max(145,49+dateWidth);
+    labelBackdrop(ctx,left+12,top+65+extra,dateWidth+30,20);
     const moon=G.time>374&&G.time<585;
     ctx.fillStyle=moon?G.bloodMoon?'#ff666d':'#bcd5fc':'#ffc857';ctx.fillRect(left+17,top+70+extra,10,10);
     ctx.fillRect(left+15,top+73+extra,14,4);
@@ -136,10 +146,9 @@
       else ctx.fillRect(left+(phase<4?20:14),top+69+extra,Math.abs(4-phase)*2,10);
     }
     if(!moon){ctx.fillStyle='#ffe39b';ctx.fillRect(left+20,top+73+extra,4,4);}
-    const weather=G.WEATHER[G.weather.key];
-    label(ctx,'第 '+G.day+' 天 '+clock+' '+weather.icon,left+37,top+75+extra);
-    if(G.echo)label(ctx,G.echoLabel(G.echo),left+145,top+75+extra,11,'#d7a0ff');
-    else if(G.debug)label(ctx,weather.name+' · '+G.moonNames[G.moonPhase()],left+145,top+75+extra,10,'#cfdef0');
+    label(ctx,date,left+37,top+75+extra);
+    if(G.echo)label(ctx,G.echoLabel(G.echo),noteX,top+75+extra,11,'#d7a0ff');
+    else if(G.debug)label(ctx,weather.name+' · '+G.moonNames[G.moonPhase()],noteX,top+75+extra,10,'#cfdef0');
   }
   let statusHits=[],statusHint=null;
   G.statusAtPoint=(x,y,tap=false)=>{
