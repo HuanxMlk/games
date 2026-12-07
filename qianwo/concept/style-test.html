@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>千我 · 画风测试</title>
+<style>
+  html,body{margin:0;height:100%;background:#10222a;overflow:hidden;font-family:-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif;color:#f2eee4;-webkit-user-select:none;user-select:none;touch-action:none}
+  canvas{display:block;width:100vw;height:100vh}
+  #bar{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  #bar button{font:inherit;font-size:14px;padding:7px 12px;border-radius:14px;border:1.5px solid #f2eee455;background:#1a2c35cc;color:#f2eee4}
+  #bar button.on{background:#f2eee4;color:#1a2c35;border-color:#f2eee4}
+  #info{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));text-align:right;font-size:13px;line-height:1.5;text-shadow:0 1px 2px #0008}
+  #info b{font-size:22px;letter-spacing:4px}
+  #note{position:fixed;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:12px;opacity:.75;white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar">
+  <button id="raise" class="on">抬</button>
+  <button id="dig">挖</button>
+  <button id="play" class="on">潮汐：走</button>
+  <button id="fast">快进</button>
+</div>
+<div id="info"><b>千我</b><br><span id="tide"></span></div>
+<div id="note">纸层 = 高度 · 紫雾 = 雾潮 · 点地面抬起或挖低 · 拖动平移 · 双指/滚轮缩放 · 青色小人 = 回声</div>
+<script>
+// Claude 写的画风参考，不是游戏代码。只用来确认：纸层等高线 + 抬升视角 + 平滑雾潮线，在 iPhone 上画得出来、看起来对。
+(() => {
+'use strict';
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=110,H=72,S=12,L=5,MINH=-8,MAXH=12;
+const hgt=new Int8Array(W*H);
+const idx=(i,j)=>j*W+i;
+// ---------- 地形 ----------
+function hash(x,y,s){let n=x*374761393+y*668265263+s*1442695041;n=(n^(n>>>13))*1274126177;return((n^(n>>>16))>>>0)/4294967296;}
+function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
+function fbm(x,y,s){let t=0,a=.5,f=1;for(let o=0;o<5;o++){t+=a*vnoise(x*f,y*f,s+o*17);a*=.5;f*=2;}return t;}
+for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+  const nx=(i-W*.5)/(W*.46),ny=(j-H*.5)/(H*.46),r=Math.sqrt(nx*nx+ny*ny);
+  let e=fbm(i*.045,j*.045,7)*1.25-r*r*1.15+.35;
+  const pk=Math.exp(-((i-W*.58)**2+(j-H*.42)**2)/180);e+=pk*.35;            // 中央山峰
+  const pit=Math.exp(-((i-W*.36)**2+(j-H*.58)**2)/40);e-=pit*.9;           // 渊口
+  let h=Math.round(e*9.5-2.2);
+  if(i<2||j<2||i>W-3||j>H-3)h=MINH;
+  hgt[idx(i,j)]=Math.max(MINH,Math.min(MAXH,h));
+}
+const trees=[];
+for(let j=2;j<H-2;j++)for(let i=2;i<W-2;i++){const h=hgt[idx(i,j)];
+  if(h>=1&&h<=7&&hash(i,j,99)<.10)trees.push({i,j,s:.7+hash(i,j,3)*.5,k:'t'});
+  else if(h>=7&&h<=10&&hash(i,j,98)<.05)trees.push({i,j,s:.8+hash(i,j,4)*.4,k:'r'});}
+// ---------- 颜色 ----------
+const PAL=['#16303a','#1b3944','#21434e','#284e57','#305a60','#3d6866','#57786c','#a89a72','#d4c08a',
+  '#a9c07a','#8fb46c','#7aa862','#679a58','#578c50','#4b7d4a','#6f7f56','#857f62','#978d72','#a99f88','#c9c3b4','#ece8dc'];
+const col=k=>PAL[k-MINH];
+function shade(hex,f){const n=parseInt(hex.slice(1),16);const r=(n>>16)*f|0,g=(n>>8&255)*f|0,b=(n&255)*f|0;return`rgb(${r},${g},${b})`;}
+// ---------- 等高线：每个方格按阈值裁成多边形（四角在格点上） ----------
+function isoPath(val,iso,segs){
+  const p=new Path2D();
+  for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){
+    const v=[val(i,j),val(i+1,j),val(i+1,j+1),val(i,j+1)];
+    const ins=v.map(x=>x>=iso);
+    if(!ins[0]&&!ins[1]&&!ins[2]&&!ins[3])continue;
+    const cx=[i,i+1,i+1,i],cy=[j,j,j+1,j+1];
+    if(ins[0]&&ins[1]&&ins[2]&&ins[3]){p.rect(i*S,j*S,S,S);continue;}
+    let first=true,cross=[];
+    for(let a=0;a<4;a++){const b=(a+1)&3;
+      if(ins[a]){const x=cx[a]*S,y=cy[a]*S;first?p.moveTo(x,y):p.lineTo(x,y);first=false;}
+      if(ins[a]!==ins[b]){const t=(iso-v[a])/(v[b]-v[a]);const x=(cx[a]+(cx[b]-cx[a])*t)*S,y=(cy[a]+(cy[b]-cy[a])*t)*S;
+        first?p.moveTo(x,y):p.lineTo(x,y);first=false;cross.push(x,y);}}
+    p.closePath();
+    if(segs)for(let c=0;c+3<cross.length;c+=4)segs.push(cross[c],cross[c+1],cross[c+2],cross[c+3]);
+  }
+  return p;
+}
+// ---------- 纸层缓存：雾潮线以下一张、以上一张 ----------
+const PADT=(MAXH+2)*L,PADB=(-MINH+2)*L;
+const below=document.createElement('canvas'),above=document.createElement('canvas');
+let cacheSplit=null,dirty=true;
+function drawLayers(c,k0,k1){
+  c.width=W*S;c.height=H*S+PADT+PADB;const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+  g.translate(0,PADT);
+  if(k0===MINH){g.fillStyle=col(MINH);g.fillRect(0,-PADT,W*S,H*S+PADT+PADB);}
+  for(let k=Math.max(k0,MINH+1);k<=k1;k++){
+    const path=isoPath((i,j)=>hgt[idx(i,j)],k-.5);
+    const y=-k*L;
+    g.save();g.translate(S*.45,y+S*.35);g.fillStyle='rgba(12,18,34,.22)';g.fill(path);g.restore();        // 投影
+    g.save();g.translate(0,y+L);g.fillStyle=shade(col(k),.62);g.fill(path);g.restore();                   // 纸边
+    g.save();g.translate(0,y+L*.5);g.fillStyle=shade(col(k),.72);g.fill(path);g.restore();
+    g.save();g.translate(0,y);g.fillStyle=col(k);g.fill(path);                                             // 纸面
+    g.strokeStyle='rgba(255,250,235,.10)';g.lineWidth=.6;g.restore();
+    for(const t of trees)if(hgt[idx(t.i,t.j)]===k)drawThing(g,t);
+  }
+}
+function drawThing(g,t){
+  const x=t.i*S,y=t.j*S-hgt[idx(t.i,t.j)]*L,s=t.s*S;
+  g.fillStyle='rgba(12,18,34,.25)';g.beginPath();g.ellipse(x+s*.35,y+s*.15,s*.7,s*.35,0,0,7);g.fill();
+  if(t.k==='t'){
+    g.fillStyle='#5b4632';g.fillRect(x-s*.08,y-s*.5,s*.16,s*.5);
+    const cs=['#2f5a3c','#3f7148','#55895a'];
+    for(let n=0;n<3;n++){g.fillStyle=cs[n];g.beginPath();g.arc(x-n*s*.06,y-s*.75-n*s*.18,s*(.62-n*.14),0,7);g.fill();}
+  }else{
+    g.fillStyle='#5d5a55';g.beginPath();g.moveTo(x-s*.6,y);g.lineTo(x-s*.3,y-s*.6);g.lineTo(x+s*.4,y-s*.5);g.lineTo(x+s*.6,y);g.closePath();g.fill();
+    g.fillStyle='#8a867c';g.beginPath();g.moveTo(x-s*.3,y-s*.6);g.lineTo(x+s*.4,y-s*.5);g.lineTo(x+s*.1,y-s*.15);g.closePath();g.fill();
+  }
+}
+// ---------- 雾潮 ----------
+let tideT=0,tideRun=true,speed=1;            // 一个潮日 = 60 秒（测试用）
+const tideLevel=t=>{const ph=(t%60)/60;return -3.2+5.4*(.5-.5*Math.cos(ph*Math.PI*2));}; // -3.2 ~ 2.2
+const conn=new Uint8Array(W*H),queue=new Int32Array(W*H);
+function flood(T){
+  conn.fill(0);let qh=0,qt=0;
+  for(let i=0;i<W;i++)for(const j of[0,H-1]){const n=idx(i,j);if(hgt[n]<T&&!conn[n]){conn[n]=1;queue[qt++]=n;}}
+  for(let j=0;j<H;j++)for(const i of[0,W-1]){const n=idx(i,j);if(hgt[n]<T&&!conn[n]){conn[n]=1;queue[qt++]=n;}}
+  while(qh<qt){const n=queue[qh++],i=n%W,j=n/W|0;
+    const nb=[i>0?n-1:-1,i<W-1?n+1:-1,j>0?n-W:-1,j<H-1?n+W:-1];
+    for(const m of nb)if(m>=0&&!conn[m]&&hgt[m]<T){conn[m]=1;queue[qt++]=m;}}
+}
+// ---------- 回声演示：两个小人走同一条路，第二个晚 4 秒 ----------
+const loop=[];{let i=70,j=40;for(let a=0;a<64;a++){const ang=a/64*Math.PI*2;loop.push([Math.round(52+30*Math.cos(ang)),Math.round(40+20*Math.sin(ang))]);}}
+function walker(t,delay){const n=loop.length,p=(((t-delay)*3)%n+n)%n,a=Math.floor(p),b=(a+1)%loop.length,f=p-a;
+  const x=loop[a][0]+(loop[b][0]-loop[a][0])*f,y=loop[a][1]+(loop[b][1]-loop[a][1])*f;
+  const h=hgt[idx(Math.round(x),Math.round(y))];return{x,y,h};}
+function drawFigure(g,w,color,alpha){
+  const x=w.x*S,y=w.y*S-w.h*L;g.globalAlpha=alpha;
+  g.fillStyle='rgba(12,18,34,.3)';g.beginPath();g.ellipse(x+3,y+1,5,2.4,0,0,7);g.fill();
+  g.fillStyle=color;g.beginPath();g.moveTo(x-4,y);g.lineTo(x,y-11);g.lineTo(x+4,y);g.closePath();g.fill();
+  g.beginPath();g.arc(x,y-13,3,0,7);g.fill();
+  g.strokeStyle=color;g.lineWidth=1.6;g.beginPath();g.moveTo(x,y-10);g.quadraticCurveTo(x-6,y-9+Math.sin(clock*8)*1.5,x-9,y-6);g.stroke(); // 围巾
+  g.globalAlpha=1;
+}
+// ---------- 相机与输入 ----------
+let view={w:0,h:0,dpr:1},cam={x:W*S/2,y:H*S/2,z:1};
+function resize(){view.dpr=Math.min(devicePixelRatio||1,2);view.w=cv.clientWidth;view.h=cv.clientHeight;
+  cv.width=view.w*view.dpr|0;cv.height=view.h*view.dpr|0;cam.z=Math.max(view.w/(W*S),view.h/(H*S))*1.05;}
+addEventListener('resize',()=>requestAnimationFrame(resize));resize();
+let mode='raise';
+const $=id=>document.getElementById(id);
+$('raise').onclick=()=>{mode='raise';$('raise').className='on';$('dig').className='';};
+$('dig').onclick=()=>{mode='dig';$('dig').className='on';$('raise').className='';};
+$('play').onclick=()=>{tideRun=!tideRun;$('play').textContent=tideRun?'潮汐：走':'潮汐：停';$('play').className=tideRun?'on':'';};
+$('fast').onclick=()=>{speed=speed===1?4:1;$('fast').className=speed>1?'on':'';};
+const ptrs=new Map();let drag=null,pinch=null;
+function toWorld(sx,sy){return{x:(sx-view.w/2)/cam.z+cam.x,y:(sy-view.h/2)/cam.z+cam.y};}
+function pick(sx,sy){const w=toWorld(sx,sy);
+  for(let k=MAXH;k>=MINH;k--){const i=Math.round(w.x/S),j=Math.round((w.y+k*L)/S);
+    if(i<2||j<2||i>W-3||j>H-3)continue;if(hgt[idx(i,j)]>=k)return idx(i,j);}return -1;}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false};
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:cam.z};drag=null;}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()];cam.z=Math.max(.5,Math.min(6,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));}
+  else if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>8)drag.moved=true;
+    if(drag.moved){cam.x=drag.cx-dx/cam.z;cam.y=drag.cy-dy/cam.z;}}});
+cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);
+  if(drag&&!drag.moved){const n=pick(e.clientX,e.clientY);
+    if(n>=0){const v=hgt[n]+(mode==='raise'?1:-1);if(v>=MINH+1&&v<=MAXH){hgt[n]=v;dirty=true;}}}
+  if(ptrs.size<2)pinch=null;drag=null;});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.z=Math.max(.5,Math.min(6,cam.z*Math.exp(-e.deltaY*.0015)));},{passive:false});
+// ---------- 主循环 ----------
+let clock=0,last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;if(tideRun)tideT+=dt*speed;
+  const T=tideLevel(tideT),split=Math.ceil(T);
+  if(dirty||split!==cacheSplit){drawLayers(below,MINH,split-1);drawLayers(above,split,MAXH);cacheSplit=split;dirty=false;}
+  flood(T);
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0);ctx.fillStyle=col(MINH);ctx.fillRect(0,0,view.w,view.h);
+  ctx.translate(view.w/2,view.h/2);ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
+  ctx.drawImage(below,0,-PADT);
+  // 雾潮面
+  const segs=[];
+  const path=isoPath((i,j)=>{const n=idx(i,j),d=T-hgt[n];return conn[n]?d:Math.min(d,-.3);},0,segs);
+  ctx.save();ctx.translate(0,-T*L);
+  ctx.fillStyle='rgba(150,140,205,.62)';ctx.fill(path);
+  ctx.save();ctx.clip(path);ctx.globalAlpha=.18;ctx.fillStyle='#efeaff';
+  for(let n=0;n<40;n++){const x=(hash(n,1,5)*W*S+clock*14*(.5+hash(n,2,5)))%(W*S),y=hash(n,3,5)*H*S;
+    ctx.beginPath();ctx.ellipse(x,y,40+hash(n,4,5)*60,8+hash(n,6,5)*10,0,0,7);ctx.fill();}
+  ctx.restore();
+  ctx.strokeStyle=`rgba(244,240,255,${.65+.25*Math.sin(clock*2)})`;ctx.lineWidth=1.4;ctx.lineCap='round';ctx.beginPath();
+  for(let s=0;s<segs.length;s+=4){ctx.moveTo(segs[s],segs[s+1]);ctx.lineTo(segs[s+2],segs[s+3]);}ctx.stroke();
+  ctx.restore();
+  ctx.drawImage(above,0,-PADT);
+  // 回声
+  const me=walker(clock,0),echo=walker(clock,4);
+  const wet=w=>conn[idx(Math.round(w.x),Math.round(w.y))];
+  drawFigure(ctx,echo,'#7fe3ff',wet(echo)?.15:.7);
+  drawFigure(ctx,me,'#f6efe0',1);
+  // 昼夜：潮高时是夜
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
+  const night=Math.max(0,(T+.5)/2.7);ctx.fillStyle=`rgba(22,18,58,${night*.45})`;ctx.fillRect(0,0,view.w,view.h);
+  $('tide').textContent=`潮位 ${T.toFixed(1)} · ${T>1.2?'满潮（夜）':T<-2.6?'退潮（昼）':T>0?'涨潮':'落潮'}`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
