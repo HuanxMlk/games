@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#10222a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <title>千我 · Thousandfold</title>
+  <script>
+    if (location.protocol === 'https:' || location.protocol === 'http:') {
+      const manifest = document.createElement('link');
+      manifest.rel = 'manifest';
+      manifest.href = 'manifest.webmanifest';
+      document.head.append(manifest);
+    }
+  </script>
+</head>
+<body>
+  <canvas id="world" aria-label="岛屿"></canvas>
+  <main id="hud"></main>
+  <div id="overlay" hidden></div>
+  <div id="portrait"><span aria-hidden="true">⤾</span>横过来玩</div>
+  <output id="performance" hidden></output>
+  <script src="js/core.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/terrain.js"></script>
+  <script src="js/worldgen.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/render-terrain.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/debug.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

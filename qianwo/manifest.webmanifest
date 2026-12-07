@@ -1,0 +1,12 @@
+{
+  "name": "千我",
+  "short_name": "千我",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#10222a",
+  "theme_color": "#10222a",
+  "icons": [{"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]
+}
