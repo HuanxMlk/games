@@ -88,10 +88,13 @@
     const choices = Object.entries(item.stock).filter(([, amount]) => amount)
       .map(([kind]) => [`取${G.items.name(kind)}`, () => approach(G.player, item, actor => G.items.take(actor, item, kind, all))]);
     if (G.player.carry.length) {
-      choices.splice(3);
       choices.unshift(['全存', () => approach(G.player, item, actor => G.items.store(actor, item, null, true))]);
     }
-    if (G.build?.canRemove(item) && choices.length < 4) choices.push(['拆除', () => G.build.confirmRemove(item)]);
+    if (G.build?.canRemove(item)) choices.push(['拆除', () => G.build.confirmRemove(item)]);
+    if (choices.length > 4) {
+      const more = choices.splice(3);
+      choices.push(['更多', () => G.ui.openRing(x, y, more)]);
+    }
     if (choices.length) G.ui.openRing(x, y, choices);
     else G.say(D.text.yardEmpty);
   }
@@ -105,13 +108,13 @@
     }
   });
 
-  function homeOptions(item, x, y) {
+  function homeOptions(item, x, y, extra = []) {
     const dawn = G.tide.t >= D.tide.riseAt;
     G.ui.openRing(x, y, [
       ['回家', () => approach(G.player, item, actor => { actor.home = item; G.say(D.text.home); })],
       [dawn ? '等天亮' : '等黄昏', () => approach(G.player, item, () => {
         if (!G.tide.wait(dawn ? 0 : D.tide.riseAt)) G.say(D.text.waitHere);
-      })]
+      })], ...extra
     ]);
   }
   on('home', (item, long, x, y) => {

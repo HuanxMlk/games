@@ -68,7 +68,7 @@
     entity.hidden = true;
   }
   function take(actor, source, kind, all = false) {
-    const yard = source.kind === 'yard';
+    const yard = source.kind === 'yard' || source.kind === 'mill';
     kind ||= source.material;
     if (source.hidden || !D.items[kind]) return 0;
     const stock = yard ? source.stock[kind] : source.count;

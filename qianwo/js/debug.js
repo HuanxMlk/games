@@ -81,3 +81,8 @@ if (G.debug && G.preview) {
   };
   G.debug.gnaw = (x,y,seconds) => G.terraform.gnaw(x,y,seconds);
 }
+
+if (G.debug && G.build) {
+  G.debug.learnAll = () => Object.keys(G.data.build).forEach(G.build.unlock);
+  G.debug.build = (kind, x, y, extra) => G.build.install(kind,x,y,extra);
+}

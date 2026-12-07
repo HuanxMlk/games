@@ -56,14 +56,16 @@
     forecast.hidden = true;
     button.setAttribute('aria-expanded', 'false');
   }
-  button.addEventListener('click', () => {
+  const toggle = () => {
     if (tide.waitUntil !== null) { tide.stopWait('已停下'); return; }
     if (!forecast.hidden) { close(); return; }
     forecastRows();
     forecast.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     G.emit('forecast');
-  });
+  };
+  button.addEventListener('click', toggle);
+  G.on('openForecast', toggle);
   G.on('tap', close);
   G.on('dawn', () => { if (!forecast.hidden) forecastRows(); });
 

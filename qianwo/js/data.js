@@ -103,3 +103,29 @@ Object.assign(G.data.sounds, {
   fort: [{hz:310,to:122,duration:.19,type:'triangle'}],
   sealed: [{hz:587,duration:.15}, {hz:784,duration:.2,delay:.085}]
 });
+
+G.data.build = {
+  yard: {name:'堆场', icon:'▤', cost:{wood:2}, starting:true},
+  lamp: {name:'灯', icon:'◈', cost:{wood:2,amber:1}, starting:true, radius:5},
+  monument: {name:'回声碑', icon:'▴', cost:{stone:6,amber:2}},
+  ladder: {name:'木梯', icon:'≣', cost:{wood:3}},
+  bridge: {name:'栈桥', icon:'═', cost:{wood:2}, two:true, perCell:true},
+  tidebell: {name:'潮钟', icon:'♧', cost:{wood:1,stone:1}},
+  gate: {name:'闸门', icon:'▥', cost:{wood:2,stone:4}},
+  nursery: {name:'苗圃', icon:'❋', cost:{wood:2,pod:1}},
+  mill: {name:'潮磨', icon:'✣', cost:{wood:4,stone:2}},
+  zip: {name:'滑索', icon:'⤢', cost:{wood:2,stone:1}, two:true, perCell:true},
+  echoBell: {name:'回声钟', icon:'◉', cost:{stone:4,amber:2}},
+  tower: {name:'护灯塔', icon:'✦', cost:{stone:8,amber:4}, radius:9}
+};
+Object.assign(G.data.text, {
+  occupied:'这里已经有东西', badLadder:'木梯要靠着 2–4 层的崖',
+  badBridge:'栈桥需在一条直线上，长 2–8 格', badZip:'两端最多相距 20 格，高差至少 3 层',
+  closeMill:'离另一座潮磨太近', noBlueprint:'还没学会这张蓝图', wrongMaterial:'背上没有所需材料',
+  noStock:'还没有雾珀', bell:'潮钟响了', dismantle:'拆除这座建筑？'
+});
+Object.assign(G.data.sounds, {
+  build: [{hz:240,to:680,duration:.18,type:'triangle'}, {hz:577,duration:.20,delay:.13}],
+  bell: [{hz:698,duration:.75}, {hz:1410,duration:.34,volume:.035}],
+  echoBell: [{hz:148,duration:1.5,type:'triangle'}, {hz:303,duration:1.1,volume:.045}]
+});

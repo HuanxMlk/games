@@ -56,6 +56,16 @@
 
   function move(actor, dt, direction) {
     if (actor.dead || actor.stagger > G.clock) return;
+    if (actor.zip) {
+      const zip = actor.zip;
+      zip.progress += dt / zip.duration;
+      const f = Math.min(1,zip.progress);
+      actor.x = G.mix(zip.from.x,zip.to.x,f);
+      actor.y = G.mix(zip.from.y,zip.to.y,f);
+      actor.h = G.mix(zip.from.h,zip.to.h,f);
+      if (f === 1) { teleport(actor,zip.to.x,zip.to.y); actor.zip=null; }
+      return;
+    }
     if (actor.motion) {
       const m = actor.motion;
       m.age += dt * (G.tide?.movement(actor) ?? 1);

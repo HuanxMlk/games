@@ -41,7 +41,7 @@
 
   function waterHeight(i) {
     const gate = gates.get(i);
-    return gate?.open ? Math.max(-8, T.h[i] - 3) : T.h[i];
+    return gate?.open ? gate.sill ?? Math.max(-8, T.h[i] - 3) : T.h[i];
   }
 
   // A lowest-first traversal records the lowest spill elevation for every cell.
