@@ -116,3 +116,5 @@ if (G.debug && G.echoes) {
     return true;
   };
 }
+
+if (G.debug && G.beasts) G.debug.spawn = (kind,x,y,extra) => G.beasts.spawn(kind, x ?? G.player.gx+5, y ?? G.player.gy, extra);

@@ -21,7 +21,7 @@
     const ocean = G.renderTerrain.contour((x, y) => {
       if (!T.inside(x, y)) return level - G.data.minHeight;
       const i = T.index(x, y);
-      const depth = (tide.surgeCells.get(i) ?? level) - T.h[i];
+      const depth = (level + (tide.surgeCells.get(i) || 0)) - T.h[i];
       return tide.connected[i] ? depth : Math.min(depth, -.3);
     }, 0, ...box, line);
     const pools = new Map();

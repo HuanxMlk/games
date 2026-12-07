@@ -8,7 +8,8 @@
   function direct(ax, ay, x, y, actor) {
     if (!T.inside(x, y) || G.story?.blocked(x, y, ax, ay)) return false;
     const diff = height(x, y) - height(ax, ay);
-    if (diff <= 1) return true;
+    if (actor?.nav && !actor.nav(x, y, ax, ay, diff)) return false;
+    if (diff <= (actor?.hop ?? 1)) return true;
     const ladder = G.build?.ladder(ax, ay, x, y) || debugLadders.get(T.index(ax, ay)) === T.index(x, y);
     return (ladder && diff <= D.player.maxClimb) || (!!actor?.abilities?.grapple && diff <= 6);
   }
@@ -80,6 +81,7 @@
       for (const [dx, dy] of directions) {
         const x = node.x + dx;
         const y = node.y + dy;
+        if (options.radius && Math.hypot(x-start.x,y-start.y)>options.radius) continue;
         const step = edge(node.x, node.y, x, y, actor);
         if (!step || (options.dry && G.tide?.wet(x, y, step.h)) ||
           (options.minimum !== undefined && step.h < options.minimum)) continue;

@@ -20,6 +20,7 @@
   let retry = false;
   const reward = [];
   const surgeCells = new Map();
+  let surges = [];
 
   function prediction(day = tide.day, diff = tide.diff) {
     const phase = (day + 1) % 8;
@@ -110,6 +111,35 @@
     return groups;
   }
 
+  function floodSurge(level) {
+    connected.fill(0);
+    let tail=0;
+    const push=i=>{
+      if(connected[i]||waterHeight(i)>=level+(surgeCells.get(i)||0))return;
+      connected[i]=1;work[tail++]=i;
+    };
+    for(let i=0;i<T.count;i++){
+      if(i<W||i>=T.count-W||i%W===0||i%W===W-1||T.flags[i]&G.data.flags.ABYSS)push(i);
+    }
+    for(let read=0;read<tail;read++)T.each4(work[read],push);
+  }
+  function updateSurges() {
+    surgeCells.clear();
+    for(const wave of surges){
+      for(let y=Math.ceil(wave.y-wave.radius);y<=wave.y+wave.radius;y++){
+        for(let x=Math.ceil(wave.x-wave.radius);x<=wave.x+wave.radius;x++){
+          if(!T.inside(x,y)||Math.hypot(x-wave.x,y-wave.y)>wave.radius)continue;
+          const i=T.index(x,y);
+          surgeCells.set(i,Math.max(wave.amount,surgeCells.get(i)||0));
+        }
+      }
+    }
+    retry=true;
+  }
+  function surge(point,radius,amount,duration) {
+    surges.push({x:point.x,y:point.y,radius,amount,until:G.clock+duration});
+    updateSurges();recalculate(true);
+  }
   function recalculate(force = false) {
     const start = performance.now();
     ensureSpill();
@@ -122,10 +152,11 @@
     retry = false;
     lastQuarter = key;
     let hasPool = false;
+    if (surgeCells.size) floodSurge(level);
     for (let i = 0; i < T.count; i++) {
       const former = surface[i];
-      const cellLevel = surgeCells.get(i) ?? level;
-      const ocean = spill[i] < cellLevel;
+      const cellLevel = level + (surgeCells.get(i) || 0);
+      const ocean = surgeCells.size ? !!connected[i] : spill[i] < cellLevel;
       connected[i] = Number(ocean);
       if (ocean) {
         pools[i] = -Infinity;
@@ -174,7 +205,7 @@
   function levelAt(x, y) {
     if (!T.inside(x, y)) return -Infinity;
     const i = T.index(x, y);
-    if (connected[i]) return surgeCells.get(i) ?? tide.level;
+    if (connected[i]) return tide.level + (surgeCells.get(i) || 0);
     return pools[i];
   }
   function wet(x, y, height = T.height(x, y)) { return height < levelAt(x, y); }
@@ -191,6 +222,9 @@
     return true;
   }
   function step(dt) {
+    if (surges.some(wave=>wave.until<=G.clock)) {
+      surges=surges.filter(wave=>wave.until>G.clock);updateSurges();
+    }
     const old = tide.t;
     const oldDay = tide.day;
     const speed = tide.waitUntil === null ? tide.speed : 1;
@@ -221,7 +255,7 @@
   const tide = G.tide = {
     day: 1, t: 0, diff: 'high', lock: null, level: -1, speed: 1, waitUntil: null, revision: 0, floodVersion: 0, floodMs: 0,
     at, prediction, connected, pools, spill, ensureSpill, recalculate, evaporate, restore,
-    wet, levelAt, gates, setGate, deleteGate, openGate, wait, stopWait, reward, surgeCells,
+    wet, levelAt, gates, setGate, deleteGate, openGate, wait, stopWait, reward, surgeCells, surge,
     get groups() { return poolGroups; },
     movement(actor) { return actor.wetFor > (actor.abilities?.tidewalk ? D.tidewalkTime : 0) ? D.wetSpeed : 1; },
     get darkness() {
@@ -234,6 +268,7 @@
   G.on('world', () => {
     gates.clear();
     surgeCells.clear();
+    surges=[];
     gateRevision++;
     reward.length = 0;
     tide.day = 1;

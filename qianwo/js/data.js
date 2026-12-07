@@ -163,3 +163,23 @@ Object.assign(G.data.sounds,{
   formed:[{hz:523,duration:.35,volume:.08},{hz:784,duration:.50,delay:.13,volume:.09}],
   lost:[{hz:1230,to:330,duration:.5,volume:.07},{hz:2093,to:480,duration:.34,volume:.04}]
 });
+
+G.data.beasts = {
+  eroder: { name:'雾蚀',hp:2,speed:1.5,windup:1.2,hit:1,drop:.3,crystal:1,from:1,max:10 },
+  dog: { name:'潮犬',hp:3,speed:4,windup:.5,hit:1,drop:.6,crystal:2,from:3,max:6,sight:7,wander:8 },
+  ray: { name:'雾鳐',hp:4,speed:5,windup:.7,hit:1,drop:1,crystal:3,from:6,max:4,sight:14,wander:3 },
+  giant: { name:'潮巨',hp:16,speed:1,windup:1.5,hit:2,drop:1,crystal:6,from:11,max:2,interval:8,surge:1.5,radius:4,waveTime:3,weakTime:2 }
+};
+G.data.combat={attackEvery:.45,invulnerable:.6,echoDamage:.5,crystalAfter:3,notifyTrap:10,spawnRange:40,nearSpawn:8};
+Object.assign(G.data.hints,{
+  beast:'雾兽怕光。待在灯光里',
+  crystal:'被困在陆地上的雾兽结晶了，点它收雾珀',
+  pit:'它爬不出来了。天亮时离雾够远，它就会结晶'
+});
+Object.assign(G.data.text,{ shielded:'现在打不动它', soak:'守在灯旁', noBeast:'雾兽已经走远了' });
+Object.assign(G.data.sounds,{
+  hit:[{hz:140,to:73,duration:.11,type:'triangle',volume:.15}],
+  warm:[{hz:82,to:44,duration:.37,type:'triangle',volume:.08}],
+  wave:[{hz:106,to:57,duration:.8,type:'triangle',volume:.10}],
+  crystal:[{hz:740,duration:.36},{hz:1108,duration:.40,delay:.065},{hz:1320,duration:.31,delay:.12}]
+});
