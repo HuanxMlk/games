@@ -1,0 +1,265 @@
+(() => {
+  'use strict';
+  const T = G.terrain;
+  const D = G.data.tide;
+  const W = T.size;
+  const connected = new Uint8Array(T.count);
+  const surface = new Float32Array(T.count).fill(-Infinity);
+  const pools = new Float32Array(T.count).fill(-Infinity);
+  const spill = new Int8Array(T.count);
+  const next = new Int32Array(T.count);
+  const heads = new Int32Array(21);
+  const work = new Int32Array(T.count);
+  const seen = new Uint8Array(T.count);
+  const gates = new Map();
+  let terrainRevision = -1;
+  let gateRevision = 0;
+  let lastGate = -1;
+  let lastQuarter;
+  let poolGroups = [];
+  let retry = false;
+  const reward = [];
+  const surgeCells = new Map();
+
+  function prediction(day = tide.day, diff = tide.diff) {
+    const phase = (day + 1) % 8;
+    const difficulty = D.difficulties[diff] || D.difficulties.high;
+    const base = Math.min(difficulty.cap, difficulty.base + Math.floor((day - 1) / difficulty.every));
+    const extra = day <= 8 ? Math.floor(D.extra[phase] / 2) : D.extra[phase];
+    return { day, phase, low: D.lows[phase], high: base + extra };
+  }
+  function smooth(a, b, f) { return G.mix(a, b, (1 - Math.cos(Math.PI * f)) / 2); }
+  function at(t, day = tide.day) {
+    const { low, high } = prediction(day);
+    const mid = (low + high) / 2;
+    if (t < D.lowAt) return smooth(mid, low, t / D.lowAt);
+    if (t <= D.riseAt) return low;
+    if (t < D.highAt) return smooth(low, high, (t - D.riseAt) / (D.highAt - D.riseAt));
+    if (t <= D.fallAt) return high;
+    return smooth(high, mid, (t - D.fallAt) / (D.length - D.fallAt));
+  }
+
+  function waterHeight(i) {
+    const gate = gates.get(i);
+    return gate?.open ? Math.max(-8, T.h[i] - 3) : T.h[i];
+  }
+
+  // A lowest-first traversal records the lowest spill elevation for every cell.
+  // Comparing the result to any level gives the same mask as a four-way BFS.
+  function ensureSpill() {
+    if (terrainRevision === T.version && lastGate === gateRevision) return;
+    terrainRevision = T.version;
+    lastGate = gateRevision;
+    spill.fill(127);
+    heads.fill(-1);
+    function add(i, level) {
+      spill[i] = level;
+      const bucket = level + 8;
+      next[i] = heads[bucket];
+      heads[bucket] = i;
+    }
+    for (let i = 0; i < T.count; i++) {
+      if (i < W || i >= T.count - W || i % W === 0 || i % W === W - 1 ||
+        T.flags[i] & G.data.flags.ABYSS) add(i, waterHeight(i));
+    }
+    for (let k = -8; k <= 12; k++) {
+      const bucket = k + 8;
+      while (heads[bucket] !== -1) {
+        const i = heads[bucket];
+        heads[bucket] = next[i];
+        if (i % W > 0 && spill[i - 1] === 127) add(i - 1, Math.max(k, waterHeight(i - 1)));
+        if (i % W < W - 1 && spill[i + 1] === 127) add(i + 1, Math.max(k, waterHeight(i + 1)));
+        if (i >= W && spill[i - W] === 127) add(i - W, Math.max(k, waterHeight(i - W)));
+        if (i < T.count - W && spill[i + W] === 127) add(i + W, Math.max(k, waterHeight(i + W)));
+      }
+    }
+    tide.revision++;
+    retry = true;
+  }
+
+  function collectPools() {
+    seen.fill(0);
+    const groups = [];
+    for (let i = 0; i < T.count; i++) {
+      if (seen[i] || !(pools[i] > T.h[i])) continue;
+      let low = pools[i];
+      let read = 0;
+      let end = 1;
+      work[0] = i;
+      seen[i] = 1;
+      const link = j => {
+        if (seen[j] || !(pools[j] > T.h[j])) return;
+        work[end++] = j;
+        seen[j] = 1;
+        low = Math.min(low, pools[j]);
+      };
+      const cells = [];
+      let deepest = i;
+      while (read < end) {
+        const j = work[read++];
+        cells.push(j);
+        if (T.h[j] < T.h[deepest]) deepest = j;
+        T.each4(j, link);
+      }
+      for (const j of cells) {
+        pools[j] = low > T.h[j] ? low : -Infinity;
+        surface[j] = pools[j];
+      }
+      groups.push({ cells, deepest, low });
+    }
+    return groups;
+  }
+
+  function recalculate(force = false) {
+    const start = performance.now();
+    ensureSpill();
+    const level = tide.level;
+    const quarter = Math.floor(level * 4);
+    // Heights are integral. Refresh immediately when crossing the dry side of an integer.
+    const threshold = Math.ceil(level);
+    const key = quarter + ':' + threshold;
+    if (!force && !retry && lastQuarter === key) return;
+    retry = false;
+    lastQuarter = key;
+    let hasPool = false;
+    for (let i = 0; i < T.count; i++) {
+      const former = surface[i];
+      const cellLevel = surgeCells.get(i) ?? level;
+      const ocean = spill[i] < cellLevel;
+      connected[i] = Number(ocean);
+      if (ocean) {
+        pools[i] = -Infinity;
+        surface[i] = cellLevel;
+      } else {
+        const retained = Math.min(former, spill[i]);
+        pools[i] = surface[i] = retained > T.h[i] ? retained : -Infinity;
+        hasPool ||= pools[i] > -Infinity;
+      }
+    }
+    poolGroups = hasPool ? collectPools() : [];
+    tide.floodMs = performance.now() - start;
+    tide.floodVersion++;
+  }
+
+  function evaporate() {
+    for (const group of poolGroups) {
+      const next = group.low - D.evaporation;
+      if (next <= T.h[group.deepest]) {
+        const point = T.cell(group.deepest);
+        const drop = { ...point, amount: G.clamp(Math.floor(group.cells.length / 8), 1, 6) };
+        if (G.items) G.items.pile('amber', drop.amount, point.x, point.y, { fragment: true, source: 'pool' });
+        else reward.push(drop);
+      }
+      for (const i of group.cells) pools[i] = surface[i] = next > T.h[i] ? next : -Infinity;
+    }
+    poolGroups = collectPools();
+    tide.floodVersion++;
+  }
+
+  function setGate(gate) {
+    gates.set(T.index(gate.x, gate.y), gate);
+    gateRevision++;
+  }
+  function deleteGate(gate) {
+    gates.delete(T.index(gate.x, gate.y));
+    gateRevision++;
+  }
+  function openGate(gate, open = !gate.open) {
+    if (gate.open === open) return false;
+    gate.open = open;
+    gateRevision++;
+    recalculate();
+    return true;
+  }
+  function levelAt(x, y) {
+    if (!T.inside(x, y)) return -Infinity;
+    const i = T.index(x, y);
+    if (connected[i]) return surgeCells.get(i) ?? tide.level;
+    return pools[i];
+  }
+  function wet(x, y, height = T.height(x, y)) { return height < levelAt(x, y); }
+  function stopWait(reason) {
+    if (tide.waitUntil === null) return;
+    tide.waitUntil = null;
+    if (reason) G.say(reason);
+    G.emit('waitEnded', reason);
+  }
+  function wait(until) {
+    if (G.echoes?.recording || G.boss?.active) return false;
+    tide.waitUntil = tide.day * D.length + until + (until <= tide.t ? D.length : 0);
+    G.emit('waitStarted');
+    return true;
+  }
+  function step(dt) {
+    const old = tide.t;
+    const oldDay = tide.day;
+    const speed = tide.waitUntil === null ? tide.speed : D.waitSpeed;
+    tide.t += dt * speed * (tide.freezeTime ? 0 : 1);
+    if (tide.waitUntil !== null && tide.day * D.length + tide.t >= tide.waitUntil - 1e-7) {
+      tide.t = tide.waitUntil - tide.day * D.length;
+      stopWait();
+    }
+    if (tide.t >= D.length) {
+      tide.t -= D.length;
+      tide.day++;
+    }
+    tide.level = tide.lock ?? at(tide.t);
+    recalculate();
+    if (oldDay !== tide.day) {
+      evaporate();
+      G.emit('dawn', tide.day);
+    }
+    if (old < D.riseAt && tide.t >= D.riseAt) G.emit('dusk', tide.day);
+    if (old < D.highAt && tide.t >= D.highAt) G.emit('highTide', tide.day);
+  }
+  function restore(entries) {
+    surface.fill(-Infinity);
+    pools.fill(-Infinity);
+    for (const [i, value] of entries || []) surface[i] = pools[i] = value;
+    recalculate(true);
+  }
+  const tide = G.tide = {
+    day: 1, t: 0, diff: 'high', lock: null, level: -1, speed: 1, waitUntil: null, revision: 0, floodVersion: 0, floodMs: 0,
+    at, prediction, connected, pools, spill, ensureSpill, recalculate, evaporate, restore,
+    wet, levelAt, gates, setGate, deleteGate, openGate, wait, stopWait, reward, surgeCells,
+    get groups() { return poolGroups; },
+    movement(actor) { return actor.wetFor > (actor.abilities?.tidewalk ? D.tidewalkTime : 0) ? D.wetSpeed : 1; },
+    get darkness() {
+      if (this.t <= D.riseAt) return 0;
+      if (this.t < D.highAt) return smooth(0, .62, (this.t - D.riseAt) / (D.highAt - D.riseAt));
+      if (this.t <= D.fallAt) return .62;
+      return smooth(.62, 0, (this.t - D.fallAt) / (D.length - D.fallAt));
+    }
+  };
+  G.on('world', () => {
+    gates.clear();
+    surgeCells.clear();
+    gateRevision++;
+    reward.length = 0;
+    tide.day = 1;
+    tide.t = 0;
+    tide.lock = null;
+    tide.speed = 1;
+    tide.waitUntil = null;
+    tide.freezeTime = false;
+    tide.level = at(0);
+    restore([]);
+  });
+  G.on('step', step);
+  G.on('playerStep', (actor, dt) => {
+    if (!wet(actor.gx, actor.gy, actor.h)) {
+      actor.wetFor = 0;
+      actor.fogDamage = 0;
+      return;
+    }
+    stopWait('雾到了脚边');
+    actor.wetFor = (actor.wetFor || 0) + dt;
+    if (actor.abilities.tidewalk && actor.wetFor <= D.tidewalkTime) return;
+    actor.fogDamage = (actor.fogDamage || 0) + dt;
+    if (actor.fogDamage + 1e-7 >= D.damageEvery) {
+      actor.fogDamage -= D.damageEvery;
+      G.actor.inflict(actor, 1);
+    }
+  });
+  G.on('damage', actor => { if (actor === G.player) stopWait('你受伤了'); });
+})();

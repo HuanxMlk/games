@@ -41,3 +41,13 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 }
 #hearts { color: #fa9782; font-size: 17px; letter-spacing: .1em; line-height: 1.25; }
 #carry, #objective { margin-top: 3px; }
+#tide-hud { position: absolute; top: var(--top); left: 50%; width: min(280px, 38vw); transform: translateX(-50%); text-align: center; }
+#tide-toggle { display: grid; align-items: center; width: 100%; padding: 2px 12px; background: #1a2c35dd; }
+#tide-toggle canvas { width: 100%; height: 32px; }
+#tide-warning { display: inline-block; margin-top: 3px; border-radius: 18px; padding: 2px 9px; color: var(--paper); background: #1a2c35db; font-size: 11px; }
+#tide-warning[data-danger="edge"] { color: #f6dc89; }
+#tide-warning[data-danger="wet"] { color: #ffa094; animation: pulse 1.7s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .78; } to { opacity: 1; } }
+#forecast { margin-top: 8px; padding: 12px; border-radius: 10px; color: var(--ink); background: #f2eee4f5; box-shadow: 0 8px 20px #10222a55; pointer-events: auto; line-height: 1.65; }
+.forecast-actions { display: flex; justify-content: center; gap: 4px; margin-top: 8px; }
+.forecast-actions button { font-size: 11px; min-width: 52px; }

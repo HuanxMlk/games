@@ -29,3 +29,33 @@ if (G.debug) {
   G.debug.ladder = (x, y, dx, dy) => G.path.debugLadders.set(G.terrain.index(x, y), G.terrain.index(x + dx, y + dy));
   G.debug.movement = type => { G.settings.movement = type; };
 }
+
+if (G.debug && G.tide) {
+  const tide = G.tide;
+  G.debug.time = (t) => {
+    tide.t = G.clamp(t, 0, G.data.tide.length - .001);
+    tide.level = tide.lock ?? tide.at(tide.t);
+    tide.recalculate(true);
+    return tide.prediction();
+  };
+  G.debug.day = (day) => { tide.day = Math.max(1, Math.floor(day)); return G.debug.time(tide.t); };
+  G.debug.speed = speed => { tide.speed = G.clamp(speed, 0, 120); };
+  G.debug.tide = (level) => { tide.lock = level; return G.debug.time(tide.t); };
+  G.debug.raise = (x0, y0, x1, y1, levels = 1) => {
+    G.terrain.batch(() => {
+      for (let y = Math.min(y0,y1); y <= Math.max(y0,y1); y++) for (let x = Math.min(x0,x1); x <= Math.max(x0,x1); x++) {
+        G.terrain.setHeight(x, y, G.terrain.height(x, y) + levels);
+        if (levels > 0) G.terrain.setFlag(x, y, G.data.flags.BUILT);
+      }
+    });
+    tide.recalculate();
+  };
+  G.debug.gate = (x, y, open = false) => {
+    const gate = { x, y, open };
+    tide.setGate(gate);
+    tide.recalculate();
+    return gate;
+  };
+  const perf = G.debug.perf;
+  G.debug.perf = show => ({ ...perf(show), fogMs: tide.floodMs });
+}

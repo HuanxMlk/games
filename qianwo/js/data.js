@@ -33,3 +33,18 @@ Object.assign(G.data, {
   gestures: { tapMs: 300, holdMs: 450, swipeMs: 250, tapRadius: 10, swipeDistance: 40 },
   text: { blocked: '上不去，太高了', ledge: '走不到那里', empty: '背上没有东西' }
 });
+
+Object.assign(G.data, {
+  tide: {
+    length: 420, lowAt: 40, riseAt: 220, highAt: 300, fallAt: 380,
+    lows: [-7, -4, -3, -2, -2, -2, -3, -4],
+    extra: [0, 0, 0, 1, 2, 1, 0, 0],
+    phases: ['●','◔','◑','◕','○','◕','◐','◔'],
+    difficulties: {
+      quiet: { name: '平潮', base: 1, every: 3, cap: 3, beasts: .6 },
+      high: { name: '大潮', base: 1, every: 2, cap: 5, beasts: 1 },
+      wild: { name: '狂潮', base: 2, every: 1, cap: 7, beasts: 1.5 }
+    },
+    waitSpeed: 10, wetSpeed: .5, damageEvery: 1.5, tidewalkTime: 6, evaporation: .5
+  }
+});

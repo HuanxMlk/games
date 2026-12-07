@@ -1,0 +1,124 @@
+(() => {
+  'use strict';
+  const T = G.terrain;
+  const C = G.camera;
+  const tide = G.tide;
+  let cached;
+  let lastVersion;
+  let levelBefore;
+  let crest = false;
+  const dim = document.createElement('canvas');
+  const shade = dim.getContext('2d');
+
+  function getPaths(level) {
+    const first = C.world(0, 0, level);
+    const last = C.world(C.w, C.h, level);
+    const box = [Math.floor(first.x) - 2, Math.floor(first.y) - 2,
+      Math.ceil(last.x) + 2, Math.ceil(last.y) + 2];
+    const key = box.join(',');
+    if (cached?.key === key && lastVersion === tide.floodVersion && Math.abs(cached.level - level) < .01) return cached;
+    const line = new Path2D();
+    const ocean = G.renderTerrain.contour((x, y) => {
+      if (!T.inside(x, y)) return level - G.data.minHeight;
+      const i = T.index(x, y);
+      const depth = (tide.surgeCells.get(i) ?? level) - T.h[i];
+      return tide.connected[i] ? depth : Math.min(depth, -.3);
+    }, 0, ...box, line);
+    const pools = new Map();
+    for (const group of tide.groups) {
+      for (const i of group.cells) {
+        const depth = tide.pools[i];
+        if (!Number.isFinite(depth)) continue;
+        const { x, y } = T.cell(i);
+        if (x < box[0] || y < box[1] - 8 || x > box[2] || y > box[3] + 8) continue;
+        if (!pools.has(depth)) pools.set(depth, new Path2D());
+        const pool = pools.get(depth);
+        pool.roundRect(x - .52, y - .52, 1.04, 1.04, .18);
+      }
+    }
+    lastVersion = tide.floodVersion;
+    cached = { key, ocean, line, level, pools };
+    return cached;
+  }
+
+  G.on('drawFog', g => {
+    const level = tide.level;
+    if (levelBefore !== level) crest = level > levelBefore;
+    levelBefore = level;
+    const { ocean, line, pools } = getPaths(level);
+    const origin = C.screen(0, 0, level);
+    g.save();
+    g.translate(origin.x, origin.y);
+    g.scale(C.cell, C.cell);
+    g.fillStyle = `rgba(${tide.darkness ? '164,155,217' : '150,140,205'},.62)`;
+    g.fill(ocean);
+    if (G.settings.quality !== 'low') {
+      g.save();
+      g.clip(ocean);
+      for (let i = 0; i < 40; i++) {
+        const px = C.x + ((G.hash(i, 17, 1) * 1.35 + G.clock * (.001 + (i % 9) * .0003)) % 1.35 - .675) * C.w / C.cell;
+        const py = C.y + level * G.data.lift + (G.hash(i, 27, 3) - .5) * C.h / C.cell;
+        G.render.ellipse(g, px, py, 1 + G.hash(i, 1, 4) * 5, .06 + G.hash(i, 3, 3) * .38, '#e3dafa2e');
+      }
+      g.restore();
+    }
+    if (crest && G.settings.quality !== 'low') {
+      g.strokeStyle = `rgba(233,224,251,${.1 + Math.sin(G.clock * 2) * .03})`;
+      g.lineWidth = (3.5 + 2 * Math.sin(G.clock * 2)) / C.cell;
+      g.stroke(line);
+    }
+    g.strokeStyle = `rgba(232,223,251,${.65 + Math.sin(G.clock * 1.7) * .12})`;
+    g.lineWidth = 1.4 / C.cell;
+    g.stroke(line);
+    for (const [height, pool] of pools) {
+      g.save();
+      g.translate(0, (level - height) * G.data.lift);
+      g.fillStyle = 'rgba(120,108,190,.70)';
+      g.fill(pool);
+      g.strokeStyle = `rgba(205,201,248,${.24 + Math.sin(G.clock * 2 + height) * .1})`;
+      g.lineWidth = 1 / C.cell;
+      g.stroke(pool);
+      g.restore();
+    }
+    g.restore();
+  });
+
+  G.on('drawLight', g => {
+    const alpha = tide.darkness;
+    if (alpha) {
+      const w = Math.ceil(C.w / 4);
+      const h = Math.ceil(C.h / 4);
+      if (dim.width !== w || dim.height !== h) { dim.width = w; dim.height = h; }
+      shade.globalCompositeOperation = 'source-over';
+      shade.clearRect(0, 0, w, h);
+      shade.fillStyle = `rgba(22,18,58,${alpha})`;
+      shade.fillRect(0, 0, w, h);
+      shade.globalCompositeOperation = 'destination-out';
+      const lights = [...(G.lights?.() || []), { ...G.data.places.camp, radius: 3 },
+        { ...G.player, radius: 2.5 }];
+      for (const light of lights) {
+        if (light.hidden || !light.radius) continue;
+        const position = C.screen(light.x, light.y, light.h);
+        const x = position.x / 4;
+        const y = (position.y - 4) / 4;
+        const r = light.radius * C.cell / 4;
+        if (x < -r || x > w+r || y < -r || y > h+r) continue;
+        const gradient = shade.createRadialGradient(x, y, 0, x, y, r);
+        gradient.addColorStop(0, '#000');
+        gradient.addColorStop(.4, '#000c');
+        gradient.addColorStop(1, '#0000');
+        shade.fillStyle = gradient;
+        shade.fillRect(x-r, y-r, r*2, r*2);
+      }
+      g.drawImage(dim, 0, 0, C.w, C.h);
+    }
+    if (G.player.wetFor > .05) {
+      const distance = Math.max(C.w, C.h) * .55;
+      const fade = g.createRadialGradient(C.w/2, C.h/2, distance * .44, C.w/2, C.h/2, distance);
+      fade.addColorStop(0, '#9c62cc00');
+      fade.addColorStop(1, '#9c62cc87');
+      g.fillStyle = fade;
+      g.fillRect(0, 0, C.w, C.h);
+    }
+  });
+})();
