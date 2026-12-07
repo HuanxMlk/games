@@ -3,7 +3,8 @@
   const C=G.camera;
   const {ellipse,polygon}=G.render;
   function beast(g,item){
-    const point=C.screen(item.x,item.y,item.h);
+    const body=G.render.position(item);
+    const point=C.screen(body.x,body.y,body.h);
     const s=C.cell;
     const color=item.mode==='windup'?'#6d537c':item.hitAt>G.clock-.12?'#a27a9d':'#342748';
     const wobble=Math.sin(G.clock*(item.motion?13:4)+item.id);

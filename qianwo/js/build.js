@@ -164,7 +164,7 @@
     if (item.kind==='tidebell') { G.emit('openForecast'); return true; }
     if (item.kind==='echoBell') {
       G.audio.effect('echoBell');
-      G.emit('echoBell',item);
+      G.emit('echoBell',item,actor);
       emitUse(actor,item);
       return true;
     }
@@ -183,7 +183,8 @@
       return !!G.items.take(actor,item,'amber',false);
     }
     if (item.kind==='monument') {
-      if (actor!==G.player || G.echoes?.recording) return false;
+      if(actor!==G.player)return false;
+      if(G.echoes?.recording){G.say('录制完成后才能升级');return false;}
       actor.home=item;
       G.emit('upgrade',item);
       return true;

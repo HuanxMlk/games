@@ -56,7 +56,7 @@ Object.assign(G.data, {
     pod: { name: '种荚', color: '#c6d480' }, key: { name: '潮钥', color: '#f7d495' }
   },
   storage: { pileMax: 12, yardKinds: 4, yardMax: 30, washTime: 3 },
-  resources: { treeHits: 3, rockHits: 5, deadwoodHits: 2, chopTime: .45, strikeTime: .7, podChance: .20, regrow: 2 },
+  resources: { treeHits: 3, rockHits: 5, deadwoodHits: 2, chopTime: .45, strikeTime: .7, podChance: .20, regrow: 2, trees:900, rocks:120 },
   hints: {
     walk: '点一下地面，走过去', chop: '点树，砍它',
     carry: '东西背在身上。点堆场的蓝图，把木头放进去',
@@ -282,3 +282,22 @@ G.data.ending={
   stamps:['◈','✶','♟'],
   epilogues:['灯火还在。','我的名字留在天上。','我们一起走回家。']
 };
+
+G.data.settings = {
+  music:.46,sfx:.68,left:false,movement:'follow',buttons:'medium',quality:'high',fps:false
+};
+G.data.title = {
+  difficulties:{quiet:'悠闲',high:'推荐',wild:'险峻',thousand:'它们都记得你'},
+  buttons:{small:'小',medium:'中',large:'大'},
+  brand:'Thousandfold',
+  broken:'这座岛的记忆坏掉了',
+  noSpace:'三个岛位都已使用',
+  noSave:'这座岛暂时无法保存',
+  feedback:'系统已切换到低画质'
+};
+
+Object.assign(G.data.sounds,{
+  tideRise:[{hz:83,to:209,duration:1.26,type:'sine',volume:.065},{hz:144,to:382,duration:.92,type:'triangle',volume:.033,delay:.16}],
+  wetStep:[{hz:134,to:57,duration:.12,type:'triangle',volume:.03}],
+  takeMemory:[{hz:523,duration:.34,volume:.04},{hz:659,duration:.39,delay:.09,volume:.035}]
+});

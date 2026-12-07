@@ -34,7 +34,10 @@
       }
     }
     const start = performance.now();
-    G.render.frame(accumulator / step);
+    if(G.ui.title?.active){
+      G.render.resize();
+      G.ui.title.draw(now);
+    }else G.render.frame(accumulator / step);
     G.metrics.renderMs = G.mix(G.metrics.renderMs, performance.now() - start, .06);
     if (dt > 0) G.metrics.fps = G.mix(G.metrics.fps, 1 / dt, .04);
     G.emit('frame', dt);

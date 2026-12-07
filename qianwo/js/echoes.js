@@ -125,8 +125,9 @@
       return;
     }
     if (!G.build.capacity) { G.say(D.text.lockedEcho);return; }
-    if (list.length>=G.build.capacity) {
-      selectReplacement(actor=>{remove(actor);begin();});
+    const regular=list.filter(actor=>!actor.temporary);
+    if (regular.length>=G.build.capacity) {
+      selectReplacement(actor=>{remove(actor);begin();},regular);
     } else begin();
   }
   function profile(actor) {
@@ -182,7 +183,8 @@
   function revive(item) {
     if (G.items.count(G.player,'amber')<E.remnantCost) {G.say(D.text.needRemnant);return false;}
     if (!G.build.capacity) {G.say(D.text.lockedEcho);return false;}
-    if(list.length>=G.build.capacity)selectReplacement(echo=>restoreRemnant(item,echo));
+    const regular=list.filter(actor=>!actor.temporary);
+    if(regular.length>=G.build.capacity)selectReplacement(echo=>restoreRemnant(item,echo),regular);
     else restoreRemnant(item);
     return true;
   }
@@ -194,10 +196,11 @@
       return;
     }
     const {flood}=G.preview.calculate();
+    const high=G.tide.prediction().high;
     dangerCount=0;
     for(const actor of list) {
       const route=[actor.startCell,actor.endCell, ...actor.steps.flatMap(step=>step.route || (step.x===undefined?[]:[step]))];
-      actor.danger=route.some(({x,y})=>T.inside(x,y)&&flood[T.index(x,y)]);
+      actor.danger=route.some(({x,y})=>T.inside(x,y)&&G.path.height(x,y)<high&&flood[T.index(x,y)]);
       if(actor.danger)dangerCount++;
     }
     if(dangerCount)G.hints.show('danger',list.find(actor=>actor.danger));

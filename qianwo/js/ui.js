@@ -38,6 +38,7 @@
 
   function closePanel() {
     overlay.hidden = true;
+    overlay.locked = false;
     overlay.replaceChildren();
     G.paused = false;
   }
@@ -45,6 +46,7 @@
     closeRing();
     overlay.replaceChildren(content);
     overlay.hidden = false;
+    overlay.locked = options.locked ?? false;
     G.paused = options.pause ?? true;
     overlay.onclick = event => {
       if (event.target === overlay && options.dismiss !== false) closePanel();

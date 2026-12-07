@@ -13,6 +13,7 @@
   let mark=0;
   let leaks=[];
   let count=0;
+  let cachedLine;
 
   function inspectPocket(seed, plug) {
     if (seed === plug || visited[seed] === mark) return;
@@ -74,7 +75,11 @@
   G.preview={calculate,visible,show};
   G.on('forecast',show);
   G.on('dusk',show);
-  G.on('world',()=>{until=0;version=-1;previous=[];});
+  G.on('world',()=>{until=0;version=-1;previous=[];cachedLine=null;});
+  G.on('step',()=>{
+    if(tide.waitUntil===null||G.clock%1>.035)return;
+    if(calculate().leaks.some(item=>tide.wet(item.x,item.y)))tide.stopWait(G.data.text.leak);
+  });
   G.on('drawWorld',g=>{
     if (!visible()) return;
     const {flood,leaks}=calculate();
@@ -95,8 +100,12 @@
     g.strokeStyle='#a687d881';
     g.lineWidth=1;
     g.stroke(marks);
-    const line=new Path2D();
-    G.renderTerrain.contour((x,y)=>T.height(x,y),level-1e-4,b.x0,b.y0,b.x1,b.y1,line);
+    const key=[b.x0,b.y0,b.x1,b.y1,version,level].join(',');
+    if(cachedLine?.key!==key){
+      const line=new Path2D();
+      G.renderTerrain.contour(T.height,level-1e-4,b.x0,b.y0,b.x1,b.y1,line);
+      cachedLine={key,line};
+    }
     const origin=C.screen(0,0,level);
     g.save();
     g.translate(origin.x,origin.y);
@@ -104,7 +113,7 @@
     g.setLineDash([5/size,4/size]);
     g.lineWidth=1.3/size;
     g.strokeStyle='#dfc4fae6';
-    g.stroke(line);
+    g.stroke(cachedLine.line);
     g.restore();
     for (const item of G.interactables()) {
       if (!T.inside(item.x,item.y) || !flood[T.index(item.x,item.y)] || item.hidden) continue;

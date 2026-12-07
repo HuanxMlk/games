@@ -96,6 +96,7 @@
     if (event.target instanceof HTMLInputElement || event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key === ' ' || key.startsWith('arrow') || shortcuts[key]) event.preventDefault();
+    if(key==='escape'&&!event.repeat&&G.handleEscape){G.handleEscape();return;}
     if (!G.paused) keys.add(key);
     if (event.repeat) return;
     if (shortcuts[key]) G.emit('shortcut', shortcuts[key]);

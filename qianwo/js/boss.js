@@ -189,7 +189,15 @@
   G.on('interactables',list=>list.push(...props,...copies.filter(copy=>G.clock>=copy.started&&G.clock-copy.started<=3.2)));
   G.on('step',step);
   G.on('death',actor=>{if(fight&&actor===G.player)end(false);});
-  G.on('restore',()=>{if(G.story.progress.bossWon)G.tide.setZone(-7,G.story.chamber);});
+  G.on('pack',state=>{state.bossActive=!!fight;});
+  G.on('restore',state=>{
+    if(G.story.progress.bossWon)G.tide.setZone(-7,G.story.chamber);
+    else if(state.bossActive){
+      const gate=D.places.abyssGate;
+      G.actor.teleport(G.player,gate.x+1,gate.y);
+      G.camera.center(G.player.x,G.player.y,G.player.h);
+    }
+  });
 
   G.on('drawEntity',(g,item)=>{
     if(item.kind==='heartShadow'){

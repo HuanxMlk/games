@@ -18,7 +18,9 @@
   const timer=seconds=>`${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`;
   G.on('frame',()=>{
     const rec=G.echoes.recording;
-    const text=`${G.echoes.list.length}/${G.echoes.capacity}`;
+    const temporary=!!G.boss?.recording;
+    const count=G.echoes.list.filter(actor=>actor.temporary===temporary).length;
+    const text=`${count}/${temporary?2:G.echoes.capacity}`;
     if(badge.textContent!==text)badge.textContent=text;
     button.setAttribute('aria-pressed',String(!!rec));
     edge.hidden=status.hidden=!rec;

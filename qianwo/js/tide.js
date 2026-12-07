@@ -86,6 +86,7 @@
   }
 
   function collectPools() {
+    const previousAreas=new Map(poolGroups.map(group=>[group.deepest,group.originalArea]));
     seen.fill(0);
     const groups = [];
     for (let i = 0; i < T.count; i++) {
@@ -113,7 +114,7 @@
         pools[j] = low > T.h[j] ? low : -Infinity;
         surface[j] = pools[j];
       }
-      groups.push({ cells, deepest, low });
+      groups.push({ cells, deepest, low, originalArea:Math.max(cells.length,previousAreas.get(deepest)||0) });
     }
     return groups;
   }
@@ -196,7 +197,7 @@
       const next = group.low - D.evaporation;
       if (next <= T.h[group.deepest]) {
         const point = T.cell(group.deepest);
-        const drop = { ...point, amount: G.clamp(Math.floor(group.cells.length / 8), 1, 6) };
+        const drop = { ...point, amount: G.clamp(Math.floor(group.originalArea / 8), 1, 6) };
         if (G.items) G.items.pile('amber', drop.amount, point.x, point.y, { fragment: true, source: 'pool' });
         else reward.push(drop);
       }
@@ -265,7 +266,8 @@
     if (old < D.riseAt && tide.t >= D.riseAt) G.emit('dusk', tide.day);
     if (old < D.highAt && tide.t >= D.highAt) G.emit('highTide', tide.day);
   }
-  function restore(entries) {
+  function restore(entries,areas=[]) {
+    poolGroups=areas.map(([deepest,originalArea])=>({deepest,originalArea}));
     surface.fill(-Infinity);
     pools.fill(-Infinity);
     for (const [i, value] of entries || []) surface[i] = pools[i] = value;
@@ -276,6 +278,7 @@
     at, prediction, connected, pools, spill, ensureSpill, recalculate, evaporate, restore,
     wet, levelAt, gates, setGate, deleteGate, openGate, wait, stopWait, reward, surgeCells, surge, setZone, cellLevel,
     get groups() { return poolGroups; },
+    get zoneLevel() { return zone.size ? zoneLevel : undefined; },
     movement(actor) { return actor.wetFor>0 && !(actor.abilities?.tidewalk && actor.tidewalkLeft>0) ? D.wetSpeed : 1; },
     get darkness() {
       if (this.t <= D.riseAt) return 0;

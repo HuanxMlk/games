@@ -9,11 +9,20 @@
   let previous = '';
   G.on('frame', () => {
     const actor = G.player;
-    const value = [actor.hp, actor.maxHp, actor.carry.join(), actor.capacity].join('/');
+    const value = [actor.hp, actor.maxHp, actor.carry.join(), actor.capacity,actor.abilities.tidewalk?Math.ceil(actor.tidewalkLeft??6):''].join('/');
     if (previous === value) return;
     previous = value;
     hearts.textContent = '♥'.repeat(Math.ceil(actor.hp)) + '♡'.repeat(actor.maxHp - Math.ceil(actor.hp));
     hearts.setAttribute('aria-label', `生命 ${actor.hp}/${actor.maxHp}`);
+    if(actor.abilities.tidewalk){
+      const wave=document.createElement('span');
+      wave.className='tidewalk-meter';
+      const seconds=G.clamp(actor.tidewalkLeft??6,0,6);
+      wave.style.setProperty('--recharge',seconds/6*360+'deg');
+      wave.setAttribute('aria-label','潮行 '+Math.ceil(seconds)+' 秒');
+      wave.textContent='≈';
+      hearts.append(wave);
+    }
     carry.textContent = `背负 ${actor.carry.length}/${actor.capacity}${actor.carry.length ? " · " + actor.carry.map(G.items.name).join(" ") : ""}`;
   });
 })();
@@ -39,18 +48,6 @@
       row.textContent = `${D.phases[p.phase]} 第 ${p.day} 日 · ${p.low} 至 ${p.high} 层`;
       forecast.append(row);
     }
-    const wait = document.createElement('div');
-    wait.className = 'forecast-actions';
-    for (const [label, time] of [['等退潮', D.lowAt], ['等黄昏', D.riseAt], ['等黎明', 0]]) {
-      const choice = document.createElement('button');
-      choice.textContent = label;
-      choice.addEventListener('click', () => {
-        if (tide.wait(time)) close();
-        else G.say('现在不能等潮');
-      });
-      wait.append(choice);
-    }
-    forecast.append(wait);
   }
   function close() {
     forecast.hidden = true;

@@ -30,7 +30,7 @@
     exclusions=new Set();
     for(let y=117;y<=122;y++)for(let x=107;x<=116;x++){
       const rim=x===107||x===116;
-      cell(x,y,rim?2:(x+y)%4===0?0:1,M.earth);
+      cell(x,y,rim?2:x===110||x===112||(x+y)%4===0?0:1,M.earth);
     }
     for(const p of V.meadowRim)cell(p.x,p.y,p.x%2?1:0,M.sand);
     for(let y=124;y<=130;y++)for(let x=107;x<=116;x++)cell(x,y,Math.floor((124-y)/2),M.sand);
@@ -65,11 +65,11 @@
     }
     for(const p of V.driftingWrecks)cell(p.x,p.y,-7,M.sand);
     const drainage = [{x:142,y:106},...V.driftingWrecks];
-    for(const p of drainage){
+    for(const p of [...drainage,...V.wrecks]){
       const offsets=[p.x,159-p.x,p.y,159-p.y];
       const side=offsets.indexOf(Math.min(...offsets));
       const ends=[[7,p.y],[152,p.y],[p.x,7],[p.x,152]];
-      ramp([[p.x,p.y,-7],[...ends[side],-8]],M.sand);
+      ramp([[p.x,p.y,p.h??-7],[...ends[side],-8]],M.sand);
     }
     return exclusions;
   }

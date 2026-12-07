@@ -18,8 +18,8 @@
   };
   let next = 0;
   G.on('frame', () => {
-    if (output.hidden || G.clock < next) return;
-    next = G.clock + .2;
+    if (output.hidden || performance.now() < next) return;
+    next = performance.now() + 200;
     const p = debug.perf();
     output.value = `${p.renderMs.toFixed(1)} ms · ${p.fps.toFixed(0)} 帧 · ${p.chunks} 块 · ${p.entities} 物件`;
   });

@@ -194,7 +194,7 @@
     stamp++;
     built = 0;
     buildMs = 0;
-    const resolution = Math.round((camera.cell <= 22.5 ? 22 : 36) * dpr);
+    const desiredResolution = Math.round((camera.cell <= 22.5 ? 22 : 36) * dpr);
     const lowQuality = G.settings.quality === 'low';
     const a = camera.world(0, 0);
     const b = camera.world(camera.w, camera.h);
@@ -208,8 +208,17 @@
         frame.push(chunk);
       }
     }
+    const textureBudget = Math.floor(Math.sqrt(D.perf.maxBytes / (frame.length * 8)) / side);
+    const resolution = Math.min(desiredResolution, textureBudget);
     const distance = chunk => Math.hypot((chunk.x + .5) * side - camera.x, (chunk.y + .5) * side - camera.y);
     frame.sort((a, b) => distance(a) - distance(b));
+    if(memory()>D.perf.maxBytes-side*side*resolution*resolution*8){
+      for(const chunk of [...frame].reverse()){
+        if(memory()<=D.perf.maxBytes-side*side*resolution*resolution*8)break;
+        if(chunk.resolution<=resolution)continue;
+        chunk.lower=null;chunk.upper=null;chunk.dirty=true;
+      }
+    }
     for (const chunk of frame) {
       if (built === D.perf.builds) break;
       if (chunk.dirty || chunk.split !== split || chunk.resolution !== resolution || chunk.low !== lowQuality) {

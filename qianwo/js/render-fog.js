@@ -17,13 +17,23 @@
       Math.ceil(last.x) + 2, Math.ceil(last.y) + 2];
     const key = box.join(',');
     if (cached?.key === key && lastVersion === tide.floodVersion && Math.abs(cached.level - level) < .01) return cached;
-    const line = new Path2D();
-    const ocean = G.renderTerrain.contour((x, y) => {
-      if (!T.inside(x, y)) return level - G.data.minHeight;
-      const i = T.index(x, y);
-      const depth = tide.cellLevel(i,level) - T.h[i];
-      return tide.connected[i] ? depth : Math.min(depth, -.3);
-    }, 0, ...box, line);
+    const levels = new Set([level]);
+    if (tide.zoneLevel!==undefined) levels.add(tide.zoneLevel);
+    for (const i of tide.surgeCells.keys()) levels.add(tide.cellLevel(i,level));
+    const surfaces=[];
+    for(const height of [...levels].sort((a,b)=>a-b)){
+      const low=C.world(0,0,height);
+      const high=C.world(C.w,C.h,height);
+      const line=new Path2D();
+      const ocean=G.renderTerrain.contour((x,y)=>{
+        if(!T.inside(x,y))return height===level?level-G.data.minHeight:-.3;
+        const i=T.index(x,y);
+        if(Math.abs(tide.cellLevel(i,level)-height)>.001)return -.3;
+        const depth=height-T.h[i];
+        return tide.connected[i]?depth:Math.min(depth,-.3);
+      },0,Math.floor(low.x)-2,Math.floor(low.y)-2,Math.ceil(high.x)+2,Math.ceil(high.y)+2,line);
+      surfaces.push({height,ocean,line});
+    }
     const pools = new Map();
     for (const group of tide.groups) {
       for (const i of group.cells) {
@@ -37,7 +47,7 @@
       }
     }
     lastVersion = tide.floodVersion;
-    cached = { key, ocean, line, level, pools };
+    cached = { key, surfaces, level, pools };
     return cached;
   }
 
@@ -45,34 +55,40 @@
     const level = tide.level;
     if (levelBefore !== level) crest = level > levelBefore;
     levelBefore = level;
-    const { ocean, line, pools } = getPaths(level);
-    const origin = C.screen(0, 0, level);
-    g.save();
-    g.translate(origin.x, origin.y);
-    g.scale(C.cell, C.cell);
-    g.fillStyle = `rgba(${tide.darkness ? '164,155,217' : '150,140,205'},.62)`;
-    g.fill(ocean);
-    if (G.settings.quality !== 'low') {
+    const { surfaces, pools } = getPaths(level);
+    const highQuality=G.settings.quality!=='low';
+    for(const {height,ocean,line} of surfaces){
+      const origin=C.screen(0,0,height);
       g.save();
-      g.clip(ocean);
-      for (let i = 0; i < 40; i++) {
-        const px = C.x + ((G.hash(i, 17, 1) * 1.35 + G.clock * (.001 + (i % 9) * .0003)) % 1.35 - .675) * C.w / C.cell;
-        const py = C.y + level * G.data.lift + (G.hash(i, 27, 3) - .5) * C.h / C.cell;
-        G.render.ellipse(g, px, py, 1 + G.hash(i, 1, 4) * 5, .06 + G.hash(i, 3, 3) * .38, '#e3dafa2e');
+      g.translate(origin.x,origin.y);
+      g.scale(C.cell,C.cell);
+      g.fillStyle=`rgba(${tide.darkness?'164,155,217':'150,140,205'},.62)`;
+      g.fill(ocean);
+      if(highQuality&&height===level){
+        g.save();
+        g.clip(ocean);
+        for(let i=0;i<40;i++){
+          const px=C.x+((G.hash(i,17,1)*1.35+G.clock*(.001+i%9*.0003))%1.35-.675)*C.w/C.cell;
+          const py=C.y+level*G.data.lift+(G.hash(i,27,3)-.5)*C.h/C.cell;
+          G.render.ellipse(g,px,py,1+G.hash(i,1,4)*5,.06+G.hash(i,3,3)*.38,'#e3dafa2e');
+        }
+        g.restore();
       }
+      if(crest&&highQuality){
+        g.strokeStyle=`rgba(233,224,251,${.1+Math.sin(G.clock*2)*.03})`;
+        g.lineWidth=(3.5+2*Math.sin(G.clock*2))/C.cell;
+        g.stroke(line);
+      }
+      g.strokeStyle=`rgba(232,223,251,${.65+Math.sin(G.clock*1.7)*.12})`;
+      g.lineWidth=1.4/C.cell;
+      g.stroke(line);
       g.restore();
     }
-    if (crest && G.settings.quality !== 'low') {
-      g.strokeStyle = `rgba(233,224,251,${.1 + Math.sin(G.clock * 2) * .03})`;
-      g.lineWidth = (3.5 + 2 * Math.sin(G.clock * 2)) / C.cell;
-      g.stroke(line);
-    }
-    g.strokeStyle = `rgba(232,223,251,${.65 + Math.sin(G.clock * 1.7) * .12})`;
-    g.lineWidth = 1.4 / C.cell;
-    g.stroke(line);
     for (const [height, pool] of pools) {
       g.save();
-      g.translate(0, (level - height) * G.data.lift);
+      const origin=C.screen(0,0,height);
+      g.translate(origin.x,origin.y);
+      g.scale(C.cell,C.cell);
       g.fillStyle = 'rgba(120,108,190,.70)';
       g.fill(pool);
       g.strokeStyle = `rgba(205,201,248,${.24 + Math.sin(G.clock * 2 + height) * .1})`;
@@ -80,7 +96,6 @@
       g.stroke(pool);
       g.restore();
     }
-    g.restore();
   });
 
   G.on('drawLight', g => {

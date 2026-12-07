@@ -53,6 +53,12 @@
     return G.clamp(height, D.minHeight, D.maxHeight);
   }
 
+  function fillIsland(items,max,seed,camp) {
+    const home=items.filter(item=>G.distance(item,camp)<8);
+    const region=items.filter(item=>G.distance(item,camp)>=8);
+    region.sort((a,b)=>G.hash(a.x,a.y,seed)-G.hash(b.x,b.y,seed));
+    return [...home,...region.slice(0,Math.max(0,max-home.length))];
+  }
   function draft(seed) {
     const random = G.random(seed);
     G.trees = [];
@@ -84,7 +90,8 @@
       const excluded=T.batch(()=>G.worldContent.stampTerrain());
       G.trees=G.trees.filter(item=>!excluded.has(T.index(item.x,item.y)));
       G.rocks=G.rocks.filter(item=>!excluded.has(T.index(item.x,item.y)));
-      // The fixed camp grove stays clear of the stamps and remains predictable.
+      G.trees=fillIsland(G.trees,D.resources.trees,seed+151,camp);
+      G.rocks=fillIsland(G.rocks,D.resources.rocks,seed+321,camp);
     }
     G.resourceIndex = G.spatial([...G.trees, ...G.rocks]);
   }

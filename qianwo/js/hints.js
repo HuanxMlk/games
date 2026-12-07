@@ -38,7 +38,7 @@
   G.on('arrive', actor => {
     if (actor !== G.player) return;
     clear('walk');
-    if (++steps >= 2) {
+    if (++steps >= 2 && !seen.has('chop') && !pending.some(hint=>hint.id==='chop')) {
       const tree = G.trees.filter(item => item.kind === 'tree')
         .sort((a, b) => G.distance(actor,a)-G.distance(actor,b))[0];
       if (tree && G.distance(actor, tree) < 8) show('chop', tree);

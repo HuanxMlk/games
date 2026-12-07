@@ -93,3 +93,54 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 .ending-card { min-width: min(470px,85vw); background: #ece1cd; }
 .ending-card p { margin: 14px auto 22px; }
 .ending-stats { font-size: 12px; color: #5f5352; }
+#overlay.title-overlay { background: linear-gradient(180deg,#112b35c4 0%,#132b3b50 52%,#142a35af 100%); }
+.title { display: grid; justify-items: center; align-content: center; width: 100%; height: 100%; padding-bottom: 10px; }
+.title h1 { margin: 0 0 0 .14em; color: #f3ecd9; font-size: clamp(43px,10.5vh,80px); font-weight: 700; letter-spacing: .14em; line-height: 1; text-shadow: 1px 3px 0 #172f3b,0 10px 40px #14262d; }
+.wordmark { margin: 7px 0 min(5vh,21px) .34em; color: #daceb4; text-transform: uppercase; font-size: 11px; font-weight: 630; letter-spacing: .34em; }
+.islands { display: flex; justify-content: center; gap: 10px; align-items: stretch; }
+.island-card { display: grid; grid-template-rows: 1fr auto; width: min(132px,22vw); height: min(104px,25vh); padding: 5px; background: #1c3843eb; color: #f1e8d3; border-color: #b9b2a17e; border-radius: 7px; box-shadow: 0 10px 20px #13293559; line-height: 1.2; overflow: hidden; }
+.island-card canvas { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 3px; }
+.island-card span { font-size: 11px; padding: 5px 0; }
+.new-card { display: grid; place-content: center; font-size: 14px; border-style: dashed; }
+.title-settings { position: absolute; right: var(--right); bottom: var(--bottom); min-width: 56px; background: #253d46d9; font-size: 12px; }
+.new-island { width: min(520px,95vw); }
+.difficulty-cards { display: flex; justify-content: center; gap: 5px; }
+.difficulty-cards button { flex: 1; border-radius: 7px; max-width: 128px; color: var(--ink); background: #f8f3e5; border-color: #b5af9f; padding: 7px 4px; }
+.difficulty-cards button[aria-pressed="true"] { background: #396368; color: #fbf5e3; }
+.difficulty-cards :is(strong,small) { display: block; }
+.difficulty-cards small { font-size: 10px; }
+.new-island input { color-scheme: light; width: 90%; margin: 6px 0; color: var(--ink); padding: 5px 12px; border: 1px solid #b5af9f; border-radius: 5px; background: #fffaf0; }
+.start-island { background: #386b70; }
+.settings-panel { width: min(670px,95vw); }
+.settings-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px 12px; text-align: left; }
+.settings-grid fieldset { min-width: 0; border: 1px solid #bdb7a659; border-radius: 6px; padding: 0 4px 4px; margin: 0; }
+.settings-grid legend, .volume>span { font-size: 11px; }
+.settings-grid .segments { display: flex; }
+.settings-grid .segments button { flex:1; padding: 2px 3px; margin: 1px; min-height: 34px; font-size: 11px; background: #dcd9c9; color: var(--ink); }
+.settings-grid .segments button[aria-pressed="true"] { background: #386567; color: #f8f1df; }
+.settings-grid input { width: 100%; min-height: 34px; accent-color: #386567; }
+.settings-panel>small { display: inline-block; margin-top: 9px; font-size: 10px; }
+.settings-panel>button { min-height: 38px; font-size: 12px; }
+#pause-button { position: absolute; right: calc(var(--right) + 86px); top: var(--top); width: 44px; min-height: 44px; box-shadow: 0 3px 10px #13293555; }
+body[data-buttons="small"] #record-button { width: 62px; height: 62px; }
+body[data-buttons="small"] :is(#terraform-button,#build-button) { width: 47px; height: 47px; }
+body[data-buttons="small"] #build-button { bottom: calc(var(--bottom) + 72px); }
+body[data-buttons="large"] #record-button { width: 82px; height: 82px; }
+body[data-buttons="large"] :is(#terraform-button,#build-button) { width: 62px; height: 62px; }
+body[data-buttons="large"] #build-button { bottom: calc(var(--bottom) + 96px); }
+body[data-buttons="large"] #terraform-button { right: calc(var(--right) + 88px); }
+body[data-buttons="large"] #terrain-tools { right: calc(var(--right) + 156px); }
+.left-handed #record-button { left: var(--left); right: auto; }
+.left-handed #terraform-button { left: calc(var(--left) + 76px); right: auto; }
+.left-handed #build-button { left: calc(var(--left) + 10px); right: auto; }
+.left-handed #terrain-tools { left: calc(var(--left) + 141px); right: auto; }
+body.left-handed[data-buttons="large"] #terraform-button { left: calc(var(--left) + 88px); right: auto; }
+body.left-handed[data-buttons="large"] #terrain-tools { left: calc(var(--left) + 156px); right: auto; }
+@media (max-height: 340px) {
+  .panel { padding: 10px; }
+  .settings-grid { gap: 2px 6px; }
+  .settings-grid .segments button { min-height: 28px; }
+}
+.tidewalk-meter { margin-inline-start: 5px; width: 18px; height: 18px; display: inline-grid; place-items: center; border-radius: 50%; background: conic-gradient(#a4e1ec var(--recharge),#596677 var(--recharge)); color: #1a2c35; font-size: 10px; line-height: 1; letter-spacing: 0; vertical-align: middle; }
+.on-title #performance { display: none; }
+#hud:has(#record-status:not([hidden])) #terrain-status { top: calc(var(--top) + 109px); }

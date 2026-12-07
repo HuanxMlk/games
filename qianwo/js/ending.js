@@ -54,7 +54,7 @@
       line.textContent=D.world.memories[index++].line;
       setTimeout(say,1500);
     } else report();
-    G.ui.panel(panel,{dismiss:false});
+    G.ui.panel(panel,{dismiss:false,locked:true});
   }
   function commit(value,{summary=true}={}){
     if(value===3&&G.exploration.memories.size<12||value<1||value>3)return false;
@@ -82,7 +82,7 @@
       options.append(G.ui.button(label,()=>commit(index+1)));
     }
     panel.append(options);
-    G.ui.panel(panel,{dismiss:false});
+    G.ui.panel(panel,{dismiss:false,locked:true});
   }
   function patrol(dt){
     if(!watcher)return;

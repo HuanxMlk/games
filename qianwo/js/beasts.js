@@ -10,15 +10,27 @@
   let spawnAt=0;
   let eroded=new Map();
 
+  const fogDistances=new Float32Array(T.count).fill(-1);
+  let fogEpoch=-1;
   const liveTargets=()=>[G.player,...G.echoes.list].filter(item=>!item.hidden&&!item.dead&&item.state!=='shattered');
   function nearestFog(x,y,radius){
-    let result=Infinity;
-    for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
-      const d=dx*dx+dy*dy;
-      if(d>=result||d>radius*radius)continue;
-      if(T.inside(x+dx,y+dy)&&G.tide.wet(x+dx,y+dy))result=d;
+    if(!T.inside(x,y))return Infinity;
+    if(fogEpoch!==G.tide.floodVersion){
+      fogEpoch=G.tide.floodVersion;
+      fogDistances.fill(-1);
     }
-    return Math.sqrt(result);
+    const i=T.index(x,y);
+    if(fogDistances[i]<0){
+      let result=65;
+      if(G.tide.wet(x,y))result=0;
+      else for(let dy=-8;dy<=8;dy++)for(let dx=-8;dx<=8;dx++){
+        const d=dx*dx+dy*dy;
+        if(d>=result||d>64)continue;
+        if(T.inside(x+dx,y+dy)&&G.tide.wet(x+dx,y+dy))result=d;
+      }
+      fogDistances[i]=Math.sqrt(result);
+    }
+    return fogDistances[i]<=radius?fogDistances[i]:Infinity;
   }
   function navigation(item){
     return (x,y,ax,ay)=>{

@@ -60,7 +60,14 @@
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  function position(actor) {
+    if(!actor.motion||actor.previousX===undefined)return actor;
+    const f=render.interpolation;
+    return {x:G.mix(actor.previousX,actor.x,f),y:G.mix(actor.previousY,actor.y,f),h:G.mix(actor.previousH,actor.h,f)};
+  }
+
   function frame(alpha) {
+    render.interpolation=G.tide.waitUntil===null?alpha:1;
     resize();
     const split = G.tide ? Math.ceil(G.tide.level) : G.data.maxHeight + 1;
     G.renderTerrain.prepare(C, split, render.dpr);
@@ -88,7 +95,7 @@
     render.entities = objects.length;
   }
 
-  const render = G.render = { frame, resize, canvas, context, ellipse, polygon, dpr: 1, entities: 0 };
+  const render = G.render = { frame, resize, canvas, context, ellipse, polygon, position, interpolation: 1, dpr: 1, entities: 0 };
 })();
 
 (() => {
@@ -100,7 +107,7 @@
     floaters.push({ text, actor, end: G.clock + duration });
     if (floaters.length > 12) floaters.shift();
   };
-  function figure(g, actor, opacity = 1, point = actor) {
+  function figure(g, actor, opacity = 1, point = G.render.position(actor)) {
     const p = C.screen(point.x, point.y, point.h);
     const scale = C.cell / 22;
     const facing = actor.facing || 1;
@@ -108,7 +115,8 @@
     g.save();
     g.globalAlpha = opacity;
     g.translate(p.x, p.y);
-    g.scale(scale, scale);
+    const sitting=actor.kind==='player'&&G.tide.waitUntil!==null;
+    g.scale(scale, scale*(sitting?.72:1));
     ellipse(g, 3, 2, 10, 4, '#19252c45');
     const fabric = actor.color || '#e8604c';
     polygon(g, fabric, [[-facing*4,-20],[-facing*18,-18+flutter],[-facing*20,-13+flutter],[-facing*6,-15]]);
@@ -163,4 +171,11 @@ G.on('drawWorld',g=>{
   const to=G.camera.screen(actor.motion.x,actor.motion.y,actor.motion.h);
   g.lineWidth=1;g.strokeStyle='#e9dfb8';g.beginPath();
   g.moveTo(from.x,from.y-12);g.lineTo(to.x,to.y);g.stroke();
+});
+
+G.on('drawFeedback',g=>{
+  if(!G.player.dead)return;
+  const shade=G.clamp(1-(G.player.dead-G.clock),0,1);
+  g.fillStyle=`rgba(15,22,39,${shade*.77})`;
+  g.fillRect(0,0,G.camera.w,G.camera.h);
 });

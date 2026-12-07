@@ -127,7 +127,7 @@
     const item=G.build.occupied(step.x,step.y);
     if(!item||item.kind!==step.targetKind)return result(DONE);
     if(item.kind==='gate'&&item.open===step.open)return result(DONE);
-    if(item.kind==='echoBell')return result(DONE);
+    if(item.kind==='echoBell'&&command)return result(DONE);
     return {candidates:[item],range:1,run:target=>G.build.use(actor,target,step.open)?OK:NO};
   }
   function attack(actor,step){
@@ -288,8 +288,8 @@
     advance(actor,job.run(job.target),step);
     actor.raised=false;
   }
-  function ring(item){
-    const participants=G.echoes.list.filter(actor=>actor.state!=='paused'&&actor.state!=='shattered'&&G.distance(item,actor)<=E.bellRange)
+  function ring(item,source){
+    const participants=G.echoes.list.filter(actor=>actor!==source&&actor.state!=='paused'&&actor.state!=='shattered'&&G.distance(item,actor)<=E.bellRange)
       .map(actor=>({actor,index:actor.steps.findIndex(mechanism)})).filter(entry=>entry.index>=0);
     if(!participants.length)return false;
     command={actors:new Set(participants.map(entry=>entry.actor)),start:G.clock,release:false,claims:new Map()};
@@ -315,8 +315,15 @@
   function update(dt){
     clock();
     for(const actor of [...G.echoes.list]){
-      if(G.tide.wet(actor.gx,actor.gy,actor.h))actor.wetFor=(actor.wetFor||0)+dt;
-      else actor.wetFor=0;
+      if(G.tide.wet(actor.gx,actor.gy,actor.h)){
+        actor.wetFor=(actor.wetFor||0)+dt;
+        actor.tidewalkDry=0;
+        if(actor.abilities.tidewalk)actor.tidewalkLeft=(actor.tidewalkLeft??D.tide.tidewalkTime)-dt;
+      }else{
+        actor.wetFor=0;
+        actor.tidewalkDry=(actor.tidewalkDry||0)+dt;
+        if(actor.tidewalkDry>=4)actor.tidewalkLeft=D.tide.tidewalkTime;
+      }
       if(actor.wetFor>=E.loseAfter&&![1,3].includes(G.story?.progress.ending)){G.echoes.remove(actor,true);continue;}
       if(actor.state==='paused'||actor.state==='lost')continue;
       if(actor.state==='shattered'){

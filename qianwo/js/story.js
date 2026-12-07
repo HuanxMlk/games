@@ -231,7 +231,7 @@
     const high=G.tide.prediction(day-1).high;
     const guarded=V.meadowRim.every(p=>T.height(p.x,p.y)>=Math.min(12,high+1));
     const p=D.places.meadow;
-    if(guarded&&G.tide.spill[T.index(p.x,p.y)]>=high){
+    if(guarded&&G.tide.spill[T.index(p.x,p.y)]>=high&&!G.tide.wet(p.x,p.y)){
       progress.meadow=true;
       for(const [dx,dy] of [[-3,-2],[2,-2],[-2,1],[2,1]]){
         const x=p.x+dx,y=p.y+dy;

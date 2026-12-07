@@ -15,9 +15,14 @@
     actor.gx = actor.x = x;
     actor.gy = actor.y = y;
     actor.h = G.path.height(x, y);
+    actor.previousX=x;actor.previousY=y;actor.previousH=actor.h;
     actor.motion = null;
     actor.route = [];
     actor.destination = null;
+    actor.moveTarget = null;
+    actor.dashSteps = [];
+    actor.zip = null;
+    actor.stagger = undefined;
     actor.lastStep = G.clock;
   }
 
@@ -74,12 +79,13 @@
       actor.motion.duration=.5;
     } else if(step.diff<=-2&&actor.abilities.glide&&boosted<2) {
       Object.assign(actor.motion,{glide:true,edgeX:x,edgeY:y,floor:step.h,duration:.30+Math.min(1,-step.diff*.075)});
-      guide(actor,{x:x-actor.gx,y:y-actor.gy});
+      if(!actor.moveTarget||actor.route.length)guide(actor,{x:x-actor.gx,y:y-actor.gy});
     }
     return true;
   }
 
   function move(actor, dt, direction) {
+    actor.previousX=actor.x;actor.previousY=actor.y;actor.previousH=actor.h;
     if (actor.dead || actor.stagger > G.clock) return;
     if (actor.zip) {
       const zip = actor.zip;
@@ -186,7 +192,7 @@
     }
     const direction = G.input.direction();
     if ((direction.x || direction.y) && (actor.action || actor.moveTarget)) cancel('manual');
-    move(actor, dt, direction);
+    if(G.tide?.waitUntil===null)move(actor, dt, direction);
     const shelter = G.distance(actor, actor.home) <= 3 || G.build?.nearHome(actor);
     const interval = shelter ? 2 : 6;
     if (actor.hp < actor.maxHp && G.clock - actor.lastDamage >= (shelter ? 0 : 5) &&
@@ -202,7 +208,11 @@
     if (actor.dead || G.paused || G.mode) return;
     const pick = G.camera.pick(sx, sy);
     if (!pick) return;
-    if(actor.motion?.glide){guide(actor,{x:pick.x-actor.x,y:pick.y-actor.y});return;}
+    if(actor.motion?.glide){
+      cancel('tap');
+      guide(actor,{x:pick.x-actor.x,y:pick.y-actor.y});
+      return;
+    }
     const useItem = pick.item && G.resources?.canInteract(pick.item);
     const current = G.camera.screen(actor.x, actor.y, actor.h);
     if (G.items && Math.hypot(sx - current.x, sy - current.y + 12) < 22) {
