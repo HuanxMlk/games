@@ -41,7 +41,7 @@ button:disabled{opacity:.54;cursor:default}
 @media(max-width:640px){.pack{grid-template-columns:minmax(0,1fr)}.pack:not(.chest) .slot-grid{max-width:340px}.recipe-list{height:auto;overflow:visible}.panel{padding:12px}}
 #overlay[data-mode="title"]{align-items:start;padding-top:43vh;background:linear-gradient(180deg,#0d13214a, #0d132117 40%, #0d1321a3)}
 #overlay[data-mode="death"]{background:#10101bd8}
-.title,.pause,.instructions,.seed,.confirm,.death{width:min(385px,92vw)}
+.title,.pause,.seed,.confirm,.death{width:min(385px,92vw)}
 .title{width:min(290px,92vw);background:#1d2433db;text-align:center;padding:12px 20px 20px}
 .title .panel-head{display:none}
 .title-install-hint{display:none}
@@ -49,8 +49,12 @@ button:disabled{opacity:.54;cursor:default}
 .title button,.menu-buttons button{display:block;width:100%;margin-top:7px}
 .title button:first-of-type{border-color:#aa7c47;background:#4f3e33;color:#ffe0a0}
 .confirm button,.death button{margin-right:8px}
-.control-list{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:9px 14px}
-.control-list dd{margin:0;color:#ffc857}
+.instructions{width:min(720px,95vw);background:#1d2433}
+.control-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:6px}
+.control-item{padding:6px;background:#151d2c;border:1px solid #3a4560;line-height:1.25}
+.control-item dt{color:#b9c4d5;font-size:13px}
+.control-item dd{margin:0;color:#ffc857;font-size:14px}
+@media(width < 520px){.control-list{grid-template-columns:minmax(0,1fr)}}
 .seed-form{display:grid;gap:10px}
 .seed-form input{width:100%;padding:9px;background:#111827;border:1px solid #61708e}
 .map{width:auto;text-align:center}

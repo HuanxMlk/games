@@ -71,7 +71,7 @@
     if(enabled){G.input.keys.clear();G.input.press.clear();}
     else G.cancelTouchGestures();
     G.resizeGame();
-    G.refreshControlMode?.();G.refreshSettingsLayout?.();
+    G.refreshControlMode?.();
     G.syncTouchUI();
   };
   document.documentElement.classList.toggle('touch-mode',G.touchMode);

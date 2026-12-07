@@ -332,18 +332,19 @@
     ['切换物品','1–9 / 鼠标滚轮'],['背包与合成','E'],['丢弃物品','Q'],['大地图','M'],['暂停','Esc']
   ];
   const touchControls=[
-    ['移动','左下摇杆，或点一下地面'],
-    ['采集 / 攻击','点一下目标；或按住右下的动作按钮（白框就是它要动的）'],
-    ['放置','选中物品后点一下地面，或点「放下」'],
-    ['打开箱子 / 工作台','点一下它'],
-    ['吃东西 / 包扎','点「吃」/「包扎」，或点自己'],
-    ['拆除自己的建筑','长按它'],
+    ['移动','左下摇杆，或点地面'],
+    ['采集 / 攻击','点目标，或按住右下动作键（白框是目标）'],
+    ['放置','选中物品后点地面，或点「放下」'],
+    ['打开箱子 / 工作台','点它'],
+    ['吃 / 包扎','点「吃」「包扎」，或点自己'],
+    ['拆除建筑','长按自己的建筑'],
     ['切换物品','点物品栏'],
+    ['切换物品栏行','在物品栏上左右滑'],
     ['丢弃物品','长按物品栏格子'],
-    ['切换物品栏行','在物品栏上左右滑动'],
-    ['连续建造','长按空地后拖出一排'],
-    ['背包 / 大地图 / 暂停','「背包」/ 点小地图 / ⏸']
+    ['连续建造','长按空地，再拖出一排'],
+    ['背包 / 地图 / 暂停','右上「背包」/ 点小地图 / ⏸']
   ];
+  const isStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
   let back=null;
   const titleMenu=()=>{
     const node=panel('title','');
@@ -358,7 +359,7 @@
     node.append(button('新世界',()=>newWorld(titleMenu)),button('存档',()=>G.openSlots(titleMenu)),button('操作说明',()=>instructions(titleMenu)));
     if(G.migrationMessage)node.append(element('p','hint',G.migrationMessage));
     if(G.storage.unavailable)node.append(element('p','hint','无法存档'));
-    if(navigator.standalone!==true&&!matchMedia('(display-mode: standalone)').matches){
+    if(!isStandalone()){
       node.append(element('p','hint title-install-hint','想全屏玩？Safari 点「分享 → 添加到主屏幕」'));
     }
   };
@@ -403,9 +404,16 @@
     const node=panel('instructions','操作说明',parent);
     for(const [rows,className] of [[controls,'keyboard-help'],[touchControls,'touch-help']]){
       const section=element('div',className),list=element('dl','control-list');
-      for(const [action,keys] of rows)list.append(element('dt','',action),element('dd','',keys));
+      for(const [action,keys] of rows){
+        const item=element('div','control-item');
+        item.append(element('dt','',action),element('dd','',keys));
+        list.append(item);
+      }
       section.append(list);
-      if(rows===touchControls)section.append(element('p','hint','iPhone 上可以用 Safari 的「分享 → 添加到主屏幕」全屏玩。没有声音时，检查 iPhone 是否开了静音模式。'));
+      if(rows===touchControls){
+        const installHint=isStandalone()?'':'iPhone 上可以用 Safari 的「分享 → 添加到主屏幕」全屏玩。';
+        section.append(element('p','hint',installHint+'没有声音时，检查 iPhone 是否开了静音模式。'));
+      }
       node.append(section);
     }
   }

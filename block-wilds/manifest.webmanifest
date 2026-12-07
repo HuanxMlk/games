@@ -1,0 +1,8 @@
+{
+  "name": "方块荒野",
+  "short_name": "方块荒野",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d1018",
+  "theme_color": "#0d1018"
+}

@@ -253,6 +253,7 @@
   G.drawHud=(ctx,dt)=>{
     const {width,height}=G.view,p=G.player;
     if(G.titleMode){
+      if(G.panels.mode!=='title')return;
       const compact=G.touchMode&&height<=500;
       const size=Math.min(88,width*.17,compact?height*.15:Infinity);
       const y=compact?G.touchLayout().safe.top+height*.13:height*.24;

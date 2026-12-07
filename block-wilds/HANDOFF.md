@@ -13,7 +13,7 @@
 
 2026-12-06 Claude 已按 V2-34 验收（`ACCEPTANCE.md` 第 11 节）：没有阻断问题，可以发布；1 条 P1、5 条 P2 写进 `CODEX-TASK-v2.1.md` 交给 Codex。Codex 修完后（提交 `06ee957`）Claude 复验 6 条全部通过（第 12 节）。第 6–28 步自然主线、真机帧率和手感还没测，等用户真机试玩。
 
-2026-12-06 用户 iPhone 主屏幕横屏反馈：画布被压扁（看起来像字体不对）、操作说明排版差、图标带着 `?debug=1`。记在 `ACCEPTANCE.md` 第 13 节，修改任务是 `CODEX-TASK-v2.2.md`，等 Codex。
+2026-12-06 用户反馈 iPhone 主屏幕横屏时画布被压扁、操作说明拥挤，旧图标带着 `?debug=1`。反馈记在 `ACCEPTANCE.md` 第 13 节，v2.2 修改与自测结果见 `V2-NOTES.md`，等待 Claude 复验。
 
 第一版及 v1.2.2 的验收记录保留在 `ACCEPTANCE.md`。
 
@@ -26,6 +26,8 @@
 | 内置浏览器测试 | `games/.claude/launch.json` 里的 `block-wilds` 配置，端口 8765，打开 `http://localhost:8765/index.html?debug=1` |
 | 调试接口 | 打开 `?debug=1` 后使用 `G.debug`。V2-32 列出区域、主线、首领、天气和暗潮入口，`G.debug.perf()` 显示性能面板 |
 | 提交规矩 | 仓库公开：**不要提交本机绝对路径、邮箱等个人信息**；git 署名用 GitHub noreply 邮箱（已在仓库本地配置）。在 Mac 上继续前先 `git pull`，因为用户可能在手机上改过 |
+
+如果之前从带 `?debug=1` 的地址添加了 iPhone 主屏幕图标，请删除旧图标，再用 Safari 从不带 `?debug=1` 的游戏网址重新添加。
 
 ## 文件
 | 文件 | 内容 |
@@ -41,7 +43,7 @@
 | `CODEX-TASK-v2.md` | 交给 Codex 的第二版推进规则 |
 | `V2-NOTES.md` | （Codex 建）第二版实现记录：每个里程碑的完成情况和自主决定 |
 | `CODEX-TASK-v2.1.md` | 交给 Codex 的第二版验收修改（新敌人前摇、雪地 HUD、首领雕像、字幕、箭头、文案；已完成并复验） |
-| `CODEX-TASK-v2.2.md` | 交给 Codex 的 iPhone 主屏幕横屏修改（画布压扁、操作说明排版、manifest 与图标；待做） |
+| `CODEX-TASK-v2.2.md` | 交给 Codex 的 iPhone 主屏幕横屏修改（画布压扁、操作说明排版、manifest 与图标；已实现，待复验） |
 | `HANDOFF.md` | 本文件 |
 
 ## 第一版有什么（摘要，细节见 DESIGN.md）

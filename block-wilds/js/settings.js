@@ -21,9 +21,12 @@
   G.difficultyRules=()=>G.DIFFICULTIES[G.difficulty]??G.DIFFICULTIES.normal;
   G.settings=Object.fromEntries(options.map(([id,,value])=>[id,value]));
   let scaleChosen=false;
-  function apply(){
+  const refreshLayout=G.refreshSettingsLayout=()=>{
     const compact=G.touchMode&&innerHeight<=500&&!scaleChosen;
     document.documentElement.style.setProperty('--ui-scale',compact ? .9 : G.settings.scale/100);
+  };
+  function apply(){
+    refreshLayout();
     G.audio.updateVolume();G.touchResized?.();
   }
   G.loadSettings=()=>{
@@ -38,8 +41,6 @@
     }catch{}
     apply();
   };
-  window.addEventListener('resize',apply);
-  G.refreshSettingsLayout=apply;
   const choose=(labelText,value,choices)=>{
     const {element}=G.menuUI,label=element('label','setting-row',labelText),select=element('select');
     for(const [key,text] of choices){const opt=element('option','',text);opt.value=key;select.append(opt);}

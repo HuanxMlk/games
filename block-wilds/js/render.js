@@ -2,14 +2,19 @@
   const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d',{alpha:false});
   const view=G.view={width:0,height:0,tile:32,x:128,y:128,left:0,top:0};
   const pixelRatio=()=>G.touchMode?Math.min(window.devicePixelRatio||1,2):window.devicePixelRatio||1;
+  const viewWidth=()=>Math.max(1,G.touchMode?canvas.clientWidth:innerWidth);
+  const viewHeight=()=>Math.max(1,G.touchMode?canvas.clientHeight:innerHeight);
   const resize=G.resizeGame=()=>{
-    view.width=Math.max(1,G.touchMode?canvas.clientWidth:innerWidth);
-    view.height=Math.max(1,G.touchMode?canvas.clientHeight:innerHeight);
+    view.width=viewWidth();
+    view.height=viewHeight();
     view.dpr=pixelRatio();
-    canvas.width=Math.round(view.width*view.dpr);canvas.height=Math.round(view.height*view.dpr);
+    const width=Math.round(view.width*view.dpr),height=Math.round(view.height*view.dpr);
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
     ctx.setTransform(canvas.width/view.width,0,0,canvas.height/view.height,0,0);
     view.zoom=G.clamp(Math.round(Math.min(view.width,view.height)/300),2,4);
     view.tile=view.zoom*16;ctx.imageSmoothingEnabled=false;
+    G.refreshSettingsLayout?.();
     G.touchResized?.();
   };
   const viewport=window.visualViewport;
@@ -19,6 +24,9 @@
   }
   resize();window.addEventListener('resize',resizeViewport);
   viewport?.addEventListener('resize',()=>{if(G.touchMode)resizeViewport();});
+  for(const event of ['orientationchange','pageshow']){
+    window.addEventListener(event,()=>requestAnimationFrame(resizeViewport));
+  }
   const sprite=(key,x,y,m=1)=>G.sprites.draw(ctx,key,x,y,view.zoom*m);
   function shadow(x,y,r){
     ctx.fillStyle='#171c2860';ctx.beginPath();ctx.ellipse(x,y,r,r*.37,0,0,Math.PI*2);ctx.fill();
@@ -266,7 +274,7 @@
   }
   G.render=dt=>{
     if(!G.world)return;
-    if(view.dpr!==pixelRatio())resize();
+    if(view.dpr!==pixelRatio()||view.width!==viewWidth()||view.height!==viewHeight())resize();
     const camera=G.endingCamera();
     view.zoom=G.clamp(Math.round(Math.min(view.width,view.height)/300),2,4)*(camera?.zoom??1);
     view.tile=view.zoom*16;

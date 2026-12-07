@@ -6,6 +6,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0d1018">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<script>
+  // WebKit 会拒绝 file:// 下的 manifest 请求。
+  if(location.protocol==='http:'||location.protocol==='https:'){
+    const manifest=document.createElement('link');
+    manifest.rel='manifest';manifest.href='manifest.webmanifest';
+    document.head.append(manifest);
+  }
+</script>
 <title>方块荒野 · Block Wilds</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <canvas id="game" aria-label="方块荒野游戏画面"></canvas>
