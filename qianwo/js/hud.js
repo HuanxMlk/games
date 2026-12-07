@@ -14,7 +14,7 @@
     previous = value;
     hearts.textContent = '♥'.repeat(Math.ceil(actor.hp)) + '♡'.repeat(actor.maxHp - Math.ceil(actor.hp));
     hearts.setAttribute('aria-label', `生命 ${actor.hp}/${actor.maxHp}`);
-    carry.textContent = `背负 ${actor.carry.length}/${actor.capacity}`;
+    carry.textContent = `背负 ${actor.carry.length}/${actor.capacity}${actor.carry.length ? " · " + actor.carry.map(G.items.name).join(" ") : ""}`;
   });
 })();
 

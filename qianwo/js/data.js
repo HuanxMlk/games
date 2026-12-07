@@ -48,3 +48,32 @@ Object.assign(G.data, {
     waitSpeed: 10, wetSpeed: .5, damageEvery: 1.5, tidewalkTime: 6, evaporation: .5
   }
 });
+
+Object.assign(G.data, {
+  items: {
+    wood: { name: '木', color: '#b98758' }, stone: { name: '石', color: '#adaaa1' },
+    soil: { name: '土', color: '#99664f' }, amber: { name: '雾珀', color: '#c9a8ff' },
+    pod: { name: '种荚', color: '#c6d480' }, key: { name: '潮钥', color: '#f7d495' }
+  },
+  storage: { pileMax: 12, yardKinds: 4, yardMax: 30, washTime: 3 },
+  resources: { treeHits: 3, rockHits: 5, deadwoodHits: 2, chopTime: .45, strikeTime: .7, podChance: .20, regrow: 2 },
+  hints: {
+    walk: '点一下地面，走过去', chop: '点树，砍它',
+    carry: '东西背在身上。点堆场的蓝图，把木头放进去',
+    full: '背不下了。点自己能放下一件，长按放下全部',
+    hold: '长按能看到更多选择',
+    dusk: '雾潮要来了。看上面的潮钟',
+    dash: '冲刺！可以躲开雾兽的扑咬'
+  }
+});
+Object.assign(G.data.text, {
+  full: '背不下了', yardFull: '堆场满了', yardEmpty: '堆场是空的',
+  home: '这里是你的家', waitHere: '现在不能等潮', noTarget: '这里没有可做的事'
+});
+
+G.data.sounds = {
+  chop: [{hz:230,to:93,duration:.11,type:'triangle'}, {hz:440,to:130,duration:.06,volume:.05}],
+  strike: [{hz:940,to:366,duration:.13,type:'triangle'}, {hz:1760,to:780,duration:.08,volume:.035}],
+  take: [{hz:330,to:540,duration:.12}],
+  drop: [{hz:155,to:104,duration:.10,type:'triangle'}]
+};

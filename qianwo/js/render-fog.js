@@ -94,7 +94,7 @@
       shade.fillStyle = `rgba(22,18,58,${alpha})`;
       shade.fillRect(0, 0, w, h);
       shade.globalCompositeOperation = 'destination-out';
-      const lights = [...(G.lights?.() || []), { ...G.data.places.camp, radius: 3 },
+      const lights = [...(G.lights?.() || []), { ...(G.home || G.data.places.camp), radius: 3, hidden: G.home && tide.wet(G.home.x, G.home.y) },
         { ...G.player, radius: 2.5 }];
       for (const light of lights) {
         if (light.hidden || !light.radius) continue;

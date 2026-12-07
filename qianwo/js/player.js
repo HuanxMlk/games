@@ -174,12 +174,12 @@
     const pick = G.camera.pick(sx, sy);
     if (!pick) return;
     cancel('tap');
-    if (pick.item && G.interact?.(pick.item, false, sx, sy)) return;
     const current = G.camera.screen(actor.x, actor.y, actor.h);
-    if (G.items && Math.hypot(sx - current.x, sy - current.y + 9) < 20) {
+    if (G.items && Math.hypot(sx - current.x, sy - current.y + 12) < 22) {
       G.items.drop(actor);
       return;
     }
+    if (pick.item && G.interact?.(pick.item, false, sx, sy)) return;
     if (!route(actor, pick, !!pick.item)) G.say?.(D.text.blocked);
   });
 })();

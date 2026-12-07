@@ -23,7 +23,7 @@
 
   function resource(g, item) {
     const point = C.screen(item.x, item.y);
-    const s = C.cell * item.scale;
+    const s = C.cell * item.scale * (item.kind === 'rock' ? .55 + .09 * item.hits : 1);
     g.save();
     g.translate(point.x + Math.sin(G.clock * 39) * (item.shake > G.clock ? 2 : 0), point.y);
     ellipse(g, s * .21, s * .12, s * .59, s * .27, '#15262848');

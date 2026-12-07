@@ -59,3 +59,15 @@ if (G.debug && G.tide) {
   const perf = G.debug.perf;
   G.debug.perf = show => ({ ...perf(show), fogMs: tide.floodMs });
 }
+
+if (G.debug && G.items) {
+  G.debug.give = (kind, n = 1) => G.items.add(G.player, Object.keys(G.data.items).find(key => G.items.name(key) === kind) || kind, n);
+  G.debug.yard = (x, y) => G.items.yard(x, y);
+  G.debug.save = slot => G.save.write(slot);
+  G.debug.load = slot => G.save.load(slot);
+  G.debug.economy = () => {
+    console.table(Object.entries(G.stats.economy).map(([day, entry]) => ({ day, ...entry.income,
+      支出: Object.values(entry.expense).reduce((a, b) => a+b, 0) })));
+    return G.stats.economy;
+  };
+}
