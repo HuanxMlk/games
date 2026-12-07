@@ -129,3 +129,37 @@ Object.assign(G.data.sounds, {
   bell: [{hz:698,duration:.75}, {hz:1410,duration:.34,volume:.035}],
   echoBell: [{hz:148,duration:1.5,type:'triangle'}, {hz:303,duration:1.1,volume:.045}]
 });
+
+G.data.echo = {
+  length:30, guardRange:3, guardIdle:2, waitMax:5, waitMaterial:4, loseAfter:1.5, remnantCost:2,
+  remnantDawns:2, sleepRetry:10, attempts:3, shatter:8, warn:.6, bellRange:20, bellWait:25, bellAction:1.5,
+  upgrades: {
+    carry:{name:'背负',prices:[3,5,8], gain:2, suffix:' 件'},
+    length:{name:'回声时长',prices:[3,5,7,9], gain:15, suffix:' 秒'},
+    speed:{name:'回声手脚',prices:[4,8], gain:25, suffix:'%'},
+    sense:{name:'潮感',prices:[6], gain:1, suffix:''},
+    health:{name:'心',prices:[4,6,8], gain:1, suffix:' 心'}
+  }
+};
+Object.assign(G.data.hints,{
+  record:'点「录」，砍一棵树，把木头送到堆场，再点「录」',
+  formed:'这是过去的你。它会一直做你刚才做的事',
+  circle:'回到起点圈附近再结束，循环会更顺',
+  emptyRecording:'回声是空手出发的。先放下背上的东西，录出来才对',
+  lostRoute:'它找不到要做的事了。点它看看路线',
+  danger:'它的路线今夜会进雾。解散它、改录，或者把那里围起来',
+  guard:'在别处站定再结束，它就会留在那里守着',
+  sentinel:'没活干的时候，它就在那儿看着',
+  wait:'长按家灯，可以等潮',
+  command:'它们会各就各位，等光环收紧时一起出手'
+});
+Object.assign(G.data.text,{
+  lockedEcho:'先立起一座回声碑', blankEcho:'这一段还没有动作', replaceEcho:'覆盖哪一个？', needRemnant:'需要 2 雾珀',
+  cycleTime:'录制中', undoEcho:'撤销', noUndo:'已撤销', learnedEcho:'你想起了', remnantFade:'一道残响随雾散去了',
+  replayClock:'钟令', echoScattered:'散作了光点', noUpgrade:'已升满', needAmber:'背上没有足够的雾珀'
+});
+Object.assign(G.data.sounds,{
+  record:[{hz:180,to:630,duration:.38,type:'triangle',volume:.065}],
+  formed:[{hz:523,duration:.35,volume:.08},{hz:784,duration:.50,delay:.13,volume:.09}],
+  lost:[{hz:1230,to:330,duration:.5,volume:.07},{hz:2093,to:480,duration:.34,volume:.04}]
+});

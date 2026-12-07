@@ -70,3 +70,22 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 #blueprint-bar button :is(strong,span,small) { display: block; }
 #blueprint-bar button strong { color: #4f7779; font-size: 1.5em; }
 #blueprint-bar button small { font-size: .76em; margin-top: 3px; }
+#record-button { position: absolute; right: var(--right); bottom: var(--bottom); width: 72px; height: 72px; font-size: 21px; font-weight: 650; background: #243d42; }
+#record-button[aria-pressed="true"] { background: conic-gradient(#e86e62 var(--recorded),#763f43 var(--recorded)); }
+#record-badge { display: block; font-size: 10px; line-height: 1; font-variant-numeric: tabular-nums; }
+#record-status { position: absolute; left: 50%; top: calc(var(--top) + 82px); transform: translateX(-50%); border-radius: 18px; padding: 4px 10px; background: #263c45; color: var(--echo); font-size: 11px; white-space: nowrap; }
+#record-status:not([hidden]) ~ #echo-live { bottom: calc(var(--bottom) + 48px); }
+#record-edge { position: absolute; inset: 0; box-shadow: inset 0 0 40px #8ae9e995; animation: pulse 1.3s ease-in-out infinite alternate; }
+#echo-live { display: flex; position: absolute; gap: 10px; align-items: center; left: 50%; bottom: var(--bottom); transform: translateX(-50%); padding: 2px 2px 2px 12px; background: #1a2c35e6; border-radius: 25px; white-space: nowrap; font-size: 12px; }
+#echo-live button { padding: 0 10px; }
+.echo-select, .upgrade-cards { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
+.echo-select { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.echo-select button, .upgrade-cards button { margin: 0; border-radius: 8px; min-width: 0; font-size: clamp(9px,1.25vw,12px); padding: 8px; }
+.echo-select button { border-color: var(--echo-color); }
+.upgrade-cards button :is(strong,span) { display: block; }
+.upgrade-cards button:disabled { opacity: .55; }
+#map-button { position: absolute; right: var(--right); top: var(--top); width: 76px; height: 76px; min-height: 44px; padding: 0; border-radius: 50%; overflow: hidden; box-shadow: 0 3px 11px #16293568; }
+#map-button canvas { width: 100%; height: 100%; }
+#map-panel { position:absolute; inset:0; display:grid; padding:0; border-radius:0;background:#182735; }
+#map-panel canvas { width:100%; height:100%; touch-action:none; }
+#map-panel button { position:absolute; top:var(--top); right:var(--right); }

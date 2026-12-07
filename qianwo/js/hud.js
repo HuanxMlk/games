@@ -77,7 +77,7 @@
     const p = tide.prediction();
     const h = G.player.h;
     const danger = G.echoes?.dangerCount || 0;
-    warning.textContent = tide.waitUntil !== null ? '等潮 ×10 · 点此停下' :
+    warning.textContent = tide.waitUntil !== null ? '等潮中… 点任意处停下' :
       `今夜 ${p.high} 层 · 你在 ${Math.round(h)} 层${danger ? ' · ' + danger + ' 个我会被带走' : ''}`;
     warning.dataset.danger = h < p.high ? 'wet' : h === p.high ? 'edge' : 'safe';
     context.clearRect(0, 0, 440, 68);

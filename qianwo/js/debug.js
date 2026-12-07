@@ -86,3 +86,33 @@ if (G.debug && G.build) {
   G.debug.learnAll = () => Object.keys(G.data.build).forEach(G.build.unlock);
   G.debug.build = (kind, x, y, extra) => G.build.install(kind,x,y,extra);
 }
+
+if (G.debug && G.echoes) {
+  G.debug.echoes = () => {
+    const result=G.echoes.list.map(({id,name,steps,state,cursor})=>({id,name,steps,state,cursor}));
+    console.info(result);
+    return result;
+  };
+  G.debug.drown = id => {
+    const actor=G.echoes.list.find(e=>e.id===id);
+    if(!actor)return false;
+    let target;
+    let distance=Infinity;
+    for(let i=0;i<G.terrain.count;i++){
+      const p=G.terrain.cell(i);
+      if(!G.tide.wet(p.x,p.y))continue;
+      const d=G.distance(p,actor);
+      if(d<distance){distance=d;target=p;}
+    }
+    if(!target)return false;
+    G.actor.teleport(actor,target.x,target.y);
+    actor.wetFor=G.data.echo.loseAfter;
+    return true;
+  };
+  G.debug.reveal = () => G.map.revealAll();
+  G.debug.ability = name => {
+    if(!['glide','grapple','tidewalk'].includes(name))return false;
+    G.player.abilities[name]=true;
+    return true;
+  };
+}

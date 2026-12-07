@@ -193,7 +193,7 @@
   function step(dt) {
     const old = tide.t;
     const oldDay = tide.day;
-    const speed = tide.waitUntil === null ? tide.speed : D.waitSpeed;
+    const speed = tide.waitUntil === null ? tide.speed : 1;
     tide.t += dt * speed * (tide.freezeTime ? 0 : 1);
     if (tide.waitUntil !== null && tide.day * D.length + tide.t >= tide.waitUntil - 1e-7) {
       tide.t = tide.waitUntil - tide.day * D.length;
