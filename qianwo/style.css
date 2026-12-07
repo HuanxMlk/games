@@ -58,3 +58,8 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 .panel button { margin: 4px; padding: 5px 16px; }
 .panel h2 { margin: 0 0 12px; font-size: 21px; font-weight: 650; }
 #hint { position: absolute; transform: translate(-50%, -100%); max-width: min(82vw, 580px); padding: 7px 14px; color: var(--ink); background: #f6f0dc; box-shadow: 0 3px 8px #1a2c3556; border-radius: 8px; font-size: 13px; text-align: center; }
+#terraform-button { position: absolute; right: calc(var(--right) + 76px); bottom: calc(var(--bottom) + 26px); width: 54px; height: 54px; font-weight: 650; background: #1a2c35ed; }
+#terraform-button[aria-pressed="true"], #terrain-tools [aria-pressed="true"] { color: #26343a; background: #f3ebd7; }
+#terrain-tools { display: flex; position: absolute; right: calc(var(--right) + 141px); bottom: calc(var(--bottom) + 31px); gap: 3px; }
+#terrain-tools button { width: 44px; }
+#terrain-status { position: absolute; left: 50%; top: calc(var(--top) + 86px); transform: translateX(-50%); border-radius: 19px; padding: 3px 10px; background: #1a2c35dd; font-size: 11px; white-space: nowrap; }

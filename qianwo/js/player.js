@@ -173,13 +173,15 @@
     if (actor.dead || G.paused || G.mode) return;
     const pick = G.camera.pick(sx, sy);
     if (!pick) return;
-    cancel('tap');
+    const useItem = pick.item && G.resources?.canInteract(pick.item);
     const current = G.camera.screen(actor.x, actor.y, actor.h);
     if (G.items && Math.hypot(sx - current.x, sy - current.y + 12) < 22) {
+      cancel('interact');
       G.items.drop(actor);
       return;
     }
-    if (pick.item && G.interact?.(pick.item, false, sx, sy)) return;
+    cancel(useItem ? 'interact' : 'tap');
+    if (useItem && G.interact(pick.item, false, sx, sy)) return;
     if (!route(actor, pick, !!pick.item)) G.say?.(D.text.blocked);
   });
 })();

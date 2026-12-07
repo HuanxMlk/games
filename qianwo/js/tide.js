@@ -185,7 +185,7 @@
     G.emit('waitEnded', reason);
   }
   function wait(until) {
-    if (G.echoes?.recording || G.boss?.active) return false;
+    if (G.echoes?.recording || G.boss?.active || G.terraform?.queue.length) return false;
     tide.waitUntil = tide.day * D.length + until + (until <= tide.t ? D.length : 0);
     G.emit('waitStarted');
     return true;

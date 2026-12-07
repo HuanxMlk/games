@@ -123,7 +123,7 @@
     });
   });
 
-  G.resources = { work, duration, material, refresh, approach, updateAction, on, homeOptions };
+  G.resources = { work, duration, material, refresh, approach, updateAction, on, canInteract: item => handlers.has(item.kind), homeOptions };
   G.interact = interact;
   G.on('playerStep', updateAction);
   G.on('long', (x, y) => {

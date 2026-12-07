@@ -71,3 +71,13 @@ if (G.debug && G.items) {
     return G.stats.economy;
   };
 }
+
+if (G.debug && G.preview) {
+  G.debug.preview = () => {
+    const {count, leaks} = G.preview.calculate();
+    const result = { count, leaks: leaks.map(({x,y})=>({x,y})), danger: G.echoes?.dangerCount || 0 };
+    console.info(result);
+    return result;
+  };
+  G.debug.gnaw = (x,y,seconds) => G.terraform.gnaw(x,y,seconds);
+}

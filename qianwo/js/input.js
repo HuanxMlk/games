@@ -74,7 +74,10 @@
     const dy = event.clientY - p.sy;
     if (p.stroke) G.emit('strokeEnd');
     else if (elapsed < D.swipeMs && Math.hypot(dx, dy) > D.swipeDistance && !G.mode) G.actor.dash(G.player, dx, dy);
-    else if (elapsed <= D.tapMs && p.distance < D.tapRadius) G.emit('tap', event.clientX, event.clientY);
+    else if (elapsed <= D.tapMs && p.distance < D.tapRadius) {
+      if (G.tide?.waitUntil !== null) G.tide.stopWait();
+      else G.emit('tap', event.clientX, event.clientY);
+    }
   }
   canvas.addEventListener('pointerup', event => release(event, false));
   canvas.addEventListener('pointercancel', event => release(event, true));

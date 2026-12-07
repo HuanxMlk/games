@@ -77,3 +77,29 @@ G.data.sounds = {
   take: [{hz:330,to:540,duration:.12}],
   drop: [{hz:155,to:104,duration:.10,type:'triangle'}]
 };
+
+G.data.terraform = {
+  maxQueue: 32, gnaw: 6, fortifiedGnaw: 24, animation: .2,
+  actions: {
+    raise: { name: '抬', time: .5, cost: 'soil', label: '需要土', marker: '↑' },
+    dig: { name: '挖', label: '得到土或石', marker: '↓' },
+    fort: { name: '固', time: .8, cost: 'stone', label: '需要石', marker: '◇' }
+  },
+  digging: [{time:.4, item:'soil'}, {time:.6, item:'soil'}, {time:1.8, item:'stone'}]
+};
+Object.assign(G.data.text, {
+  needSoil: '没有土了', needStone: '需要 1 块石', noDig: '这里不能挖',
+  noRaise: '这里不能抬', noFort: '这里只能加固土和沙', fortDone: '这里已经加固',
+  queueFull: '施工队列已满', cancelled: '施工已取消', leak: '堤出现缺口'
+});
+Object.assign(G.data.hints, {
+  terraform: '拖过一排格子，把它们抬高。抬一格要 1 土，挖一格得 1 土',
+  leak: '红箭头是今夜会漏的地方。把它抬高',
+  pools: '被困住的雾会慢慢蒸发，留下雾珀'
+});
+Object.assign(G.data.sounds, {
+  raise: [{hz:166,to:66,duration:.10,type:'triangle'}, {hz:540,to:265,duration:.056,volume:.05}],
+  dig: [{hz:115,to:50,duration:.14,type:'triangle'}],
+  fort: [{hz:310,to:122,duration:.19,type:'triangle'}],
+  sealed: [{hz:587,duration:.15}, {hz:784,duration:.2,delay:.085}]
+});
