@@ -45,12 +45,37 @@
     return true;
   }
 
+  function guide(actor, direction) {
+    const m=actor.motion;
+    if(!m?.glide)return false;
+    const dx=Math.sign(direction.x),dy=Math.sign(direction.y);
+    const length=Math.floor(-m.diff*1.5);
+    let x=m.edgeX,y=m.edgeY;
+    for(let i=1;i<=length;i++){
+      const tx=m.edgeX+dx*i,ty=m.edgeY+dy*i;
+      if(!T.inside(tx,ty)||G.path.height(tx,ty)>m.floor+1||G.story?.blocked(tx,ty,actor.gx,actor.gy))break;
+      x=tx;y=ty;
+    }
+    m.x=x;m.y=y;m.h=G.path.height(x,y);
+    if(m.age>0){
+      m.fromX=actor.x;m.fromY=actor.y;m.fromH=actor.h;
+      m.duration=Math.max(.15,m.duration-m.age);m.age=0;
+    }
+    return true;
+  }
   function startStep(actor, x, y, boosted = 1) {
     const step = G.path.edge(actor.gx, actor.gy, x, y, actor);
-    if (!step) return false;
+    if (!step || step.grapple&&actor.grappleReady>G.clock) return false;
     actor.facing = Math.sign(x - actor.gx) || actor.facing;
     actor.motion = { ...step, fromX: actor.x, fromY: actor.y, fromH: actor.h, age: 0,
       duration: step.duration * P.speed / (actor.speed * boosted) };
+    if(step.grapple){
+      actor.grappleReady=G.clock+1.5;
+      actor.motion.duration=.5;
+    } else if(step.diff<=-2&&actor.abilities.glide&&boosted<2) {
+      Object.assign(actor.motion,{glide:true,edgeX:x,edgeY:y,floor:step.h,duration:.30+Math.min(1,-step.diff*.075)});
+      guide(actor,{x:x-actor.gx,y:y-actor.gy});
+    }
     return true;
   }
 
@@ -79,19 +104,12 @@
       actor.motion = null;
       actor.lastStep = G.clock;
       if (m.diff <= -2 && !(actor.dashUntil > G.clock)) {
-        if (actor.abilities.glide) {
-          const dx = Math.sign(m.x - m.fromX);
-          const dy = Math.sign(m.y - m.fromY);
-          const steps = [];
-          for (let i = 1; i <= Math.floor(-m.diff * 1.5); i++) {
-            const x = m.x + dx * i;
-            const y = m.y + dy * i;
-            if (!T.inside(x, y) || G.path.height(x, y) > m.h) break;
-            steps.push({ x, y });
-          }
-          actor.route.unshift(...steps);
-        } else if (m.diff <= -3 && actor.kind === 'player') inflict(actor, m.diff <= -5 ? 2 : 1);
+        if (!actor.abilities.glide && m.diff <= -3 && actor.kind === 'player') inflict(actor, m.diff <= -5 ? 2 : 1);
         actor.stagger = G.clock + .15;
+      }
+      if(m.glide&&actor.moveTarget&&actor.route.length){
+        const {target,near,options}=actor.moveTarget;
+        route(actor,target,near,options);
       }
       G.emit('arrive', actor, m);
       if (!actor.route.length) actor.destination = null;
@@ -115,6 +133,7 @@
     } else if (actor.route.length) {
       const point = actor.route.shift();
       if (!startStep(actor, point.x, point.y)) {
+        if(actor.grappleReady>G.clock&&G.path.grapple(actor.gx,actor.gy,point.x,point.y,actor)){actor.route.unshift(point);return;}
         actor.route.length = 0;
         const target = actor.moveTarget;
         if (!target || !route(actor, target.target, target.near, target.options)) actor.destination = null;
@@ -147,7 +166,7 @@
     return true;
   }
 
-  G.actor = { create, teleport, route, move, startStep, inflict, dash };
+  G.actor = { create, teleport, route, move, startStep, inflict, dash, guide };
   G.cancelMove = cancel;
   G.on('world', () => {
     const {x, y} = D.places.camp;
@@ -183,6 +202,7 @@
     if (actor.dead || G.paused || G.mode) return;
     const pick = G.camera.pick(sx, sy);
     if (!pick) return;
+    if(actor.motion?.glide){guide(actor,{x:pick.x-actor.x,y:pick.y-actor.y});return;}
     const useItem = pick.item && G.resources?.canInteract(pick.item);
     const current = G.camera.screen(actor.x, actor.y, actor.h);
     if (G.items && Math.hypot(sx - current.x, sy - current.y + 12) < 22) {

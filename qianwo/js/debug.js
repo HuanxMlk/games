@@ -118,3 +118,11 @@ if (G.debug && G.echoes) {
 }
 
 if (G.debug && G.beasts) G.debug.spawn = (kind,x,y,extra) => G.beasts.spawn(kind, x ?? G.player.gx+5, y ?? G.player.gy, extra);
+
+if (G.debug && G.story) {
+  G.debug.keys = n => {G.keys=G.clamp(Math.floor(n),0,3);};
+  G.debug.story = step => G.story.jump(step);
+  G.debug.boss = () => {G.story.progress.abyssOpen=true;G.debug.tpTo('heart');return G.boss.start(true);};
+  G.debug.memories = n => G.exploration.grant(n);
+  G.debug.world = seed => G.worldgen.generate(seed);
+}

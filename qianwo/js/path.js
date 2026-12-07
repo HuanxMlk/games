@@ -6,15 +6,28 @@
   const debugLadders = new Map();
   const height = (x, y) => G.build?.deck(x, y) ?? T.height(x, y);
   function direct(ax, ay, x, y, actor) {
-    if (!T.inside(x, y) || G.story?.blocked(x, y, ax, ay)) return false;
+    if (!T.inside(x, y) || (!actor?.ignoreStory && G.story?.blocked(x, y, ax, ay))) return false;
     const diff = height(x, y) - height(ax, ay);
     if (actor?.nav && !actor.nav(x, y, ax, ay, diff)) return false;
     if (diff <= (actor?.hop ?? 1)) return true;
     const ladder = G.build?.ladder(ax, ay, x, y) || debugLadders.get(T.index(ax, ay)) === T.index(x, y);
-    return (ladder && diff <= D.player.maxClimb) || (!!actor?.abilities?.grapple && diff <= 6);
+    return ladder && diff <= D.player.maxClimb;
+  }
+  function grapple(ax,ay,x,y,actor) {
+    if (!actor?.abilities?.grapple || !T.inside(x,y) || G.story?.blocked(x,y,ax,ay)) return null;
+    const len = Math.hypot(x-ax,y-ay);
+    const heightTarget = height(x,y);
+    const diff = heightTarget-height(ax,ay);
+    if (!len || len>6 || diff<2 || diff>6) return null;
+    const count=Math.ceil(len*1.5);
+    for(let i=1;i<count;i++){
+      const a=Math.round(G.mix(ax,x,i/count)),b=Math.round(G.mix(ay,y,i/count));
+      if((a!==x||b!==y)&&height(a,b)>=heightTarget)return null;
+    }
+    return {x,y,h:heightTarget,diff,duration:.5,cost:len+2,grapple:true};
   }
   function edge(ax, ay, x, y, actor) {
-    if (!direct(ax, ay, x, y, actor)) return null;
+    if (Math.abs(x-ax)>1||Math.abs(y-ay)>1||!direct(ax,ay,x,y,actor)) return grapple(ax,ay,x,y,actor);
     const dx = x - ax;
     const dy = y - ay;
     if (dx && dy && (!direct(ax, ay, x, ay, actor) || !direct(ax, ay, ax, y, actor) ||
@@ -78,9 +91,14 @@
         for (let i = node.i; i !== first; i = parents[i]) route.push(T.cell(i));
         return route.reverse();
       }
-      for (const [dx, dy] of directions) {
-        const x = node.x + dx;
-        const y = node.y + dy;
+      const neighbors=directions.map(([dx,dy])=>({x:node.x+dx,y:node.y+dy}));
+      if(actor.abilities?.grapple&&height(node.x,node.y)<height(goal.x,goal.y)-1){
+        if(estimate(node.x,node.y)<7)neighbors.push(goal);
+        for(const [dx,dy] of directions){
+          if(Math.abs(dx)+Math.abs(dy)===1)neighbors.push({x:node.x+dx*3,y:node.y+dy*3});
+        }
+      }
+      for (const {x,y} of neighbors) {
         if (options.radius && Math.hypot(x-start.x,y-start.y)>options.radius) continue;
         const step = edge(node.x, node.y, x, y, actor);
         if (!step || (options.dry && G.tide?.wet(x, y, step.h)) ||
@@ -95,6 +113,6 @@
     }
     return null;
   };
-  G.path = { edge, height, find: routeFrom, directions, debugLadders };
+  G.path = { edge, height, find: routeFrom, grapple, directions, debugLadders };
   G.on('world', () => debugLadders.clear());
 })();

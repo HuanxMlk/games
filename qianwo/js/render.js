@@ -155,3 +155,12 @@
     }
   });
 })();
+
+G.on('drawWorld',g=>{
+  const actor=G.player;
+  if(!actor.motion?.grapple)return;
+  const from=G.camera.screen(actor.x,actor.y,actor.h);
+  const to=G.camera.screen(actor.motion.x,actor.motion.y,actor.motion.h);
+  g.lineWidth=1;g.strokeStyle='#e9dfb8';g.beginPath();
+  g.moveTo(from.x,from.y-12);g.lineTo(to.x,to.y);g.stroke();
+});

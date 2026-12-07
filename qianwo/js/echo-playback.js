@@ -96,6 +96,10 @@
   }
   function put(actor,step) {
     if(!G.items.count(actor,step.material))return result(DONE);
+    if(step.targetKind==='altar'){
+      const altar=G.story?.props.find(item=>item.kind==='altar');
+      return altar?{candidates:[altar],range:1,run:item=>G.story.deliver(actor,item)?OK:NO}:result(NO);
+    }
     const target=G.build.occupied(step.x,step.y);
     let options=[];
     if(target?.kind==='yard'&&step.targetKind==='yard'||target?.kind==='blueprint'&&step.targetKind==='blueprint')options=[target];
@@ -313,7 +317,7 @@
     for(const actor of [...G.echoes.list]){
       if(G.tide.wet(actor.gx,actor.gy,actor.h))actor.wetFor=(actor.wetFor||0)+dt;
       else actor.wetFor=0;
-      if(actor.wetFor>=E.loseAfter){G.echoes.remove(actor,true);continue;}
+      if(actor.wetFor>=E.loseAfter&&![1,3].includes(G.story?.progress.ending)){G.echoes.remove(actor,true);continue;}
       if(actor.state==='paused'||actor.state==='lost')continue;
       if(actor.state==='shattered'){
         if(G.clock>=actor.retryAt)restart(actor);

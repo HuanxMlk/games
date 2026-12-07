@@ -21,12 +21,19 @@
   const reward = [];
   const surgeCells = new Map();
   let surges = [];
+  const zone = new Map();
+  let zoneLevel;
+  const cellLevel = (i,level) => (zone.has(i) ? zoneLevel : level) + (surgeCells.get(i) || 0);
 
   function prediction(day = tide.day, diff = tide.diff) {
     const phase = (day + 1) % 8;
     const difficulty = D.difficulties[diff] || D.difficulties.high;
     const base = Math.min(difficulty.cap, difficulty.base + Math.floor((day - 1) / difficulty.every));
     const extra = day <= 8 ? Math.floor(D.extra[phase] / 2) : D.extra[phase];
+    const ending = G.story?.progress?.ending;
+    if(ending===1)return {day,phase,low:D.lows[phase],high:2};
+    if(ending===2)return {day,phase,low:-4,high:0};
+    if(ending===3)return {day,phase,low:D.lows[phase],high:Math.min(3,base+extra)};
     return { day, phase, low: D.lows[phase], high: base + extra };
   }
   function smooth(a, b, f) { return G.mix(a, b, (1 - Math.cos(Math.PI * f)) / 2); }
@@ -115,7 +122,7 @@
     connected.fill(0);
     let tail=0;
     const push=i=>{
-      if(connected[i]||waterHeight(i)>=level+(surgeCells.get(i)||0))return;
+      if(connected[i]||waterHeight(i)>=cellLevel(i,level))return;
       connected[i]=1;work[tail++]=i;
     };
     for(let i=0;i<T.count;i++){
@@ -140,6 +147,17 @@
     surges.push({x:point.x,y:point.y,radius,amount,until:G.clock+duration});
     updateSurges();recalculate(true);
   }
+  function setZone(level,covers) {
+    if(level===null){zone.clear();zoneLevel=undefined;}
+    else {
+      zoneLevel=level;
+      if(covers){
+        zone.clear();
+        for(let i=0;i<T.count;i++){const p=T.cell(i);if(covers(p.x,p.y))zone.set(i,1);}
+      }
+    }
+    recalculate(true);
+  }
   function recalculate(force = false) {
     const start = performance.now();
     ensureSpill();
@@ -152,15 +170,16 @@
     retry = false;
     lastQuarter = key;
     let hasPool = false;
-    if (surgeCells.size) floodSurge(level);
+    const localized = surgeCells.size || zone.size;
+    if (localized) floodSurge(level);
     for (let i = 0; i < T.count; i++) {
       const former = surface[i];
-      const cellLevel = level + (surgeCells.get(i) || 0);
-      const ocean = surgeCells.size ? !!connected[i] : spill[i] < cellLevel;
+      const local = cellLevel(i,level);
+      const ocean = localized ? !!connected[i] : spill[i] < local;
       connected[i] = Number(ocean);
       if (ocean) {
         pools[i] = -Infinity;
-        surface[i] = cellLevel;
+        surface[i] = local;
       } else {
         const retained = Math.min(former, spill[i]);
         pools[i] = surface[i] = retained > T.h[i] ? retained : -Infinity;
@@ -205,7 +224,7 @@
   function levelAt(x, y) {
     if (!T.inside(x, y)) return -Infinity;
     const i = T.index(x, y);
-    if (connected[i]) return tide.level + (surgeCells.get(i) || 0);
+    if (connected[i]) return cellLevel(i,tide.level);
     return pools[i];
   }
   function wet(x, y, height = T.height(x, y)) { return height < levelAt(x, y); }
@@ -255,9 +274,9 @@
   const tide = G.tide = {
     day: 1, t: 0, diff: 'high', lock: null, level: -1, speed: 1, waitUntil: null, revision: 0, floodVersion: 0, floodMs: 0,
     at, prediction, connected, pools, spill, ensureSpill, recalculate, evaporate, restore,
-    wet, levelAt, gates, setGate, deleteGate, openGate, wait, stopWait, reward, surgeCells, surge,
+    wet, levelAt, gates, setGate, deleteGate, openGate, wait, stopWait, reward, surgeCells, surge, setZone, cellLevel,
     get groups() { return poolGroups; },
-    movement(actor) { return actor.wetFor > (actor.abilities?.tidewalk ? D.tidewalkTime : 0) ? D.wetSpeed : 1; },
+    movement(actor) { return actor.wetFor>0 && !(actor.abilities?.tidewalk && actor.tidewalkLeft>0) ? D.wetSpeed : 1; },
     get darkness() {
       if (this.t <= D.riseAt) return 0;
       if (this.t < D.highAt) return smooth(0, .62, (this.t - D.riseAt) / (D.highAt - D.riseAt));
@@ -269,6 +288,8 @@
     gates.clear();
     surgeCells.clear();
     surges=[];
+    zone.clear();
+    zoneLevel=undefined;
     gateRevision++;
     reward.length = 0;
     tide.day = 1;
@@ -285,11 +306,16 @@
     if (!wet(actor.gx, actor.gy, actor.h)) {
       actor.wetFor = 0;
       actor.fogDamage = 0;
+      actor.tidewalkDry=(actor.tidewalkDry||0)+dt;
+      if(actor.tidewalkDry>=4)actor.tidewalkLeft=D.tidewalkTime;
       return;
     }
     stopWait('雾到了脚边');
     actor.wetFor = (actor.wetFor || 0) + dt;
-    if (actor.abilities.tidewalk && actor.wetFor <= D.tidewalkTime) return;
+    actor.tidewalkDry=0;
+    if (actor.abilities.tidewalk && (actor.tidewalkLeft??D.tidewalkTime)>0){
+      actor.tidewalkLeft=(actor.tidewalkLeft??D.tidewalkTime)-dt;return;
+    }
     actor.fogDamage = (actor.fogDamage || 0) + dt;
     if (actor.fogDamage + 1e-7 >= D.damageEvery) {
       actor.fogDamage -= D.damageEvery;

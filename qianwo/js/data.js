@@ -183,3 +183,102 @@ Object.assign(G.data.sounds,{
   wave:[{hz:106,to:57,duration:.8,type:'triangle',volume:.10}],
   crystal:[{hz:740,duration:.36},{hz:1108,duration:.40,delay:.065},{hz:1320,duration:.31,delay:.12}]
 });
+
+Object.assign(G.data.places,{
+  southEntry:{x:102,y:133,name:'南礁入口'},
+  westEntry:{x:24,y:80,name:'西崖入口'},
+  northEntry:{x:81,y:16,name:'沉城入口'},
+  abyssGate:{x:65,y:88,name:'渊门'},
+  heart:{x:52,y:95,name:'潮心'},
+  meadow:{x:112,y:120,name:'低草甸'},
+  shelf:{x:142,y:106,name:'东部大陆架'}
+});
+G.data.world = {
+  gates: {
+    south:{x:102,y:139}, north:{x:81,y:17,sill:-7}, abyss:{x:65,y:88}
+  },
+  plates:[{x:98,y:136},{x:106,y:136}],
+  bells:[{x:75,y:22},{x:85,y:22},{x:80,y:27}],
+  heartPillars:[{x:48,y:94},{x:55,y:92},{x:56,y:97}],
+  rewards:{south:{x:102,y:143,ability:'glide'},west:{x:25,y:87,ability:'grapple'},north:{x:81,y:25,ability:'tidewalk'}},
+  altar:{x:26,y:84},
+  meadowRim:Array.from({length:10},(_,i)=>({x:107+i,y:123})),
+  wrecks:[
+    {x:125,y:115,h:-3,amount:3},{x:111,y:134,h:-4,amount:4},{x:34,y:109,h:-5,amount:5}
+  ],
+  driftingWrecks:[
+    {x:141,y:120},{x:128,y:139},{x:22,y:100},{x:21,y:54},{x:105,y:18},{x:145,y:66}
+  ],
+  ancient:[
+    {id:'A',kind:'ladder',x:111,y:105,h:4,seconds:17},
+    {id:'B',kind:'bridge',x:131,y:108,h:-2,seconds:19},
+    {id:'C',kind:'tidebell',x:100,y:118,h:2,seconds:15},
+    {id:'D',kind:'gate',x:105,y:132,h:-3,seconds:18},
+    {id:'E',kind:'nursery',x:90,y:72,h:7,seconds:17},
+    {id:'F',kind:'mill',x:24,y:86,h:-4,seconds:21},
+    {id:'G',kind:'zip',x:82,y:54,h:12,seconds:19},
+    {id:'H',kind:'tower',x:84,y:25,h:-7,seconds:23}
+  ],
+  memories:[
+    {x:112,y:120,h:0,line:'第一盏灯是用来等别人回家的。'},
+    {x:112,y:110,line:'别怕被忘记。'},
+    {x:83,y:54,h:11,line:'山顶的风，比人的名字活得更久。'},
+    {x:132,y:108,h:-2,line:'潮退后，我捡回一把陌生的钥匙。'},
+    {x:142,y:106,h:-7,line:'那天的浪，把我们的脚印带走了。'},
+    {x:104,y:144,h:-4,line:'我留一个自己，替你把门开着。'},
+    {x:35,y:79,h:2,line:'我在崖下听见，自己的脚步从上面经过。'},
+    {x:101,y:111,line:'夜里走过这儿，脚步要轻。'},
+    {x:88,y:111,h:0,line:'我把那夜剩下的雾关在石墙里。'},
+    {x:76,y:25,h:-7,line:'三口钟响过以后，岛上只剩我。'},
+    {x:128,y:92,h:6,line:'若还有人记得，替我念完这些话。'},
+    {x:52,y:98,h:-6,line:'我抓得太紧，连天亮都没松手。'}
+  ]
+};
+G.data.story = [
+  ['砍些木头','找营地边的两棵树。'],
+  ['建好堆场','把木头送到家灯旁的蓝图。'],
+  ['天黑了，待在家灯旁','先在这盏灯旁等到天亮。'],
+  ['收集黎明的雾珀','看营地两侧有没有紫色的结晶。'],
+  ['建回声碑','家灯记得造碑的做法。'],
+  ['录下你自己','让第一个回声砍树，再把木送到堆场。'],
+  ['把低草甸围起来','看看南边的低地今夜会不会进雾。'],
+  ['跟着古代回声学','站在金色的人影身旁看完。'],
+  ['大退潮要来了','第六天之后去南礁。'],
+  ['南礁遗迹','退潮时去找两块石板。'],
+  ['西崖遗迹','崖下的古坛等着四块石头。'],
+  ['北沉城','朔日来到时，先试试城门。'],
+  ['渊口','把三把钥匙带到渊门。'],
+  ['潮心之影','它还在潮心等候。'],
+  ['选择','听一听它要说的话。']
+];
+Object.assign(G.data.hints,{
+  ancient:'站在旁边看它做完一遍，就能学会',
+  newMoon:'明天是朔日，潮会退得很远',
+  campWarning:'明晚的潮会漫过营地。往高处去，或者把营地围起来'
+});
+Object.assign(G.data.text,{
+  learned:'你记住了它的做法：', waitSouth:'潮还没有退到南礁下面', waitNorth:'朔日退潮时才能开启城门',
+  needKeys:'渊门还缺潮钥', waitAbyss:'朔日退潮时再下去', westEcho:'最后一块石，等另一个自己送来',
+  pressureOpen:'石门开了', rewards:'你找到了一把潮钥', stoneOff:'刻石还埋在潮下',
+  westSeal:'古坛的封石还没有放齐', northSeal:'三口古钟还没有一起响', secondDay:'家灯记住了回声碑',
+  abyssFail:'潮心沉了下去。下一个朔日再来。'
+});
+
+G.data.tide.difficulties.thousand={name:'千潮',base:3,every:1,cap:7,beasts:2};
+G.data.boss={
+  phases:['记得你','三颗心','放不下'],
+  armHits:6, strikeEvery:4.1, armWindow:1.5,
+  comboWindow:1.5, shields:3, forgetEvery:6, forgetWindup:1.2,
+  summonEvery:8, bodyWindow:3, bodyHealth:12, riseEvery:20,
+  routes:[
+    [[-4,-1],[-3,1],[-1,2],[2,2],[4,1]],
+    [[4,-2],[2,-1],[0,-1],[-2,1],[-4,1]],
+    [[-3,2],[-2,0],[0,-2],[2,-1],[3,1]]
+  ]
+};
+G.data.ending={
+  words:'我只是不想被忘记。',
+  labels:['留守','放手','记住他'],
+  stamps:['◈','✶','♟'],
+  epilogues:['灯火还在。','我的名字留在天上。','我们一起走回家。']
+};

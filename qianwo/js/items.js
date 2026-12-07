@@ -21,7 +21,7 @@
     for (let radius = 0; radius < T.size; radius++) {
       for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius || !T.inside(x+dx, y+dy)) continue;
-        let spot = G.piles.find(p => p.x === x + dx && p.y === y + dy && p.material === kind && p.source === extra.source);
+        let spot = G.piles.find(p => p.x === x + dx && p.y === y + dy && p.material === kind && p.source === extra.source && p.driftDay === extra.driftDay);
         if (!spot) {
           spot = G.entity('pile', x + dx, y + dy, { material: kind, count: 0, ...extra });
           G.piles.push(spot);
@@ -218,7 +218,7 @@
     entry[source] = (entry[source] || 0) + amount;
   });
   G.on('drawCarry', (g, actor) => {
-    for (let i = 0; i < actor.carry.length; i++) {
+    for (let i = 0; i < (actor.carry?.length || 0); i++) {
       glyph(g, actor.carry[i], -actor.facing * (7 + Math.sin(G.clock*8+i*.5)*Math.min(i*.32,2)), -5 - i * 2.7, 9);
     }
   });

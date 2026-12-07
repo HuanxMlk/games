@@ -14,7 +14,7 @@
   let routeUntil=0;
   function cell(actor) { return {x:actor.gx,y:actor.gy}; }
   function ordinal(n) { return ['','一','二','三','四','五','六','七','八','九','十','十一','十二'][n] || String(n); }
-  function maxRecord() { return E.length + (upgrades.length || 0)*E.upgrades.length.gain; }
+  function maxRecord() { if(G.boss?.recording) return 20; return E.length + (upgrades.length || 0)*E.upgrades.length.gain; }
   function strength() {return 1+(upgrades.speed||0)*.25;}
   function rename(day) {
     const n=ordinals[day]=(ordinals[day]||0)+1;
@@ -25,7 +25,7 @@
     const point=spec.startCell;
     const actor=G.actor.create('echo',point.x,point.y,{
       name:spec.name, day:spec.day, steps:spec.steps, startCell:point,
-      endCell:spec.endCell||point, guard:!!spec.guard, abilities:{...spec.abilities},
+      endCell:spec.endCell||point, guard:!!spec.guard, temporary:!!spec.temporary, abilities:{...spec.abilities},
       capacity:spec.carryCap, color:`hsl(${175+(spec.day%8)*9} 70% 70%)`,
       cloak:'#a6d8d2', cloakShadow:'#84b3bd', skin:'#d9ede2', formedAt:G.clock, trail:[], state:'work'
     });
@@ -36,11 +36,11 @@
     return actor;
   }
 
-  function selectReplacement(then) {
+  function selectReplacement(then, choices=list) {
     const panel=G.ui.card(D.text.replaceEcho);
     const grid=document.createElement('div');
     grid.className='echo-select';
-    for(const echo of list){
+    for(const echo of choices){
       const button=G.ui.button(echo.name,()=>{
         G.ui.closePanel();
         if(then(echo)!==false)G.emit('echoChanged');
@@ -56,7 +56,7 @@
     G.buildUI.close();
     const p=G.player;
     recording={start:G.clock, mark:G.clock, startCell:cell(p), prev:cell(p), prevH:p.h, steps:[],
-      cap:p.capacity, abilities:{...p.abilities}, max:maxRecord()};
+      cap:p.capacity, abilities:{...p.abilities}, max:maxRecord(), temporary:!!G.boss?.recording};
     if (p.carry.length) G.hints.show('emptyRecording',p);
     G.audio.effect('record');
     G.emit('recordStarted');
@@ -105,8 +105,9 @@
     const guard=G.distance(end,r.startCell)>E.guardRange&&G.clock-G.player.lastStep>=E.guardIdle;
     const day=G.tide.day;
     const actor=assemble({day,name:rename(day),startCell:r.startCell,endCell:end,steps:r.steps,
-      guard,abilities:r.abilities,carryCap:r.cap});
+      guard,temporary:r.temporary,abilities:r.abilities,carryCap:r.cap});
     undo={id:actor.id,until:G.clock+3};
+    G.stats.echoTotal=(G.stats.echoTotal||0)+1;
     G.audio.effect('formed');
     navigator.vibrate?.([15,40,15]);
     G.hints.show('formed',actor);
@@ -117,6 +118,12 @@
   function toggle() {
     if (G.paused) return;
     if (recording) { finish();return; }
+    if(G.boss?.recording){
+      const temporary=list.filter(actor=>actor.temporary);
+      if(temporary.length>=2)selectReplacement(actor=>{remove(actor);begin();},temporary);
+      else begin();
+      return;
+    }
     if (!G.build.capacity) { G.say(D.text.lockedEcho);return; }
     if (list.length>=G.build.capacity) {
       selectReplacement(actor=>{remove(actor);begin();});
@@ -286,7 +293,7 @@
     if(list.length)G.hints.show('wait',G.home);
   });
   G.on('pack',state=>{
-    state.echoes=list.map(profile);
+    state.echoes=list.filter(actor=>!actor.temporary).map(profile);
     state.remnants=remnants;
     state.upgrades=upgrades;
     state.echoOrdinals=ordinals;

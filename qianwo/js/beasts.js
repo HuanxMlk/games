@@ -59,6 +59,7 @@
     if(item.hidden)return;
     const amount=B[item.species].crystal;
     crystal(item.species,item.gx,item.gy,amount);
+    G.stats.crystallized=(G.stats.crystallized||0)+1;
     G.audio.effect('crystal');
     leave(item);
   }
@@ -270,7 +271,7 @@
   }
   function quantity(kind,day){
     const diff=G.tide.diff;
-    if(kind==='giant')return diff==='wild'&&day>=3&&G.tide.prediction().phase===4?2:
+    if(kind==='giant')return diff==='thousand'?2:diff==='wild'&&day>=3&&G.tide.prediction().phase===4?2:
       diff!=='quiet'&&day>=11&&G.tide.prediction().phase===4?1:0;
     const base=kind==='eroder'?2+Math.floor(day/2):kind==='dog'?(day>=3?1+Math.floor((day-3)/2):0):
       day>=6?Math.floor((day-4)/2):0;

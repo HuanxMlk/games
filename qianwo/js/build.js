@@ -154,7 +154,7 @@
     G.emit('performed',actor,{type:'use',action:item.kind,targetKind:item.kind,x:item.x,y:item.y,...extra});
   }
   function use(actor,item,desired) {
-    if (item.hidden) return false;
+    if (item.hidden || G.story?.canUse(item,actor)===false) return false;
     if (item.kind==='gate') {
       if (!G.tide.openGate(item,desired ?? !item.open)) return false;
       G.audio.effect('drop');

@@ -53,9 +53,8 @@
     return G.clamp(height, D.minHeight, D.maxHeight);
   }
 
-  function generate(seed = D.initialSeed) {
+  function draft(seed) {
     const random = G.random(seed);
-    G.seed = seed;
     G.trees = [];
     G.rocks = [];
     const camp = D.places.camp;
@@ -81,8 +80,25 @@
     for (const [dx, dy] of [[0, -4], [-2, 3]]) {
       G.rocks.push(G.entity('rock', camp.x + dx, camp.y + dy, { scale: 1, hits: 5 }));
     }
+    if(G.worldContent){
+      const excluded=T.batch(()=>G.worldContent.stampTerrain());
+      G.trees=G.trees.filter(item=>!excluded.has(T.index(item.x,item.y)));
+      G.rocks=G.rocks.filter(item=>!excluded.has(T.index(item.x,item.y)));
+      // The fixed camp grove stays clear of the stamps and remains predictable.
+    }
     G.resourceIndex = G.spatial([...G.trees, ...G.rocks]);
-    G.emit('world', seed);
+  }
+  function generate(seed = D.initialSeed) {
+    let validation;
+    for(let offset=0;offset<12;offset++){
+      draft((seed+offset*7919)|0);
+      validation=G.worldContent?.verify();
+      if(!validation||validation.ok)break;
+    }
+    G.seed=seed;
+    G.worldValidation=validation;
+    G.emit('world',seed);
+    return validation;
   }
   G.worldgen = { generate, material };
 })();
