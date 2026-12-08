@@ -56,13 +56,14 @@ Object.assign(G.data, {
     pod: { name: '种荚', color: '#c6d480' }, key: { name: '潮钥', color: '#f7d495' }
   },
   storage: { pileMax: 12, yardKinds: 4, yardMax: 30, washTime: 3 },
-  resources: { treeHits: 3, rockHits: 5, deadwoodHits: 2, chopTime: .45, strikeTime: .7, podChance: .20, regrow: 2, trees:900, rocks:120 },
+  resources: { treeHits: 3, rockHits: 5, deadwoodHits: 2, chopTime: .45, strikeTime: .7, podChance: .20, regrow: 1, echoRange: 16, trees:900, rocks:120 },
   hints: {
     walk: '点一下地面，走过去', chop: '点树，砍它',
     carry: '东西背在身上。点堆场的蓝图，把木头放进去',
     full: '背不下了。点自己能放下一件，长按放下全部',
     hold: '长按能看到更多选择',
-    dusk: '雾潮要来了。看上面的潮钟',
+    expand: '够再立一座碑了。多一座碑，多一个你。',
+  dusk: '雾潮要来了。看上面的潮钟',
     dash: '冲刺！可以躲开雾兽的扑咬'
   }
 });

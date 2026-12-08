@@ -83,6 +83,12 @@
   G.on('dusk', () => show('dusk', G.player,
     `${G.data.hints.dusk}：今晚会涨到 ${G.tide.prediction().high} 层，你在 ${Math.round(G.player.h)} 层`));
   G.on('frame', () => {
+    const capacity=G.build.capacity;
+    if(capacity>0&&capacity<12&&G.echoes.list.length>=capacity&&!seen.has('expand')&&G.build.canAffordMonument()){
+      const monument=G.structs.filter(item=>item.kind==='monument'&&!item.hidden)
+        .reduce((nearest,item)=>!nearest||G.distance(item,G.player)<G.distance(nearest,G.player)?item:nearest,null);
+      if(monument)show('expand',monument);
+    }
     if (active) {
       bubble.hidden = G.paused;
       if (!G.paused && G.clock >= active.end) clear(active.id);

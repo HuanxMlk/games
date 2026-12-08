@@ -9,6 +9,10 @@
   const smooth=document.createElement('canvas');
   smooth.width=smooth.height=T.size*2;
   const smoothContext=smooth.getContext('2d');
+  const water=document.createElement('canvas');
+  water.width=water.height=T.size;
+  const wx=water.getContext('2d');
+  const wetImage=wx.createImageData(T.size,T.size);
   const colors=G.data.palette.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)));
   const mini=document.createElement('canvas');
   mini.width=mini.height=152;
@@ -22,7 +26,12 @@
   let offset={x:0,y:0};
   let lastMapTime=-1;
   let dirty=true;
+  let terrainAt=-Infinity;
+  let waterAt=-Infinity;
   let drawnT=-1;
+  const known=(x,y)=>T.inside(x,y)&&discovered[T.index(x,y)];
+  const unknown=[21,34,47];
+  const markers={ruin:'◇',wreck:'▱',remnant:'✧',trial:'≈',rumor:'？'};
 
   function reveal(cx,cy,radius) {
     for(let y=Math.max(0,cy-radius);y<=Math.min(T.size-1,cy+radius);y++)for(let x=Math.max(0,cx-radius);x<=Math.min(T.size-1,cx+radius);x++){
@@ -31,22 +40,66 @@
       if(!discovered[i]){discovered[i]=1;dirty=true;}
     }
   }
-  function refresh() {
-    if(!dirty&&drawnT===G.tide.floodVersion)return;
-    drawnT=G.tide.floodVersion;dirty=false;
-    for(let i=0;i<T.count;i++){
-      const color=colors[T.h[i]-G.data.minHeight];
-      const wet=(G.tide.connected[i]&&T.h[i]<G.tide.level)||G.tide.pools[i]>T.h[i];
-      const j=4*i;
-      if(discovered[i]){
-        image.data[j]=wet?(color[0]*.35+105):color[0];
-        image.data[j+1]=wet?(color[1]*.35+95):color[1];
-        image.data[j+2]=wet?(color[2]*.35+150):color[2];
-      } else {image.data[j]=21;image.data[j+1]=34;image.data[j+2]=47;}
-      image.data[j+3]=255;
+  function refresh(now) {
+    if(dirty&&now-terrainAt>=2000){
+      terrainAt=now;dirty=false;
+      const land=new Path2D();
+      for(let y=0;y<T.size;y++){
+        let start=-1;
+        for(let x=0;x<=T.size;x++){
+          if(known(x,y)){
+            if(start<0)start=x;
+          }else if(start>=0){
+            land.rect(start*2,y*2,(x-start)*2,2);
+            start=-1;
+          }
+          if(x===T.size)continue;
+          const i=T.index(x,y)*4;
+          const color=known(x,y)?colors[T.height(x,y)-G.data.minHeight]:unknown;
+          image.data.set(color,i);
+          image.data[i+3]=255;
+        }
+      }
+      sx.putImageData(image,0,0);
+      smoothContext.drawImage(source,0,0,smooth.width,smooth.height);
+      smoothContext.save();
+      smoothContext.clip(land);
+      smoothContext.translate(1,1);
+      smoothContext.scale(2,2);
+      for(let level=-6;level<=12;level+=3){
+        const line=new Path2D();
+        G.renderTerrain.contour(T.height,level,0,0,T.size-1,T.size-1,line);
+        smoothContext.strokeStyle=level===0?'#f8edda':'#1629444d';
+        smoothContext.lineWidth=level===0?.75:.5;
+        smoothContext.stroke(line);
+      }
+      smoothContext.restore();
+      drawnT=-1;
     }
-    sx.putImageData(image,0,0);
-    smoothContext.drawImage(source,0,0,smooth.width,smooth.height);
+    if(drawnT===G.tide.floodVersion||now-waterAt<500)return;
+    waterAt=now;drawnT=G.tide.floodVersion;
+    for(let i=0;i<T.count;i++){
+      const j=4*i;
+      const wet=discovered[i]&&(G.tide.connected[i]||G.tide.pools[i]>T.h[i]);
+      wetImage.data[j]=156;
+      wetImage.data[j+1]=135;
+      wetImage.data[j+2]=211;
+      wetImage.data[j+3]=wet?96:0;
+    }
+    wx.putImageData(wetImage,0,0);
+  }
+
+  function mark(g,v,item,kind,done,small) {
+    const x=v.x+(item.x+.5)*v.scale,y=v.y+(item.y+.5)*v.scale;
+    g.font=(small?'bold 13px':'bold 15px')+' system-ui';
+    g.textAlign='center';
+    g.textBaseline='middle';
+    g.lineWidth=2.5;
+    g.strokeStyle='#162944';
+    const icon=done?({ruin:'◆',wreck:'▰',trial:'≋'}[kind]||markers[kind]):markers[kind];
+    g.strokeText(icon,x,y);
+    g.fillStyle=done?'#f9edcb':kind==='remnant'?'#a0fff9':'#dfc2f5';
+    g.fillText(icon,x,y);
   }
 
   function view(canvas,small) {
@@ -58,16 +111,25 @@
     };
   }
   function draw(canvas,small) {
-    refresh();
+    refresh(performance.now());
     const context=canvas.getContext('2d');
     const v=view(canvas,small);
     context.fillStyle='#15222f';context.fillRect(0,0,canvas.width,canvas.height);
     context.imageSmoothingEnabled=true;
     context.drawImage(smooth,v.x,v.y,v.scale*T.size,v.scale*T.size);
+    context.drawImage(water,v.x,v.y,v.scale*T.size,v.scale*T.size);
+    for(const site of ['south','west','north']){
+      const ruin=G.data.places[site+'Entry'];
+      if(known(ruin.x,ruin.y))mark(context,v,ruin,'ruin',G.story.progress.claims[site],small);
+    }
+    for(const item of G.exploration.wrecks)if(known(item.x,item.y))mark(context,v,item,'wreck',item.open,small);
+    for(const item of G.echoes.remnants)if(!item.hidden&&known(item.x,item.y))mark(context,v,item,'remnant',false,small);
+    for(const item of G.trials?.sites||[]){
+      if(item.found||item.rumor)mark(context,v,item,item.found?'trial':'rumor',item.open,small);
+    }
     const dots=[
       ...G.structs.map(item=>[item,item.ringUntil>G.clock?'#fff4b9':'#d0a977',small?2:3]),
-      ...Object.values(G.data.places).map(item=>[item,'#ebd4a0',small?2:4]),
-      ...G.echoes.remnants.filter(item=>!item.hidden).map(item=>[item,Math.sin(performance.now()*.007)>0?'#a0fff9':'#68a0b5',3]),
+      ...[G.data.places.peak,G.data.places.abyssGate].map(item=>[item,'#ebd4a0',small?2:4]),
       ...G.echoes.list.map(item=>[item,item.danger?(Math.sin(performance.now()*.01)>0?'#dba8ff':'#603d8a'):
         ({waiting:'#ecd582',lost:'#a6a3ad',paused:'#fff'}[item.state]||'#83e7e3'),3]),
       [G.player,'#fff3d8',small?5:4]
@@ -141,7 +203,7 @@
     },{passive:false});
   }
   G.map={toggle,revealAll(){discovered.fill(1);dirty=true;}};
-  G.on('world',()=>{discovered.fill(0);dirty=true;reveal(G.player.gx,G.player.gy,16);});
+  G.on('world',()=>{discovered.fill(0);dirty=true;terrainAt=waterAt=-Infinity;reveal(G.player.gx,G.player.gy,16);});
   G.on('arrive',actor=>{if(actor===G.player)reveal(actor.gx,actor.gy,14);});
   G.on('terrain',()=>{dirty=true;});
   G.on('shortcut',action=>{if(action==='map'||action==='pause'&&panel?.isConnected)toggle();});

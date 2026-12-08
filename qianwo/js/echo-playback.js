@@ -82,9 +82,11 @@
   }
   function harvest(actor,step) {
     if(actor.carry.length>=actor.capacity)return result(NO);
-    const candidates=(step.action==='strike'?G.rocks:G.trees)
+    const stone=step.action==='strike';
+    const radius=stone?12:D.resources.echoRange;
+    const candidates=(stone?G.rocks:G.trees)
       .filter(item=>!item.hidden&&item.kind===step.targetKind&&item.hits>0&&
-        G.distance(item,step)<=8&&G.distance(item,actor.startCell)<=12);
+        G.distance(item,step)<=8&&G.distance(item,actor.startCell)<=radius);
     const nearby=candidates.filter(item=>G.distance(item,step)<=4);
     return {candidates:nearby.length?nearby:candidates,range:1,run:item=>G.resources.work(actor,item)?OK:NO};
   }

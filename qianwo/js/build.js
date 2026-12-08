@@ -64,6 +64,12 @@
     }
     return material;
   }
+  function canAffordMonument() {
+    const totals=cost('monument',1);
+    const yards=G.structs.filter(item=>item.kind==='yard'&&!item.hidden);
+    return Object.entries(totals).every(([kind,amount])=>
+      G.items.count(G.player,kind)+yards.reduce((sum,yard)=>sum+(yard.stock[kind]||0),0)>=amount);
+  }
   function place(kind,a,b) {
     const details=fit(kind,a,b);
     if (details.error) return details;
@@ -220,6 +226,7 @@
     all,occupied,fit,cost,place,supply,finish,remove,canRemove,confirmRemove,deck,ladder,use,unlock,install,
     lightAt,nearHome:actor=>G.structs.some(item=>item.kind==='monument' && G.distance(actor,item)<=3),
     get unlocked(){return unlocks;},
+    canAffordMonument,
     get capacity(){return Math.min(12,G.structs.filter(item=>item.kind==='monument').length);}
   };
   G.lights=()=>G.structs.filter(item=>item.kind!=='home').map(lightSource).filter(Boolean);

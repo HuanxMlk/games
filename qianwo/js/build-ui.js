@@ -48,6 +48,7 @@
       bar.append(item);
     }
     bar.hidden=false;
+    markAffordable();
     buildButton.setAttribute('aria-pressed','true');
   }
 
@@ -70,6 +71,11 @@
   G.buildUI={close,toggle};
   G.on('tap',choose);
   G.on('world',close);
+  function markAffordable() {
+    if(!bar.hidden)bar.querySelector('[data-blueprint="monument"]')
+      ?.classList.toggle('affordable',build.canAffordMonument());
+  }
+  G.on('frame',markAffordable);
   G.on('shortcut',action=>{
     if (action==='build') toggle();
     else if (action==='pause'&&(G.mode==='blueprint'||!bar.hidden)) close();

@@ -67,6 +67,8 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 #build-button[aria-pressed="true"] { color: #26343a; background: #f3ebd7; }
 #blueprint-bar { position: absolute; bottom: var(--bottom); left: 50%; transform: translateX(-50%); display: flex; justify-content: center; gap: min(.7vw,6px); border-radius: 12px; padding: 5px; background: #1a2c35e7; z-index: 2; pointer-events: auto; }
 #blueprint-bar button { width: min(64px, 6.8vw); min-height: 57px; padding: 4px 1px; border-radius: 7px; background: #f2eee4; color: var(--ink); line-height: 1.13; white-space: nowrap; font-size: clamp(8px,1.29vw,12px); }
+#blueprint-bar button.affordable { position: relative; }
+#blueprint-bar button.affordable::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
 #blueprint-bar button :is(strong,span,small) { display: block; }
 #blueprint-bar button strong { color: #4f7779; font-size: 1.5em; }
 #blueprint-bar button small { font-size: .76em; margin-top: 3px; }
