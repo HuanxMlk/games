@@ -86,25 +86,40 @@
     const b=C.bounds(1);
     const size=C.cell;
     const level=tide.prediction().high;
-    const marks=new Path2D();
-    for (let y=b.y0;y<=b.y1;y++) for (let x=b.x0;x<=b.x1;x++) {
-      if (!flood[T.index(x,y)] || tide.wet(x,y)) continue;
-      const p=C.screen(x,y);
-      g.fillStyle='#aa91d52d';
-      g.fillRect(p.x-size*.46,p.y-size*.42,size*.92,size*.84);
-      for (const offset of [-.26,0,.26]) {
-        marks.moveTo(p.x+size*(offset-.14),p.y+size*.22);
-        marks.lineTo(p.x+size*(offset+.14),p.y-size*.24);
-      }
-    }
-    g.strokeStyle='#a687d881';
-    g.lineWidth=1;
-    g.stroke(marks);
-    const key=[b.x0,b.y0,b.x1,b.y1,version,level].join(',');
+    const key=[b.x0,b.y0,b.x1,b.y1,version,level,tide.floodVersion,G.settings.quality].join(',');
     if(cachedLine?.key!==key){
-      const line=new Path2D();
-      G.renderTerrain.contour(T.height,level-1e-4,b.x0,b.y0,b.x1,b.y1,line);
-      cachedLine={key,line};
+      const x0=b.x0-5,y0=b.y0-5,x1=b.x1+5,y1=b.y1+5;
+      const low=G.settings.quality==='low';
+      const flooded=(x,y)=>!T.inside(x,y)||Boolean(flood[T.index(x,y)]);
+      const line=G.paper.trace(flooded,x0,y0,x1,y1,{low,edges:true,complement:true}).line;
+      const shadows=[];
+      const heights=new Set();
+      const exposed=(x,y)=>T.inside(x,y)&&flooded(x,y)&&!tide.wet(x,y);
+      for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++)if(exposed(x,y))heights.add(T.height(x,y));
+      for(const h of [...heights].sort((a,b)=>a-b)){
+        const shape=G.paper.trace((x,y)=>exposed(x,y)&&T.height(x,y)===h,x0,y0,x1,y1,{low});
+        shadows.push({h,path:shape.path});
+      }
+      cachedLine={key,line,shadows};
+    }
+    for(const {h,path} of cachedLine.shadows){
+      const p=C.screen(0,0,h);
+      g.save();
+      g.translate(p.x,p.y);
+      g.scale(size,size);
+      g.fillStyle='#aa91d541';
+      g.fill(path);
+      g.clip(path);
+      const hatching=new Path2D();
+      const worldWidth=b.x1-b.x0+b.y1-b.y0;
+      for(let x=b.x0-1;x<=b.x1+worldWidth*.5;x+=.45){
+        hatching.moveTo(x,b.y0-1);
+        hatching.lineTo(x-(b.y1-b.y0+2)*.5,b.y1+1);
+      }
+      g.lineWidth=.04;
+      g.strokeStyle='#a687d858';
+      g.stroke(hatching);
+      g.restore();
     }
     const origin=C.screen(0,0,level);
     g.save();

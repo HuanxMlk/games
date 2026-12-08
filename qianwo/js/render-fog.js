@@ -13,9 +13,9 @@
   function getPaths(level) {
     const first = C.world(0, 0, level);
     const last = C.world(C.w, C.h, level);
-    const box = [Math.floor(first.x) - 2, Math.floor(first.y) - 2,
-      Math.ceil(last.x) + 2, Math.ceil(last.y) + 2];
-    const key = box.join(',');
+    const box = [Math.floor(first.x) - 5, Math.floor(first.y) - 5,
+      Math.ceil(last.x) + 5, Math.ceil(last.y) + 5];
+    const key = [G.seed, G.settings.quality, ...box].join(',');
     if (cached?.key === key && lastVersion === tide.floodVersion && Math.abs(cached.level - level) < .01) return cached;
     const levels = new Set([level]);
     if (tide.zoneLevel!==undefined) levels.add(tide.zoneLevel);
@@ -25,32 +25,38 @@
       const low=C.world(0,0,height);
       const high=C.world(C.w,C.h,height);
       const line=new Path2D();
-      const ocean=G.renderTerrain.contour((x,y)=>{
-        if(!T.inside(x,y))return height===level?level-G.data.minHeight:-.3;
+      const ocean=G.paper.trace((x,y)=>{
+        if(!T.inside(x,y))return height===level&&level>G.data.minHeight;
         const i=T.index(x,y);
-        if(Math.abs(tide.cellLevel(i,level)-height)>.001)return -.3;
+        if(Math.abs(tide.cellLevel(i,level)-height)>.001)return false;
         const depth=height-T.h[i];
-        return tide.connected[i]?depth:Math.min(depth,-.3);
-      },0,Math.floor(low.x)-2,Math.floor(low.y)-2,Math.ceil(high.x)+2,Math.ceil(high.y)+2,line);
-      surfaces.push({height,ocean,line});
+        return Boolean(tide.connected[i])&&depth>0;
+      },Math.floor(low.x)-5,Math.floor(low.y)-5,Math.ceil(high.x)+5,Math.ceil(high.y)+5,
+      {low:G.settings.quality==='low',edges:true,complement:true});
+      line.addPath(ocean.line);
+      surfaces.push({height,ocean:ocean.path,line});
     }
     const pools = new Map();
-    for (const group of tide.groups) {
-      for (const i of group.cells) {
-        const depth = tide.pools[i];
-        if (!Number.isFinite(depth)) continue;
-        const { x, y } = T.cell(i);
-        if (x < box[0] || y < box[1] - 8 || x > box[2] || y > box[3] + 8) continue;
-        if (!pools.has(depth)) pools.set(depth, new Path2D());
-        const pool = pools.get(depth);
-        pool.roundRect(x - .52, y - .52, 1.04, 1.04, .18);
-      }
+    for (const group of tide.groups) for (const i of group.cells) {
+      const height = tide.pools[i];
+      if (!Number.isFinite(height)) continue;
+      const { x, y } = T.cell(i);
+      if (x < box[0] || y < box[1] - 8 || x > box[2] || y > box[3] + 8) continue;
+      if (!pools.has(height)) pools.set(height, new Set());
+      pools.get(height).add(i);
+    }
+    for (const [height, cells] of pools) {
+      const a = C.world(0, 0, height), b = C.world(C.w, C.h, height);
+      pools.set(height, G.paper.trace((x, y) => T.inside(x, y) && cells.has(T.index(x, y)),
+        Math.floor(a.x) - 5, Math.floor(a.y) - 5, Math.ceil(b.x) + 5, Math.ceil(b.y) + 5,
+        { low: G.settings.quality === 'low', edges: true }));
     }
     lastVersion = tide.floodVersion;
     cached = { key, surfaces, level, pools };
     return cached;
   }
 
+  G.on('world', () => { cached = null; levelBefore = undefined; });
   G.on('drawFog', g => {
     const level = tide.level;
     if (levelBefore !== level) crest = level > levelBefore;
@@ -108,10 +114,10 @@
       g.translate(origin.x,origin.y);
       g.scale(C.cell,C.cell);
       g.fillStyle = special==='hunt'?`rgba(${tint},.70)`:'rgba(120,108,190,.70)';
-      g.fill(pool);
+      g.fill(pool.path);
       g.strokeStyle = `rgba(205,201,248,${.24 + Math.sin(G.clock * 2 + height) * .1})`;
       g.lineWidth = 1 / C.cell;
-      g.stroke(pool);
+      g.stroke(pool.line);
       g.restore();
     }
   });

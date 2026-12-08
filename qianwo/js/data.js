@@ -23,7 +23,8 @@
       westRuin: { x: 27, y: 84, name: '西崖遗迹' },
       northCity: { x: 80, y: 24, name: '北沉城' }
     },
-    perf: { maxChunks: 24, maxBytes: 80 * 1024 ** 2, builds: 3, targetMs: 12 },
+    perf: { maxChunks: 24, maxBytes: 80 * 1024 ** 2, builds: 3, chunkMs: 4, targetMs: 12 },
+    paper: { cut: .025, wavelength: 1.5, textureSize: 256, textureSpan: 20, grain: .055, margin: 4 },
     initialSeed: 3107
   };
 })();

@@ -8,6 +8,8 @@
   let frame = [];
   let buildMs = 0;
   let built = 0;
+  let maxBuildMs = 0;
+  let work;
 
   function shade(hex, factor) {
     const number = parseInt(hex.slice(1), 16);
@@ -15,73 +17,11 @@
     return 'rgb(' + channels.map(channel => Math.min(255, Math.round(channel * factor))).join(',') + ')';
   }
 
-  // Samples live at cell centers. Solid runs need only one rectangle each.
   function contour(sample, threshold, x0, y0, x1, y1, edges) {
-    const path = new Path2D();
-    const cornerX = [0, 1, 1, 0];
-    const cornerY = [0, 0, 1, 1];
-    const points = [0, 0, 0, 0];
-    for (let y = y0; y < y1; y++) {
-      let run = -Infinity;
-      points[1] = sample(x0, y);
-      points[2] = sample(x0, y + 1);
-      for (let x = x0; x <= x1; x++) {
-        points[0] = points[1];
-        points[3] = points[2];
-        points[1] = sample(x + 1, y);
-        points[2] = sample(x + 1, y + 1);
-        let mask = 0;
-        for (let n = 0; n < 4; n++) if (points[n] > threshold) mask |= 1 << n;
-        if (mask === 15 && x < x1) {
-          if (run === -Infinity) run = x;
-          continue;
-        }
-        if (run !== -Infinity) {
-          path.rect(run, y, x - run, 1);
-          run = -Infinity;
-        }
-        if (!mask || x === x1) continue;
-        const separated = (mask === 5 || mask === 10) &&
-          (points[0] + points[1] + points[2] + points[3]) / 4 <= threshold;
-        const crosses = [];
-        const vertex = (n, m) => {
-          const f = (threshold - points[n]) / (points[m] - points[n]);
-          return [x + G.mix(cornerX[n], cornerX[m], f), y + G.mix(cornerY[n], cornerY[m], f)];
-        };
-        if (separated) {
-          for (let n = 0; n < 4; n++) if (mask & (1 << n)) {
-            const a = vertex(n, (n + 3) & 3);
-            const b = vertex(n, (n + 1) & 3);
-            path.moveTo(...a);
-            path.lineTo(x + cornerX[n], y + cornerY[n]);
-            path.lineTo(...b);
-            path.closePath();
-            if (edges) { edges.moveTo(...a); edges.lineTo(...b); }
-          }
-          continue;
-        }
-        let start = true;
-        for (let n = 0; n < 4; n++) {
-          const m = (n + 1) & 3;
-          if (mask & (1 << n)) {
-            path[start ? 'moveTo' : 'lineTo'](x + cornerX[n], y + cornerY[n]);
-            start = false;
-          }
-          if ((mask >> n & 1) !== (mask >> m & 1)) {
-            const point = vertex(n, m);
-            path[start ? 'moveTo' : 'lineTo'](...point);
-            start = false;
-            if (edges) crosses.push(point);
-          }
-        }
-        path.closePath();
-        for (let i = 0; i < crosses.length; i += 2) {
-          edges.moveTo(...crosses[i]);
-          edges.lineTo(...crosses[i + 1]);
-        }
-      }
-    }
-    return path;
+    const cut = G.paper.trace((x, y) => sample(x, y) > threshold, x0, y0, x1, y1,
+      { low: G.settings.quality === 'low', edges: Boolean(edges) });
+    if (edges) edges.addPath(cut.line);
+    return cut.path;
   }
 
   function surface(canvas, size) {
@@ -100,102 +40,170 @@
     context.translate(-dx, -dy);
   }
 
-  function marks(context, k, x0, y0, x1, y1) {
+  function marks(k, x0, y0, x1, y1) {
+    const sand = new Path2D(), grass = new Path2D(), rock = new Path2D();
+    let ancient = false, built = false, fort = false;
     for (let y = Math.max(0, y0); y <= Math.min(D.size - 1, y1); y++) {
       for (let x = Math.max(0, x0); x <= Math.min(D.size - 1, x1); x++) {
         const i = T.index(x, y);
         if (T.h[i] !== k) continue;
-        const sy = y - k * D.lift;
-        const flags = T.flags[i];
-        const mat = T.mat[i];
-        if (mat === D.materials.ancient) {
-          context.fillStyle = '#8c8a9e';
-          context.fillRect(x - .39, sy - .39, .78, .78);
-          context.strokeStyle = '#adaaaf';
-          context.lineWidth = .035;
-          context.strokeRect(x - .29, sy - .29, .58, .58);
-        }
-        if (flags & D.flags.BUILT) {
-          context.fillStyle = '#ee9e3830';
-          context.fillRect(x - .4, sy - .4, .8, .8);
-        }
-        if (flags & D.flags.FORT) {
-          context.strokeStyle = '#c9c3b4';
-          context.lineWidth = .045;
-          context.strokeRect(x - .43, sy - .43, .86, .86);
-        }
+        const mat = T.mat[i], flags = T.flags[i];
+        built ||= Boolean(flags & D.flags.BUILT);
+        fort ||= Boolean(flags & D.flags.FORT);
+        if (mat === D.materials.ancient) { ancient = true; continue; }
         const n = G.hash(x, y, 11);
-        if (n < .28 && k > -3 && mat !== D.materials.ancient) {
-          context.strokeStyle = mat === D.materials.rock ? '#f2eee42e' : '#f0e9bb24';
-          context.lineWidth = .035;
-          context.beginPath();
-          context.moveTo(x - n, sy + .13);
-          context.lineTo(x + .21, sy - .04);
-          context.stroke();
+        if (n >= .28 || k <= -3) continue;
+        if (mat === D.materials.sand) {
+          sand.moveTo(x - .29, y + .13);
+          sand.bezierCurveTo(x - .11, y - .02, x + .04, y + .25, x + .26, y + .07);
+        } else if (mat === D.materials.rock) {
+          rock.moveTo(x - n, y + .13);
+          rock.lineTo(x + .21, y - .04);
+        } else {
+          for (let blade = -1; blade <= 1; blade++) {
+            grass.moveTo(x + blade * .075, y + .13);
+            grass.quadraticCurveTo(x + blade * .14, y - .08, x + blade * .19 - .04, y - .17 + .08 * Math.abs(blade));
+          }
         }
       }
     }
+    return { sand, grass, rock, ancient, built, fort };
   }
 
-  function build(chunk, split, resolution, lowQuality) {
-    const start = performance.now();
-    const x0 = chunk.x * side;
-    const y0 = chunk.y * side;
-    const x1 = x0 + side;
-    const y1 = y0 + side;
-    let max = D.minHeight;
-    for (let y = y0 - 5; y <= y1 + 7; y++) {
-      for (let x = x0 - 2; x <= x1 + 2; x++) max = Math.max(max, T.height(x, y));
-    }
-    const lower = split > D.minHeight;
-    const upper = split <= max;
-    chunk.lower = lower ? surface(chunk.lower, side * resolution) : null;
-    chunk.upper = upper ? surface(chunk.upper, side * resolution) : null;
-    const lowerContext = chunk.lower?.getContext('2d');
-    const upperContext = chunk.upper?.getContext('2d');
-    for (const context of [lowerContext, upperContext]) {
-      if (!context) continue;
-      context.resetTransform();
-      context.clearRect(0, 0, side * resolution, side * resolution);
-      context.setTransform(resolution, 0, 0, resolution, -x0 * resolution, -y0 * resolution);
-    }
-    if (lowerContext) {
-      lowerContext.fillStyle = D.palette[0];
-      lowerContext.fillRect(x0, y0, side, side);
-    }
-    if (!lowerContext && upperContext) {
-      upperContext.fillStyle = D.palette[0];
-      upperContext.fillRect(x0, y0, side, side);
-    }
-    for (let k = D.minHeight + 1; k <= max; k++) {
-      const context = k < split ? lowerContext : upperContext;
-      const y = -k * D.lift;
-      const color = D.palette[k - D.minHeight];
-      const firstRow = y0 + Math.floor(-y) - 2;
-      const lastRow = y1 + Math.ceil(-y) + 2;
-      const path = contour(T.height, k - .5, x0 - 2, firstRow, x1 + 1, lastRow);
-      if (!lowQuality) {
-        fill(context, path, '#10182638', .45, y + .35);
-        fill(context, path, shade(color, .62), 0, y + D.lift);
-        fill(context, path, shade(color, .72), 0, y + D.lift / 2);
+  function stone(g, path, x0, y0, x1, y1) {
+    g.fillStyle = '#8f8d9c';
+    g.fill(path);
+    g.save();
+    g.clip(path);
+    const seams = new Path2D(), cracks = new Path2D(), moss = new Path2D();
+    for (let row = Math.floor(y0 / 1.46); row <= Math.ceil(y1 / 1.46); row++) {
+      const y = row * 1.46 + G.hash(row, 4, G.seed) * .28;
+      const offset = G.hash(row, 12, G.seed) * 1.7;
+      seams.moveTo(x0, y);
+      seams.lineTo(x1, y);
+      for (let col = Math.floor(x0 / 1.7) - 1; col <= Math.ceil(x1 / 1.7); col++) {
+        const n = G.hash(col, row, G.seed), x = col * 1.7 + offset + n * .3;
+        seams.moveTo(x, y);
+        seams.quadraticCurveTo(x + .13, y - .62, x + .24, (row - 1) * 1.46 + G.hash(row - 1, 4, G.seed) * .28);
+        if (n < .22) {
+          cracks.moveTo(x + .46, y - .01);
+          cracks.lineTo(x + .51, y - .2);
+          cracks.lineTo(x + .69, y - .25);
+          cracks.lineTo(x + .77, y - .51);
+        }
+        if (n > .65) for (let i = 0; i < 3; i++) {
+          const px = x - i * .115, py = y - .22 - G.hash(i + col, row, 881) * .19, r = .033 + i * .013;
+          moss.moveTo(px + r, py);
+          moss.ellipse(px, py, r, r * .63, -.4, 0, 2 * Math.PI);
+        }
       }
-      fill(context, path, color, 0, y);
-      marks(context, k, x0 - 1, firstRow, x1 + 1, lastRow);
     }
-    chunk.split = split;
-    chunk.resolution = resolution;
-    chunk.low = lowQuality;
-    chunk.dirty = false;
-    buildMs += performance.now() - start;
-    built++;
+    g.strokeStyle = '#47465b64';
+    g.lineWidth = .041;
+    g.stroke(seams);
+    g.lineWidth = .029;
+    g.stroke(cracks);
+    g.fillStyle = '#bcc59195';
+    g.fill(moss);
+    g.restore();
+  }
+
+  function* geometry(chunk, low) {
+    const layers = [];
+    const x0 = chunk.x * side, y0 = chunk.y * side;
+    const pad = D.paper.margin;
+    const left = x0 - pad, right = x0 + side + pad;
+    let max = D.minHeight, min = D.maxHeight;
+    for (let y = y0 - 5; y <= y0 + side + 8; y++) {
+      for (let x = x0 - 2; x <= x0 + side + 2; x++) {
+        const height = T.height(x, y);
+        max = Math.max(max, height);
+        min = Math.min(min, height);
+      }
+    }
+    // At minimum one solid layer must remain below the split.
+    for (let k = Math.max(D.minHeight + 1, min - 1); k <= max; k++) {
+      const lift = -k * D.lift;
+      const top = y0 + Math.floor(-lift) - pad - 1;
+      const bottom = y0 + side + Math.ceil(-lift) + pad;
+      const options = { low, highlight: !low };
+      const shape = G.paper.trace((x, y) => T.height(x, y) >= k, left, top, right, bottom, options);
+      if (shape.empty) continue;
+      const texture = marks(k, left, top, right, bottom);
+      const region = (belongs, opt) => G.paper.trace((x, y) =>
+        T.inside(x, y) && T.height(x, y) === k && belongs(T.index(x, y)), left, top, right, bottom, opt);
+      const built = texture.built ? region(i => T.flags[i] & D.flags.BUILT, { low }).path : null;
+      const fort = texture.fort ? region(i => T.flags[i] & D.flags.FORT, { low, edges: !low }) : null;
+      const slab = texture.ancient ? region(i => T.mat[i] === D.materials.ancient, { low, stone: true }).path : null;
+      layers.push({ k, lift, shape, texture, built, fort, slab, left, top, right, bottom });
+      yield;
+    }
+    return { layers, max };
+  }
+
+  function* build(chunk, draft, split, resolution, low) {
+    const x0 = chunk.x * side, y0 = chunk.y * side;
+    const { layers, max } = chunk.dirty || chunk.low !== low ? yield* geometry(chunk, low) : chunk;
+    draft.lower = split > D.minHeight ? surface(null, side * resolution) : null;
+    draft.upper = split <= max ? surface(null, side * resolution) : null;
+    const lower = draft.lower?.getContext('2d');
+    const upper = draft.upper?.getContext('2d');
+    for (const g of [lower, upper]) {
+      if (!g) continue;
+      g.setTransform(resolution, 0, 0, resolution, -x0 * resolution, -y0 * resolution);
+    }
+    const base = lower || upper;
+    base.fillStyle = D.palette[0];
+    base.fillRect(x0, y0, side, side);
+    for (const layer of layers) {
+      const { k, lift, shape, texture, built, fort, slab, left, top, right, bottom } = layer;
+      const g = k < split ? lower : upper;
+      const color = D.palette[k - D.minHeight];
+      g.save();
+      g.translate(0, lift);
+      if (!low) fill(g, shape.path, '#10182632', .4, .33);
+      fill(g, shape.path, shade(color, low ? .76 : .65), 0, D.lift);
+      if (!low) fill(g, shape.path, shade(color, .76), 0, D.lift / 2);
+      g.fillStyle = color;
+      g.fill(shape.path);
+      if (built) {
+        g.fillStyle = '#f3a64426';
+        g.fill(built);
+      }
+      if (slab) stone(g, slab, left - 2, top, right + 2, bottom);
+      if (!low) {
+        G.paper.grain(g, shape.path);
+        g.strokeStyle = shade(color, 1.12);
+        g.lineWidth = 1 / resolution;
+        g.stroke(shape.upper);
+      }
+      for (const [path, color] of [[texture.rock, '#f2eee439'], [texture.sand, '#f8edbd4a'], [texture.grass, '#eef0b639']]) {
+        g.strokeStyle = color;
+        g.lineWidth = .035;
+        g.stroke(path);
+      }
+      if (fort) {
+        g.save();
+        g.clip(fort.path);
+        g.strokeStyle = '#f3eee2a5';
+        g.lineWidth = .16;
+        g.setLineDash([.19, .13]);
+        g.stroke(fort.line || fort.path);
+        g.restore();
+      }
+      g.restore();
+      yield;
+    }
+    Object.assign(chunk, draft, { layers, max, split, resolution, low, dirty: false });
   }
 
   function prepare(camera, split, dpr) {
     stamp++;
     built = 0;
     buildMs = 0;
-    const desiredResolution = Math.round((camera.cell <= 22.5 ? 22 : 36) * dpr);
+    maxBuildMs = 0;
     const lowQuality = G.settings.quality === 'low';
+    const resolution = Math.round((lowQuality ? 10 : 14) * dpr);
     const a = camera.world(0, 0);
     const b = camera.world(camera.w, camera.h);
     frame = [];
@@ -208,30 +216,39 @@
         frame.push(chunk);
       }
     }
-    const textureBudget = Math.floor(Math.sqrt(D.perf.maxBytes / (frame.length * 8)) / side);
-    const resolution = Math.min(desiredResolution, textureBudget);
     const distance = chunk => Math.hypot((chunk.x + .5) * side - camera.x, (chunk.y + .5) * side - camera.y);
     frame.sort((a, b) => distance(a) - distance(b));
-    if(memory()>D.perf.maxBytes-side*side*resolution*resolution*8){
-      for(const chunk of [...frame].reverse()){
-        if(memory()<=D.perf.maxBytes-side*side*resolution*resolution*8)break;
-        if(chunk.resolution<=resolution)continue;
-        chunk.lower=null;chunk.upper=null;chunk.dirty=true;
-      }
-    }
-    for (const chunk of frame) {
-      if (built === D.perf.builds) break;
-      if (chunk.dirty || chunk.split !== split || chunk.resolution !== resolution || chunk.low !== lowQuality) {
-        build(chunk, split, resolution, lowQuality);
-      }
-    }
     const inactive = [...cache.entries()].filter(([, chunk]) => chunk.used !== stamp)
       .sort((a, b) => a[1].used - b[1].used);
     let bytes = memory();
+    const reserve = side * side * resolution * resolution * 8 * D.perf.builds;
     for (const [key, chunk] of inactive) {
-      if (cache.size <= D.perf.maxChunks && bytes <= D.perf.maxBytes) break;
+      if (cache.size <= D.perf.maxChunks && bytes <= D.perf.maxBytes - reserve) break;
       bytes -= sizeOf(chunk);
       cache.delete(key);
+    }
+    const ready = chunk => !chunk.dirty && chunk.split === split && chunk.resolution === resolution && chunk.low === lowQuality;
+    if (work && (work.chunk.used !== stamp || work.split !== split || work.resolution !== resolution)) work = null;
+    const pending = frame.filter(chunk => !ready(chunk));
+    pending.sort((a, b) => Number(Boolean(a.lower || a.upper)) - Number(Boolean(b.lower || b.upper)));
+    while (built < D.perf.builds && buildMs < D.perf.chunkMs * .72) {
+      if (!work) {
+        const chunk = pending.shift();
+        if (!chunk || memory() + reserve / D.perf.builds > D.perf.maxBytes) break;
+        const draft = {};
+        work = { chunk, draft, split, resolution, stages: build(chunk, draft, split, resolution, lowQuality) };
+      } else if (pending[0] === work.chunk) pending.shift();
+      const start = performance.now();
+      const { done } = work.stages.next();
+      const duration = performance.now() - start;
+      buildMs += duration;
+      maxBuildMs = Math.max(maxBuildMs, duration);
+      if (done) {
+        built++;
+        const index = pending.indexOf(work.chunk);
+        if (index >= 0) pending.splice(index, 1);
+        work = null;
+      }
     }
   }
 
@@ -239,7 +256,7 @@
     return ((chunk.lower?.width ?? 0) ** 2 + (chunk.upper?.width ?? 0) ** 2) * 4;
   }
   function memory() {
-    let bytes = 0;
+    let bytes = work ? sizeOf(work.draft) : 0;
     for (const chunk of cache.values()) bytes += sizeOf(chunk);
     return bytes;
   }
@@ -257,12 +274,16 @@
       context.drawImage(sheet, left, top, right - left, bottom - top);
     }
   }
+  G.on('world', () => { cache.clear(); work = null; G.paper.texture(); });
   G.on('terrain', (x, y) => {
     for (const chunk of cache.values()) {
       if (x === undefined ||
-        (x >= chunk.x * side - 2 && x <= (chunk.x + 1) * side + 2 &&
-         y >= chunk.y * side - 5 && y <= (chunk.y + 1) * side + 7)) chunk.dirty = true;
+        (x >= chunk.x * side - D.paper.margin && x <= (chunk.x + 1) * side + D.paper.margin &&
+         y >= chunk.y * side - 9 && y <= (chunk.y + 1) * side + 11)) {
+        chunk.dirty = true;
+        if (work?.chunk === chunk) work = null;
+      }
     }
   });
-  G.renderTerrain = { contour, prepare, draw, stats: () => ({ chunks: cache.size, bytes: memory(), buildMs, built }) };
+  G.renderTerrain = { contour, prepare, draw, stats: () => ({ chunks: cache.size, bytes: memory(), buildMs, maxBuildMs, built, blank: frame.filter(c => !c.lower && !c.upper).length }) };
 })();
