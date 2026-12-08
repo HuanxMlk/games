@@ -99,6 +99,7 @@
     }
   }
 
+  G.on('income',source=>{if(source==='firefly')G.hints.show('shoreGlow');});
   G.on('highTide',()=>{
     for(const pile of [...G.piles])if(pile.source==='firefly')G.items.remove(G.piles,pile);
   });

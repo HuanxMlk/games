@@ -128,3 +128,5 @@ if (G.debug && G.story) {
 }
 
 if (G.debug) G.debug.night = kind => G.specialNights.force(kind);
+
+if (G.debug) G.debug.stress = ms => G.debug.stressMs = G.clamp(Number(ms)||0,0,100);

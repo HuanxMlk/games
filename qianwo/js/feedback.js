@@ -26,11 +26,11 @@
     hits.push(now);
     recoil={...direction(actor,target),start:now};
   }
-  function fall(actor,tree,stored) {
+  function fall(actor,tree,to) {
     const angle=direction(actor,tree);
     const fold={start:G.clock,angle};
     folds.set(tree,fold);
-    flying.push({from:tree,to:stored?actor:{x:tree.x+angle.x,y:tree.y+angle.y},...fold});
+    flying.push({from:tree,to,...fold});
   }
   function scene(kind,target,actors) {
     if(seen[kind])return false;
@@ -96,7 +96,12 @@
     folds=new WeakMap();flying=[];hits=[];recoil=undefined;shakeAt=-Infinity;scenes={};seen={};
   });
   G.on('pack',state=>{state.feedback=seen;});
-  G.on('restore',state=>{seen={...state.feedback};});
+  G.on('restore',state=>{
+    seen=state.feedback?{...state.feedback}:{
+      echo:!!(state.stats?.echoTotal||state.echoes?.length),
+      trap:!!state.foundTrap
+    };
+  });
   G.on('landing',()=>{shakeAt=performance.now();});
   G.on('waveImpact',()=>{shakeAt=performance.now();});
   G.on('echoFormed',actor=>{

@@ -21,9 +21,10 @@
     const width = bubble.offsetWidth;
     const height = bubble.offsetHeight;
     const side = width / 2 + 8;
-    const x = G.clamp(p.x, side, camera.w - side);
-    const minTop = Math.max(8, 85 - height);
-    const maxTop = camera.h - height - 8;
+    const safe=G.ui.insets();
+    const x = G.clamp(p.x, side+safe.left, camera.w-side-safe.right);
+    const minTop = Math.max(safe.top, 85 - height);
+    const maxTop = camera.h - height - safe.bottom;
     const preferred = G.clamp(p.y - camera.cell * 2 - height, minTop, camera.h - height - 45);
     const nearby = labels.filter(label => label.left < x + side && label.right > x - side);
     const gap = 6;
@@ -47,6 +48,7 @@
     active.end = G.clock + 6;
     bubble.textContent = text;
     bubble.hidden = false;
+    G.emit('hintShown',id,text);
   }
   function clear(id) {
     pending = pending.filter(hint => hint.id !== id);
@@ -82,16 +84,22 @@
   G.on('dash', actor => { if (actor === G.player) show('dash'); });
   G.on('dusk', () => show('dusk', G.player,
     `${G.data.hints.dusk}：今晚会涨到 ${G.tide.prediction().high} 层，你在 ${Math.round(G.player.h)} 层`));
-  G.on('frame', () => {
+  let expansionAt=0;
+  G.on('world',()=>{expansionAt=0;});
+  G.on('step',()=>{
+    if(active&&G.clock>=active.end)clear(active.id);
+    if(G.clock<expansionAt||seen.has('expand')||pending.some(hint=>hint.id==='expand'))return;
+    expansionAt=G.clock+.25;
     const capacity=G.build.capacity;
-    if(capacity>0&&capacity<12&&G.echoes.list.length>=capacity&&!seen.has('expand')&&G.build.canAffordMonument()){
-      const monument=G.structs.filter(item=>item.kind==='monument'&&!item.hidden)
-        .reduce((nearest,item)=>!nearest||G.distance(item,G.player)<G.distance(nearest,G.player)?item:nearest,null);
-      if(monument)show('expand',monument);
-    }
+    const filled=G.echoes.list.filter(actor=>!actor.temporary).length>=capacity;
+    if(capacity<=0||capacity>=12||!filled||!G.build.canAffordMonument())return;
+    const monument=G.structs.filter(item=>item.kind==='monument'&&!item.hidden)
+      .reduce((nearest,item)=>!nearest||G.distance(item,G.player)<G.distance(nearest,G.player)?item:nearest,null);
+    if(monument)show('expand',monument);
+  });
+  G.on('frame', () => {
     if (active) {
       bubble.hidden = G.paused;
-      if (!G.paused && G.clock >= active.end) clear(active.id);
       if (!bubble.hidden && active) {
         const item = active.entity;
         const camera = G.camera;

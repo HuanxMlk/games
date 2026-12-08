@@ -15,7 +15,7 @@
   let batchDepth = 0;
   let batchDirty = false;
   const terrain = G.terrain = {
-    h, mat, flags, index, inside, size, count, version: 0,
+    h, mat, flags, index, inside, size, count, version: 0, elevationVersion: 0,
     cell: i => ({ x: i % size, y: Math.floor(i / size) }),
     height: (x, y) => inside(x, y) ? h[index(x, y)] : minHeight,
     setHeight(x, y, height, material) {
@@ -24,6 +24,7 @@
       height = G.clamp(Math.round(height), minHeight, maxHeight);
       material ??= mat[i];
       if (h[i] === height && mat[i] === material) return false;
+      if(h[i]!==height)terrain.elevationVersion++;
       h[i] = height;
       mat[i] = material;
       change(x, y);

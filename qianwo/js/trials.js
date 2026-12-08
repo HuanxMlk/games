@@ -59,7 +59,15 @@
     if(lastFlood===G.tide.floodVersion)return;
     lastFlood=G.tide.floodVersion;
     if(dry.night?.day===G.tide.day&&dry.cells.some(wet))dry.night.clean=false;
-    if(!pool.open&&G.tide.day>=pool.day&&pool.cells.some(retained))pool.captured=true;
+    if(!pool.open&&G.tide.day>=pool.day){
+      const flowing=pool.cells.some(i=>G.tide.connected[i]);
+      if(flowing&&!pool.flowing)G.emit('trialWater',pool,'flood');
+      pool.flowing=flowing;
+      if(!pool.captured&&pool.cells.some(retained)){
+        pool.captured=true;
+        G.emit('trialWater',pool,'retained');
+      }
+    }
   }
 
   G.on('world',()=>{
@@ -83,7 +91,10 @@
   G.on('arrive',discover);
   G.on('interactables',items=>items.push(...props));
   G.resources.on('ancientBox',item=>{
-    const read=()=>G.say(item.line,item,R.inscription);
+    const read=()=>{
+      G.say(item.line,item,R.inscription);
+      G.emit('readTrial',item);
+    };
     if(item===steps&&!item.open&&G.tide.day>=item.day){
       if(G.resources.approach(G.player,item,read,{range:0}))return;
     }

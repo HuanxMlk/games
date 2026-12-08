@@ -8,6 +8,11 @@
   let objectiveOpen=false;
   const objective=G.hud.objective;
   objective.style.pointerEvents='auto';
+  objective.setAttribute('role','button');
+  objective.tabIndex=0;
+  objective.addEventListener('keydown',event=>{
+    if(event.key===' '||event.key==='Enter'){event.preventDefault();objective.click();}
+  });
   objective.addEventListener('click',()=>{
     objectiveOpen=!objectiveOpen;
     display(true);

@@ -12,8 +12,14 @@
     if (item.hidden || item.kind === 'stump' || item.hits <= 0) return false;
     const kind = material(item);
     const felled=item.kind==='tree'&&item.hits===1;
-    const stored = G.items.add(actor, kind);
-    if(felled)G.feedback.fall(actor,item,stored);
+    const stored=G.items.add(actor,kind,1,!felled);
+    if(felled){
+      const dy=Math.sign(item.y-actor.y);
+      const dx=Math.sign(item.x-actor.x)||(dy===0?actor.facing:0);
+      const end={x:G.clamp(item.x+dx,0,T.size-1),y:G.clamp(item.y+dy,0,T.size-1)};
+      if(!stored)G.items.pile(kind,1,end.x,end.y);
+      G.feedback.fall(actor,item,stored?actor:end);
+    }
     item.hits--;
     item.shake = G.clock + .24;
     G.audio?.effect(kind === 'wood' ? 'chop' : 'strike');

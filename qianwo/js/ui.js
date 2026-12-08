@@ -19,12 +19,18 @@
     ring.replaceChildren();
   }
 
+  function insets() {
+    const style=getComputedStyle(overlay);
+    return {left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),
+      top:parseFloat(style.paddingTop),bottom:parseFloat(style.paddingBottom)};
+  }
+
   function openRing(x, y, options) {
     closeRing();
     if (!options.length) return;
-    const frame = G.render.canvas.getBoundingClientRect();
-    ring.style.left = G.clamp(x, 90, frame.width - 90) + 'px';
-    ring.style.top = G.clamp(y, 90, frame.height - 90) + 'px';
+    const safe=insets();
+    ring.style.left=G.clamp(x,safe.left+88,G.camera.w-safe.right-88)+'px';
+    ring.style.top=G.clamp(y,safe.top+88,G.camera.h-safe.bottom-88)+'px';
     options.slice(0, 4).forEach(([label, action], index) => {
       const a = -Math.PI / 2 + index * Math.PI * 2 / options.length;
       const item = button(label, () => { closeRing(); action(); });
@@ -67,7 +73,7 @@
     element.append(button('确认', () => { closePanel(); yes(); }), button('返回', closePanel));
     panel(element);
   }
-  G.ui = { openRing, closeRing, button, panel, card, closePanel, confirm, overlay };
+  G.ui = { insets, openRing, closeRing, button, panel, card, closePanel, confirm, overlay };
   document.addEventListener('pointerdown', event => {
     if (!ring.hidden && !ring.contains(event.target)) closeRing();
   }, true);

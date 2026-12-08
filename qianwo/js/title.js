@@ -338,14 +338,17 @@
     pause();
   };
   G.ui.title={open,get active(){return homeScreen;},draw:drawTitle,apply};
-  G.on('frame',dt=>{
-    if(homeScreen||G.paused||document.hidden||!dt)return;
-    if(settings.quality==='high'&&G.metrics.fps<45)designTimer+=dt;
+  G.on('frame',(dt,elapsed=dt)=>{
+    if(homeScreen||G.paused||document.hidden||!elapsed){designTimer=0;return;}
+    if(settings.quality==='high'&&G.metrics.fps<45)designTimer+=elapsed;
     else designTimer=0;
-    if(designTimer>=5&&!qualityNotice){
-      qualityNotice=true;
+    if(designTimer>=5){
+      designTimer=0;
       settings.quality='low';apply();
-      G.say(titleData.feedback);
+      if(!qualityNotice){
+        qualityNotice=true;
+        G.say(titleData.feedback);
+      }
     }
   });
 })();

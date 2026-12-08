@@ -9,6 +9,10 @@
   const smooth=document.createElement('canvas');
   smooth.width=smooth.height=T.size*2;
   const smoothContext=smooth.getContext('2d');
+  const mask=document.createElement('canvas');
+  mask.width=mask.height=T.size;
+  const mx=mask.getContext('2d');
+  const discovery=mx.createImageData(T.size,T.size);
   const water=document.createElement('canvas');
   water.width=water.height=T.size;
   const wx=water.getContext('2d');
@@ -26,62 +30,59 @@
   let zoom=1;
   let offset={x:0,y:0};
   let lastMapTime=-1;
-  let dirty=true;
+  let changedVisibility=true;
+  let mapElevation=-1;
   let terrainAt=-Infinity;
   let waterAt=-Infinity;
   let drawnT=-1;
   const known=(x,y)=>T.inside(x,y)&&discovered[T.index(x,y)];
-  const unknown=[21,34,47];
   const markers={ruin:'◇',wreck:'▱',remnant:'✧',trial:'≈',rumor:'？',trap:'!'};
 
   function reveal(cx,cy,radius) {
     for(let y=Math.max(0,cy-radius);y<=Math.min(T.size-1,cy+radius);y++)for(let x=Math.max(0,cx-radius);x<=Math.min(T.size-1,cx+radius);x++){
       if((x-cx)**2+(y-cy)**2>radius**2)continue;
       const i=T.index(x,y);
-      if(!discovered[i]){discovered[i]=1;dirty=true;}
+      if(!discovered[i]){discovered[i]=1;changedVisibility=true;}
     }
   }
   function refresh(now) {
-    if(dirty&&now-terrainAt>=2000){
-      terrainAt=now;dirty=false;
-      const land=new Path2D();
-      for(let y=0;y<T.size;y++){
-        let start=-1;
-        for(let x=0;x<=T.size;x++){
-          if(known(x,y)){
-            if(start<0)start=x;
-          }else if(start>=0){
-            land.rect(start*2,y*2,(x-start)*2,2);
-            start=-1;
-          }
-          if(x===T.size)continue;
-          const i=T.index(x,y)*4;
-          const color=known(x,y)?colors[T.height(x,y)-G.data.minHeight]:unknown;
-          image.data.set(color,i);
-          image.data[i+3]=255;
-        }
+    if(mapElevation!==T.elevationVersion&&now-terrainAt>=2000){
+      terrainAt=now;
+      mapElevation=T.elevationVersion;
+      for(let i=0;i<T.count;i++){
+        image.data.set(colors[T.h[i]-G.data.minHeight],i*4);
+        image.data[i*4+3]=255;
       }
       sx.putImageData(image,0,0);
       smoothContext.drawImage(source,0,0,smooth.width,smooth.height);
       smoothContext.save();
-      smoothContext.clip(land);
       smoothContext.translate(1,1);
       smoothContext.scale(2,2);
       for(let level=-6;level<=12;level+=3){
         const line=new Path2D();
-        G.renderTerrain.contour(T.height,level,0,0,T.size-1,T.size-1,line);
+        G.renderTerrain.contour(T.height,level-.001,0,0,T.size-1,T.size-1,line);
         smoothContext.strokeStyle=level===0?'#f8edda':'#1629444d';
         smoothContext.lineWidth=level===0?.75:.5;
         smoothContext.stroke(line);
       }
       smoothContext.restore();
-      drawnT=-1;
+    }
+    if(changedVisibility){
+      changedVisibility=false;
+      for(let i=0;i<T.count;i++){
+        const j=4*i;
+        discovery.data[j]=21;
+        discovery.data[j+1]=34;
+        discovery.data[j+2]=47;
+        discovery.data[j+3]=discovered[i]?0:255;
+      }
+      mx.putImageData(discovery,0,0);
     }
     if(drawnT===G.tide.floodVersion||now-waterAt<500)return;
     waterAt=now;drawnT=G.tide.floodVersion;
     for(let i=0;i<T.count;i++){
       const j=4*i;
-      const wet=discovered[i]&&(G.tide.connected[i]||G.tide.pools[i]>T.h[i]);
+      const wet=G.tide.connected[i]||G.tide.pools[i]>T.h[i];
       wetImage.data[j]=156;
       wetImage.data[j+1]=135;
       wetImage.data[j+2]=211;
@@ -119,6 +120,7 @@
     context.imageSmoothingEnabled=true;
     context.drawImage(smooth,v.x,v.y,v.scale*T.size,v.scale*T.size);
     context.drawImage(water,v.x,v.y,v.scale*T.size,v.scale*T.size);
+    context.drawImage(mask,v.x,v.y,v.scale*T.size,v.scale*T.size);
     for(const site of ['south','west','north']){
       const ruin=G.data.places[site+'Entry'];
       if(known(ruin.x,ruin.y))mark(context,v,ruin,'ruin',G.story.progress.claims[site],small);
@@ -213,17 +215,16 @@
       zoom=G.clamp(zoom*Math.exp(-event.deltaY*.0015),1,5);
     },{passive:false});
   }
-  G.map={toggle,pulse(item,duration){pulse={item,duration,until:performance.now()+duration};},revealAll(){discovered.fill(1);dirty=true;}};
-  G.on('world',()=>{pulse=undefined;discovered.fill(0);dirty=true;terrainAt=waterAt=-Infinity;reveal(G.player.gx,G.player.gy,16);});
+  G.map={toggle,pulse(item,duration){pulse={item,duration,until:performance.now()+duration};},revealAll(){discovered.fill(1);changedVisibility=true;}};
+  G.on('world',()=>{pulse=undefined;discovered.fill(0);changedVisibility=true;mapElevation=drawnT=-1;terrainAt=waterAt=-Infinity;reveal(G.player.gx,G.player.gy,16);});
   G.on('arrive',actor=>{if(actor===G.player)reveal(actor.gx,actor.gy,14);});
-  G.on('terrain',()=>{dirty=true;});
   G.on('shortcut',action=>{if(action==='map'||action==='pause'&&panel?.isConnected)toggle();});
   G.on('pack',state=>{state.discovered=btoa(String.fromCharCode(...discovered));});
   G.on('restore',state=>{
     if(typeof state.discovered==='string'){
       const raw=atob(state.discovered); for(let i=0;i<Math.min(T.count,raw.length);i++)discovered[i]=raw.charCodeAt(i);
     }
-    dirty=true;
+    changedVisibility=true;
   });
   G.on('frame',()=>{
     if(performance.now()-lastMapTime<96)return;

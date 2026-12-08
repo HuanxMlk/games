@@ -27,7 +27,7 @@
     for(let x=126;x<=136;x++)put(x,120,-4,M.sand);
     line(136,119,0,-1,[-4,-4,-4,-4,-5],M.sand);
 
-    square(steps,4,(x,y,r)=>!r?[6,M.ancient]:[r===4?3:2,M.earth]);
+    square(steps,5,(x,y,r)=>!r?[8,M.ancient]:[r===5?3:2,M.earth]);
     // Small stone markers leave all four approaches to the column open.
     for(const [x,y] of [[-3,-3],[3,-3],[-3,3],[3,3]])put(steps.x+x,steps.y+y,3,M.ancient);
 
@@ -53,7 +53,11 @@
       if(r===2&&!(x===-2&&y===0))return [8,M.ancient];
       return [7,M.earth];
     });
-    for(let x=7;x<=37;x++)put(x,cage.y,G.clamp(x-30,-8,7),x<35?M.sand:M.earth);
+    for(let x=7;x<=37;x++){
+      const h=G.clamp(x-30,-8,7);
+      const width=x>=30?2:0;
+      for(let y=cage.y-width;y<=cage.y+width;y++)put(x,y,h,x<35?M.sand:M.earth);
+    }
   }
 
   G.trialTerrain={stamp};

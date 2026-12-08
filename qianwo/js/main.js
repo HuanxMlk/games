@@ -19,13 +19,20 @@
   let previousZoom;
   G.on('waitStarted', () => { previousZoom = G.camera.cell; });
   let worldHeld=false;
+  let painted=false;
   function frame(now) {
     const lastFrame=previous;
-    const dt = lastFrame === undefined ? 0 : Math.min((now - lastFrame) / 1000, .1);
+    const elapsed=lastFrame===undefined?0:(now-lastFrame)/1000;
+    const dt=Math.min(elapsed,.1);
     previous = now;
     let effects=G.feedback.sample(now);
     G.camera.zoomFactor=effects.zoom;
     if (!document.hidden && !G.paused && !matchMedia('(orientation: portrait) and (max-width: 700px)').matches) {
+      const stress=G.debug?.stressMs||0;
+      if(stress){
+        const until=performance.now()+stress;
+        while(performance.now()<until){}
+      }
       const targetZoom = G.tide.waitUntil !== null ? 16 : previousZoom;
       if (targetZoom) {
         G.camera.zoom(G.mix(G.camera.cell, targetZoom, 1-Math.exp(-dt*3)));
@@ -50,12 +57,21 @@
       G.ui.title.draw(now);
     }else if(!effects.frozen||!worldHeld)G.render.frame(effects.frozen?1:accumulator/step);
     worldHeld=effects.frozen&&!G.ui.title?.active;
+    if(!painted){
+      painted=true;
+      document.documentElement.classList.add('scene-ready');
+    }
     G.metrics.renderMs = G.mix(G.metrics.renderMs, performance.now() - start, .06);
-    if (dt > 0) G.metrics.fps = G.mix(G.metrics.fps, 1 / dt, .04);
-    G.emit('frame', dt);
+    if (elapsed > 0) G.metrics.fps = G.mix(G.metrics.fps, 1 / elapsed, .04);
+    G.emit('frame', dt, elapsed);
     requestAnimationFrame(frame);
   }
-  document.addEventListener('visibilitychange', () => { previous = undefined; accumulator = 0; });
+  function resetTiming() {
+    previous=undefined;accumulator=0;
+  }
+  document.addEventListener('visibilitychange',resetTiming);
+  window.addEventListener('pagehide',resetTiming);
+  window.addEventListener('pageshow',resetTiming);
   requestAnimationFrame(frame);
 
 })();

@@ -48,6 +48,15 @@
       music.gain.value = G.settings.music ?? .5;
     }
   };
+  function pause() {
+    if(context&&context.state!=='closed')context.suspend().catch(()=>{});
+  }
+  function resume() {
+    if(context&&!document.hidden&&context.state!=='closed')context.resume().catch(()=>{});
+  }
+  document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
+  window.addEventListener('pagehide',pause);
+  window.addEventListener('pageshow',resume);
   document.addEventListener('pointerdown', unlock, { capture: true });
   document.addEventListener('keydown', unlock, { capture: true });
 })();
