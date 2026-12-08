@@ -25,6 +25,7 @@
     const point = C.screen(item.x, item.y);
     const s = C.cell * item.scale * (item.kind === 'rock' ? .55 + .09 * item.hits : 1);
     g.save();
+    G.atmosphere.rim(g, item);
     g.translate(point.x + Math.sin(G.clock * 39) * (item.shake > G.clock ? 2 : 0), point.y);
     ellipse(g, s * .21, s * .12, s * .59, s * .27, '#15262848');
     const fold=G.feedback.fold(item);
@@ -78,7 +79,8 @@
   function frame(alpha) {
     render.interpolation=G.tide.waitUntil===null?alpha:1;
     resize();
-    const split = G.tide ? Math.ceil(G.tide.level) : G.data.maxHeight + 1;
+    const split = Math.ceil(G.cinema?.scene?.level ?? G.tide.level);
+    G.atmosphere.prepare();
     G.renderTerrain.prepare(C, split, render.dpr);
     context.fillStyle = G.data.palette[0];
     context.fillRect(0, 0, C.w, C.h);
@@ -123,6 +125,10 @@
     const flutter = Math.sin(G.clock * (actor.motion ? 20 : 4)) * (actor.motion ? 2.5 : .8);
     g.save();
     g.globalAlpha = opacity;
+    if (opacity > .25) {
+      G.atmosphere.echoGlow(g, p, actor);
+      G.atmosphere.rim(g, actor);
+    }
     const load=actor.capacity?Math.min(1,(actor.carry?.length||0)/actor.capacity):0;
     const bob=actor.motion?Math.sin(actor.motion.age/actor.motion.duration*Math.PI)*2*(1+G.data.feedback.loadBob*load):0;
     g.translate(p.x,p.y-bob);

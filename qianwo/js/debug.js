@@ -57,7 +57,7 @@ if (G.debug && G.tide) {
     return gate;
   };
   const perf = G.debug.perf;
-  G.debug.perf = show => ({ ...perf(show), fogMs: tide.floodMs });
+  G.debug.perf = show => ({ ...perf(show), fogMs: tide.floodMs, fogDrawMs: G.atmosphere.fogDrawMs });
 }
 
 if (G.debug && G.items) {

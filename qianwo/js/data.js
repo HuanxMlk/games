@@ -25,6 +25,12 @@
     },
     perf: { maxChunks: 24, maxBytes: 80 * 1024 ** 2, builds: 3, chunkMs: 4, targetMs: 12 },
     paper: { cut: .025, wavelength: 1.5, textureSize: 256, textureSpan: 20, grain: .055, margin: 4 },
+    atmosphere: {
+      depths: [1, 3], opacity: [.38, .55, .70], lowOpacity: .62,
+      puffs: 14, puffAlpha: .12, shoreGlow: .3, foamSpacing: .64, wetSeconds: 20,
+      dayFog: '159,149,215', nightFog: '166,158,223', indigo: '152,158,210',
+      pulse: .04, echoRadius: .6, echoAlpha: .18, dawnSeconds: 6
+    },
     initialSeed: 3107
   };
 })();

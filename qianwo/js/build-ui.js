@@ -133,6 +133,7 @@
     const {ellipse}=G.render;
     const lit=!G.tide.wet(item.x,item.y)&&!(item.darkUntil>G.clock);
     g.save();
+    G.atmosphere.rim(g, item);
     g.translate(p.x,p.y);
     g.scale(s,s);
     if (item.builtAt!==undefined && G.clock-item.builtAt<.6) {
