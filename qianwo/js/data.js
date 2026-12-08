@@ -319,3 +319,24 @@ Object.assign(G.data.sounds,{
   wetStep:[{hz:134,to:57,duration:.12,type:'triangle',volume:.03}],
   takeMemory:[{hz:523,duration:.34,volume:.04},{hz:659,duration:.39,delay:.09,volume:.035}]
 });
+
+G.data.nights={
+  firefly:{name:'萤潮',icon:'∴',hint:'今夜萤潮。天亮后去海边看看。',color:'152,137,216',
+    start:4,period:5,scale:.5,lights:[20,40],fragments:[6,10],wetMark:60},
+  hunt:{name:'狩夜',icon:'⫽',hint:'今夜狩夜。雾兽会多，结晶也会多。',color:'157,85,114',
+    start:9,thousandStart:5,end:22,period:6,scale:1.5,bonus:1}
+};
+
+G.data.feedback={
+  stopMs:50,stopsPerSecond:2,fold:.35,recoil:3,shake:4,shakeSeconds:.2,loadBob:.4,
+  echo:{slow:.3,slowMs:800,zoom:.10,visualMs:1650},
+  trap:{visualMs:900},
+  unison:{slow:.5,slowMs:400,visualMs:1000},
+  vibration:{hit:30,echo:[15,40,15],trial:40}
+};
+Object.assign(G.data.sounds,{
+  step:[{hz:152,to:76,duration:.075,type:'triangle',volume:.024}],
+  packedStep:[{hz:103,to:51,duration:.085,type:'sine',volume:.033}],
+  caught:[{hz:165,to:92,duration:.32,type:'triangle',volume:.12},
+    {hz:294,duration:.17,delay:.105},{hz:370,duration:.18,delay:.225},{hz:494,duration:.28,delay:.345}]
+});

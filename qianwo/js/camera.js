@@ -3,7 +3,8 @@
   const D = G.data;
   const T = G.terrain;
   const camera = G.camera = {
-    x: 0, y: 0, cell: D.cell, w: 1, h: 1, panUntil: 0,
+    x: 0, y: 0, baseCell: D.cell, zoomFactor:1, w: 1, h: 1, panUntil: 0,
+    get cell() { return this.baseCell*this.zoomFactor; },
     get lift() { return this.cell * D.lift; },
     screen(x, y, h = T.height(Math.round(x), Math.round(y))) {
       return { x: (x - this.x) * this.cell + this.w / 2, y: (y - this.y) * this.cell - h * this.lift + this.h / 2 };
@@ -22,7 +23,7 @@
     },
     zoom(cell, sx = this.w / 2, sy = this.h / 2) {
       const point = this.world(sx, sy);
-      this.cell = G.clamp(cell, ...D.zoom);
+      this.baseCell = G.clamp(cell/this.zoomFactor, ...D.zoom);
       this.x = point.x - (sx - this.w / 2) / this.cell;
       this.y = point.y - (sy - this.h / 2) / this.cell;
     },

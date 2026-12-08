@@ -27,7 +27,16 @@
     g.save();
     g.translate(point.x + Math.sin(G.clock * 39) * (item.shake > G.clock ? 2 : 0), point.y);
     ellipse(g, s * .21, s * .12, s * .59, s * .27, '#15262848');
-    if (item.kind === 'tree') {
+    const fold=G.feedback.fold(item);
+    if (item.kind === 'tree'||fold) {
+      if(fold){
+        polygon(g,'#675846',[[-.12*s,0],[-.08*s,-.24*s],[.06*s,-.24*s],[.15*s,0]]);
+        const f=fold.f;
+        const bend=f*f;
+        g.rotate((fold.angle.x||fold.angle.y*.4)*bend*1.36);
+        g.scale(1,1-bend*.72);
+        g.globalAlpha=1-bend*.62;
+      }
       polygon(g, '#64523c', [[-.085*s, 0], [-.04*s, -.6*s], [.08*s, -.6*s], [.09*s, 0]]);
       ellipse(g, .04*s, -.53*s, .51*s, .43*s, '#31573e');
       ellipse(g, -.035*s, -.71*s, .47*s, .41*s, '#47754d');
@@ -114,7 +123,9 @@
     const flutter = Math.sin(G.clock * (actor.motion ? 20 : 4)) * (actor.motion ? 2.5 : .8);
     g.save();
     g.globalAlpha = opacity;
-    g.translate(p.x, p.y);
+    const load=actor.capacity?Math.min(1,(actor.carry?.length||0)/actor.capacity):0;
+    const bob=actor.motion?Math.sin(actor.motion.age/actor.motion.duration*Math.PI)*2*(1+G.data.feedback.loadBob*load):0;
+    g.translate(p.x,p.y-bob);
     const sitting=actor.kind==='player'&&G.tide.waitUntil!==null;
     g.scale(scale, scale*(sitting?.72:1));
     ellipse(g, 3, 2, 10, 4, '#19252c45');

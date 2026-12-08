@@ -154,6 +154,10 @@
     const s = C.cell;
     const size = s * (entity.fragment ? .65 : .9);
     G.render.ellipse(g, p.x, p.y + 3, s * .52, s * .21, '#16253049');
+    if(entity.source==='firefly'&&entity.driftDay===G.tide.day&&G.tide.t<G.data.nights.firefly.wetMark){
+      const opacity=(1-G.tide.t/G.data.nights.firefly.wetMark)*.55;
+      G.render.ellipse(g,p.x,p.y+2,s*.64,s*.27,`rgba(161,139,212,${opacity})`);
+    }
     for (let i = 0; i < Math.min(entity.count, 5); i++) {
       glyph(g, entity.material, p.x + (i%3 - 1) * s * .23, p.y - Math.floor(i/3) * s * .23 - 2, size * .7);
     }

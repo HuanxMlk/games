@@ -296,7 +296,7 @@
     const participants=G.echoes.list.filter(actor=>actor!==source&&actor.state!=='paused'&&actor.state!=='shattered'&&G.distance(item,actor)<=E.bellRange)
       .map(actor=>({actor,index:actor.steps.findIndex(mechanism)})).filter(entry=>entry.index>=0);
     if(!participants.length)return false;
-    command={actors:new Set(participants.map(entry=>entry.actor)),start:G.clock,release:false,claims:new Map()};
+    command={actors:new Set(participants.map(entry=>entry.actor)),start:G.clock,item,release:false,claims:new Map()};
     for(const {actor,index} of participants){
       restart(actor);
       actor.commandIndex=index;
@@ -314,7 +314,11 @@
       command.countdown=G.clock+E.bellAction;
       G.audio.effect('bell');
     }
-    if(command.countdown&&G.clock+1e-7>=command.countdown)command.release=true;
+    if(command.countdown&&G.clock+1e-7>=command.countdown){
+      command.release=true;
+      const ready=[...command.actors].filter(actor=>actor.state==='ready');
+      if(ready.length>=2)G.emit('unison',command.item,ready);
+    }
   }
   function update(dt){
     clock();

@@ -38,7 +38,7 @@
     ellipse(g,.13,eye,.048,.057,'#f7eaff');
     ellipse(g,.34,eye+.035,.046,.050,'#f7eaff');
     if(item.trapNotified){
-      g.fillStyle='#eadcb4';g.font='bold .54px sans-serif';g.textAlign='center';g.fillText('!',0,-1.26);
+      g.fillStyle='#eadcb4';g.font=`bold ${.54*G.feedback.trapScale(item)}px sans-serif`;g.textAlign='center';g.fillText('!',0,-1.26);
     }
     g.restore();
   }
@@ -48,6 +48,10 @@
       const p=C.screen(item.x,item.y);
       const s=C.cell;
       ellipse(g,p.x,p.y-s*.29,s*.55,s*.59,'#b382f545');
+      if(item.gilt){
+        g.strokeStyle='#e5bc71';g.lineWidth=1.8;g.beginPath();
+        g.ellipse(p.x,p.y-s*.34,s*.48,s*.52,0,0,2*Math.PI);g.stroke();
+      }
       for(let i=0;i<item.amount+1;i++){
         const offset=(i%3-1)*s*.21;
         G.items.glyph(g,'amber',p.x+offset,p.y-s*(.26+.18*Math.sin(i*2)),s*(i===1?.98:.63));

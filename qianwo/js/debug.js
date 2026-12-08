@@ -126,3 +126,5 @@ if (G.debug && G.story) {
   G.debug.memories = n => G.exploration.grant(n);
   G.debug.world = seed => G.worldgen.generate(seed);
 }
+
+if (G.debug) G.debug.night = kind => G.specialNights.force(kind);

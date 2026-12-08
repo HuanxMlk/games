@@ -20,6 +20,7 @@
   button.setAttribute('aria-label','地图');
   button.append(mini);
   G.hud.root.append(button);
+  let pulse;
   let panel;
   let main;
   let zoom=1;
@@ -31,7 +32,7 @@
   let drawnT=-1;
   const known=(x,y)=>T.inside(x,y)&&discovered[T.index(x,y)];
   const unknown=[21,34,47];
-  const markers={ruin:'◇',wreck:'▱',remnant:'✧',trial:'≈',rumor:'？'};
+  const markers={ruin:'◇',wreck:'▱',remnant:'✧',trial:'≈',rumor:'？',trap:'!'};
 
   function reveal(cx,cy,radius) {
     for(let y=Math.max(0,cy-radius);y<=Math.min(T.size-1,cy+radius);y++)for(let x=Math.max(0,cx-radius);x<=Math.min(T.size-1,cx+radius);x++){
@@ -127,6 +128,16 @@
     for(const item of G.trials?.sites||[]){
       if(item.found||item.rumor)mark(context,v,item,item.found?'trial':'rumor',item.open,small);
     }
+    if(pulse&&pulse.until>performance.now()){
+      const {item}=pulse;
+      if(known(item.gx,item.gy)){
+        const f=1-(pulse.until-performance.now())/pulse.duration;
+        const x=v.x+(item.gx+.5)*v.scale,y=v.y+(item.gy+.5)*v.scale;
+        context.strokeStyle=`rgba(255,223,165,${1-f})`;context.lineWidth=2;
+        context.beginPath();context.arc(x,y,4+f*12,0,2*Math.PI);context.stroke();
+        mark(context,v,item,'trap',false,small);
+      }
+    }
     const dots=[
       ...G.structs.map(item=>[item,item.ringUntil>G.clock?'#fff4b9':'#d0a977',small?2:3]),
       ...[G.data.places.peak,G.data.places.abyssGate].map(item=>[item,'#ebd4a0',small?2:4]),
@@ -202,8 +213,8 @@
       zoom=G.clamp(zoom*Math.exp(-event.deltaY*.0015),1,5);
     },{passive:false});
   }
-  G.map={toggle,revealAll(){discovered.fill(1);dirty=true;}};
-  G.on('world',()=>{discovered.fill(0);dirty=true;terrainAt=waterAt=-Infinity;reveal(G.player.gx,G.player.gy,16);});
+  G.map={toggle,pulse(item,duration){pulse={item,duration,until:performance.now()+duration};},revealAll(){discovered.fill(1);dirty=true;}};
+  G.on('world',()=>{pulse=undefined;discovered.fill(0);dirty=true;terrainAt=waterAt=-Infinity;reveal(G.player.gx,G.player.gy,16);});
   G.on('arrive',actor=>{if(actor===G.player)reveal(actor.gx,actor.gy,14);});
   G.on('terrain',()=>{dirty=true;});
   G.on('shortcut',action=>{if(action==='map'||action==='pause'&&panel?.isConnected)toggle();});

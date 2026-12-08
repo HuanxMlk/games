@@ -21,7 +21,10 @@
     target.angerUntil=G.clock+7;
     G.audio.effect('hit');
     G.emit('performed',actor,{type:'act',action:'hit',targetKind:'beast',x:target.gx,y:target.gy});
-    if(target.hp<=0)G.beasts.kill(target);
+    if(target.hp<=0){
+      G.feedback.impact(actor,target);
+      G.beasts.kill(target);
+    }
     return true;
   }
   function hurt(actor,damage){
@@ -86,7 +89,7 @@
   G.on('damage',actor=>{
     if(actor!==G.player)return;
     flashed=G.clock+.26;
-    navigator.vibrate?.(30);
+    G.feedback.vibrate(D.feedback.vibration.hit);
     G.audio.effect('hit');
   });
   G.on('step',()=>{

@@ -147,3 +147,4 @@ body.left-handed[data-buttons="large"] #terrain-tools { left: calc(var(--left) +
 .tidewalk-meter { margin-inline-start: 5px; width: 18px; height: 18px; display: inline-grid; place-items: center; border-radius: 50%; background: conic-gradient(#a4e1ec var(--recharge),#596677 var(--recharge)); color: #1a2c35; font-size: 10px; line-height: 1; letter-spacing: 0; vertical-align: middle; }
 .on-title #performance { display: none; }
 #hud:has(#record-status:not([hidden])) #terrain-status { top: calc(var(--top) + 109px); }
+.night-icon { display: inline-block; margin-inline-end: .35em; color: var(--amber); }

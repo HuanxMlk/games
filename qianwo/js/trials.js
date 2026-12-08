@@ -26,7 +26,7 @@
     site.rewardAt=G.clock+R.unfold;
     G.audio.effect('paperOpen');
     G.emit('trialOpened',site);
-    G.feedback?.vibrate(40);
+    G.feedback.vibrate(D.feedback.vibration.trial);
     return true;
   }
 

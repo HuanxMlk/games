@@ -46,6 +46,14 @@
       const p = tide.prediction(tide.day + i);
       const row = document.createElement('div');
       row.textContent = `${D.phases[p.phase]} 第 ${p.day} 日 · ${p.low} 至 ${p.high} 层`;
+      const special=G.specialNights?.forecast(p.day);
+      if(special){
+        const icon=document.createElement('span');
+        icon.textContent=G.data.nights[special].icon;
+        icon.setAttribute('aria-label',G.data.nights[special].name);
+        icon.className='night-icon';
+        row.insertBefore(icon,row.firstChild);
+      }
       forecast.append(row);
     }
   }
@@ -64,7 +72,9 @@
   button.addEventListener('click', toggle);
   G.on('openForecast', toggle);
   G.on('tap', close);
-  G.on('dawn', () => { if (!forecast.hidden) forecastRows(); });
+  const showForecast=()=>{if(!forecast.hidden)forecastRows();};
+  G.on('dawn',showForecast);
+  G.on('nightForecast',showForecast);
 
   let next = 0;
   G.on('frame', (dt) => {
@@ -74,8 +84,9 @@
     const p = tide.prediction();
     const h = G.player.h;
     const danger = G.echoes?.dangerCount || 0;
+    const special=G.specialNights?.active;
     warning.textContent = tide.waitUntil !== null ? '等潮中… 点任意处停下' :
-      `今夜 ${p.high} 层 · 你在 ${Math.round(h)} 层${danger ? ' · ' + danger + ' 个我会被带走' : ''}`;
+      `今夜 ${p.high} 层 · 你在 ${Math.round(h)} 层${danger ? ' · ' + danger + ' 个我会被带走' : ''}${special?' · '+G.data.nights[special].name:''}`;
     warning.dataset.danger = h < p.high ? 'wet' : h === p.high ? 'edge' : 'safe';
     context.clearRect(0, 0, 440, 68);
     context.strokeStyle = '#7695a265';
@@ -86,7 +97,7 @@
       context.lineTo(440, y);
       context.stroke();
     }
-    const ordinate = level => 56 - (level-p.low) * 45 / (p.high-p.low);
+    const ordinate = level => 56 - (level-p.low) * 45 / Math.max(1,p.high-p.low);
     context.beginPath();
     for (let t = 0; t <= D.length; t += 4) context.lineTo(t / D.length * 440, ordinate(tide.at(t)));
     context.strokeStyle = '#beaee7';

@@ -11,7 +11,9 @@
   function work(actor, item) {
     if (item.hidden || item.kind === 'stump' || item.hits <= 0) return false;
     const kind = material(item);
+    const felled=item.kind==='tree'&&item.hits===1;
     const stored = G.items.add(actor, kind);
+    if(felled)G.feedback.fall(actor,item,stored);
     item.hits--;
     item.shake = G.clock + .24;
     G.audio?.effect(kind === 'wood' ? 'chop' : 'strike');
@@ -21,6 +23,7 @@
       G.items.pile('pod', 1, item.x, item.y);
     }
     if (item.hits === 0) {
+      if(felled||item.kind==='rock')G.feedback.impact(actor,item);
       if (item.kind === 'tree' || item.kind === 'deadwood') {
         item.kind = 'stump';
         item.cutDay = G.tide.day;

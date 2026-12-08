@@ -248,6 +248,7 @@
     if (surges.some(wave=>wave.until<=G.clock)) {
       surges=surges.filter(wave=>wave.until>G.clock);updateSurges();
     }
+    const waiting=tide.waitUntil!==null;
     const old = tide.t;
     const oldDay = tide.day;
     const speed = tide.waitUntil === null ? tide.speed : 1;
@@ -266,7 +267,7 @@
       evaporate();
       G.emit('dawn', tide.day);
     }
-    if (old < D.riseAt && tide.t >= D.riseAt) G.emit('dusk', tide.day);
+    if (old < D.riseAt && tide.t >= D.riseAt) G.emit('dusk', tide.day, waiting);
     if (old < D.highAt && tide.t >= D.highAt) G.emit('highTide', tide.day);
   }
   function restore(entries,areas=[]) {

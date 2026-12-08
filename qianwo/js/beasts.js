@@ -61,16 +61,17 @@
     G.items.remove(list,item);
     G.emit('beastRemoved',item);
   }
-  function crystal(kind,x,y,amount,source='crystal'){
-    const item=G.entity('crystal',x,y,{species:kind,amount,source,bornAt:G.clock});
+  function crystal(kind,x,y,amount,source='crystal',gilt=false){
+    const item=G.entity('crystal',x,y,{species:kind,amount,source,gilt,bornAt:G.clock});
     crystals.push(item);
     if(G.distance(item,G.player)<=17)G.hints.show('crystal',item);
     return item;
   }
   function crystallize(item){
     if(item.hidden)return;
-    const amount=B[item.species].crystal;
-    crystal(item.species,item.gx,item.gy,amount);
+    const gilt=G.specialNights.active==='hunt';
+    const amount=B[item.species].crystal+(gilt?D.nights.hunt.bonus:0);
+    crystal(item.species,item.gx,item.gy,amount,'crystal',gilt);
     G.stats.crystallized=(G.stats.crystallized||0)+1;
     G.audio.effect('crystal');
     leave(item);
@@ -155,6 +156,7 @@
         G.tide.surge(item,data.radius,data.surge,data.waveTime);
         item.weakUntil=G.clock+data.weakTime;
         G.audio.effect('wave');
+        G.emit('waveImpact',item);
       }
       if(options.light){
         if(!target.hidden)target.darkUntil=G.clock+20;
@@ -229,6 +231,7 @@
         item.trapNotified=true;
         G.hints.show('pit',item);
         G.audio.effect('warm');
+        G.emit('trapNotice',item);
       }
       return;
     }
@@ -281,13 +284,25 @@
       think(item);
     }
   }
-  function quantity(kind,day){
+  function ordinaryQuantity(kind,day){
     const diff=G.tide.diff;
     if(kind==='giant')return diff==='thousand'?2:diff==='wild'&&day>=3&&G.tide.prediction().phase===4?2:
       diff!=='quiet'&&day>=11&&G.tide.prediction().phase===4?1:0;
     const base=kind==='eroder'?2+Math.floor(day/2):kind==='dog'?(day>=3?1+Math.floor((day-3)/2):0):
       day>=6?Math.floor((day-4)/2):0;
     return Math.round(Math.min(base,B[kind].max)*((D.tide.difficulties[diff]||D.tide.difficulties.high).beasts));
+  }
+  function quantity(kind,day){
+    const base=ordinaryQuantity(kind,day);
+    const special=G.specialNights.kind(day);
+    if(special==='hunt'&&(kind==='dog'||kind==='ray'))return Math.ceil(base*D.nights.hunt.scale);
+    if(special!=='firefly')return base;
+    const scale=D.nights.firefly.scale;
+    const counts=Object.keys(B).map(name=>[name,ordinaryQuantity(name,day)]);
+    const total=Math.max(1,Math.floor(counts.reduce((sum,[,n])=>sum+n,0)*scale));
+    const whole=counts.reduce((sum,[,n])=>sum+Math.floor(n*scale),0);
+    const odd=counts.filter(([,n])=>n%2).slice(0,total-whole);
+    return Math.floor(base*scale)+Number(odd.some(([name])=>name===kind));
   }
   function shore(kind,n,home=G.home) {
     const points=G.structs.map(item=>[item.x,item.y]).concat(G.echoes.list.map(item=>[item.gx,item.gy]));

@@ -110,7 +110,9 @@
       actor.motion = null;
       actor.lastStep = G.clock;
       if (m.diff <= -2 && !(actor.dashUntil > G.clock)) {
-        if (!actor.abilities.glide && m.diff <= -3 && actor.kind === 'player') inflict(actor, m.diff <= -5 ? 2 : 1);
+        if(!actor.abilities.glide&&m.diff<=-3&&actor.kind==='player'&&inflict(actor,m.diff<=-5?2:1)){
+          G.emit('landing',actor);
+        }
         actor.stagger = G.clock + .15;
       }
       if(m.glide&&actor.moveTarget&&actor.route.length){

@@ -110,7 +110,7 @@
     undo={id:actor.id,until:G.clock+3};
     G.stats.echoTotal=(G.stats.echoTotal||0)+1;
     G.audio.effect('formed');
-    navigator.vibrate?.([15,40,15]);
+    G.emit('echoFormed',actor);
     G.hints.show('formed',actor);
     G.hints.show(guard?'guard':'circle',actor);
     G.say(`${actor.name} 开始干活了`,actor);

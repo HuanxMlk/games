@@ -57,12 +57,14 @@
     levelBefore = level;
     const { surfaces, pools } = getPaths(level);
     const highQuality=G.settings.quality!=='low';
+    const special=G.specialNights.active;
+    const tint=G.data.nights[special]?.color||(tide.darkness?'164,155,217':'150,140,205');
     for(const {height,ocean,line} of surfaces){
       const origin=C.screen(0,0,height);
       g.save();
       g.translate(origin.x,origin.y);
       g.scale(C.cell,C.cell);
-      g.fillStyle=`rgba(${tide.darkness?'164,155,217':'150,140,205'},.62)`;
+      g.fillStyle=`rgba(${tint},.62)`;
       g.fill(ocean);
       if(highQuality&&height===level){
         g.save();
@@ -71,6 +73,22 @@
           const px=C.x+((G.hash(i,17,1)*1.35+G.clock*(.001+i%9*.0003))%1.35-.675)*C.w/C.cell;
           const py=C.y+level*G.data.lift+(G.hash(i,27,3)-.5)*C.h/C.cell;
           G.render.ellipse(g,px,py,1+G.hash(i,1,4)*5,.06+G.hash(i,3,3)*.38,'#e3dafa2e');
+        }
+        g.restore();
+      }
+      if(special==='firefly'&&height===level){
+        const [min,max]=G.data.nights.firefly.lights;
+        const count=min+Math.floor(G.hash(G.tide.day,3,G.seed)*(max-min+1));
+        g.save();
+        g.clip(ocean);
+        for(let i=0;i<count;i++){
+          const a=G.hash(i,41,G.seed);
+          const b=G.hash(i,57,G.seed);
+          const x=C.x+((a+G.clock*(.004+b*.004))%1-.5)*C.w/C.cell;
+          const y=C.y+level*G.data.lift+(b-.5)*C.h/C.cell+Math.sin(G.clock*2+i)*.25;
+          const size=.06+a*.077;
+          if(highQuality)G.render.ellipse(g,x,y,size*2.1,size*2.1,'#d3b1ff29');
+          G.render.ellipse(g,x,y,size,size,'#e3c5ffcf');
         }
         g.restore();
       }
@@ -89,7 +107,7 @@
       const origin=C.screen(0,0,height);
       g.translate(origin.x,origin.y);
       g.scale(C.cell,C.cell);
-      g.fillStyle = 'rgba(120,108,190,.70)';
+      g.fillStyle = special==='hunt'?`rgba(${tint},.70)`:'rgba(120,108,190,.70)';
       g.fill(pool);
       g.strokeStyle = `rgba(205,201,248,${.24 + Math.sin(G.clock * 2 + height) * .1})`;
       g.lineWidth = 1 / C.cell;

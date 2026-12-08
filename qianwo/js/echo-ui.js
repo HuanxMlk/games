@@ -49,6 +49,9 @@
     for(let i=actor.trail.length-1;i>=1;i--) G.render.figure(g,actor,(4-i)*.07*f,actor.trail[i]);
     G.render.figure(g,actor,alpha*f);
     const p=C.screen(actor.x,actor.y,actor.h);
+    if(G.feedback.glowing(actor)){
+      G.render.ellipse(g,p.x,p.y-C.cell*.59,C.cell*.64,C.cell*.85,'#f9ffff67');
+    }
     if(f<1)stroke(g,p,12+22*f,actor.color);
     const warning=actor.danger?'≈':actor.state==='waiting'?'…':actor.state==='lost'?'?':
       actor.state==='sentinel'?'∼':actor.state==='shelter'?'≈':actor.state==='guard'?'⚑':actor.lookoutUntil>G.clock?'◉':'';
