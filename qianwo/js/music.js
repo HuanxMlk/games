@@ -63,7 +63,7 @@
     beat++;
   }
   G.on('frame',dt=>{
-    if(!G.audio.active||document.hidden||G.paused||!G.settings.music)return;
+    if(!G.audio.active||document.hidden||G.paused||G.cinema?.active||!G.settings.music)return;
     until-=dt;
     if(until>0)return;
     until=G.boss.active?.24:G.tide.darkness>.32?.43:.36;
@@ -97,7 +97,13 @@
         type:motif.timbre.type,volume:.07,delay:i*.12});
     }
   }
-  G.music={chord,introduce};
+  function wake() {
+    for (const [i, pitch] of [62, 66, 71, 74].entries()) {
+      G.audio.playMusic({ hz: hz(pitch), type: 'triangle', duration: .52, volume: .04, delay: i * .12 });
+    }
+    until = .3;
+  }
+  G.music={chord,introduce,wake};
   G.on('trialOpened',()=>chord());
   G.on('dusk',()=>G.audio.effect('tideRise'));
   G.on('arrive',(actor)=>{

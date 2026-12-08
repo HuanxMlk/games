@@ -18,6 +18,7 @@
   };
   let previousZoom;
   G.on('waitStarted', () => { previousZoom = G.camera.cell; });
+  G.on('world', () => { previousZoom = undefined; });
   let worldHeld=false;
   let painted=false;
   function frame(now) {
@@ -26,8 +27,10 @@
     const dt=Math.min(elapsed,.1);
     previous = now;
     let effects=G.feedback.sample(now);
-    G.camera.zoomFactor=effects.zoom;
-    if (!document.hidden && !G.paused && !matchMedia('(orientation: portrait) and (max-width: 700px)').matches) {
+    const passage = G.cinema.active;
+    G.cinema.advance(dt);
+    G.camera.zoomFactor=passage ? 1 : effects.zoom;
+    if (!passage && !document.hidden && !G.paused && !matchMedia('(orientation: portrait) and (max-width: 700px)').matches) {
       const stress=G.debug?.stressMs||0;
       if(stress){
         const until=performance.now()+stress;
@@ -55,7 +58,7 @@
     if(G.ui.title?.active){
       G.render.resize();
       G.ui.title.draw(now);
-    }else if(!effects.frozen||!worldHeld)G.render.frame(effects.frozen?1:accumulator/step);
+    }else if(passage||!effects.frozen||!worldHeld)G.render.frame(passage||effects.frozen?1:accumulator/step);
     worldHeld=effects.frozen&&!G.ui.title?.active;
     if(!painted){
       painted=true;

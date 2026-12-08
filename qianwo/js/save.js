@@ -56,7 +56,7 @@
     const where=p.dead?p.home:{x:p.gx,y:p.gy};
     G.tide.pools.forEach((height, i) => { if (Number.isFinite(height)) pools.push([i, height]); });
     const state = {
-      v: 1, seed: G.seed, diff: G.tide.diff, day: G.tide.day, t: G.tide.t,
+      v: 1, introSeen: true, seed: G.seed, diff: G.tide.diff, day: G.tide.day, t: G.tide.t,
       player: { x: where.x, y: where.y, hp: p.dead?p.maxHp:p.hp, maxHp: p.maxHp, carry: p.carry, capacity: p.capacity,
         abilities: p.abilities, homeId: p.home.id },
       h: encode(T.h), mat: encode(T.mat), flags: encode(T.flags), pools,
@@ -68,7 +68,7 @@
     return state;
   }
   function write(slot = save.active) {
-    if (![1,2,3].includes(Number(slot)) || !G.player) return false;
+    if (![1,2,3].includes(Number(slot)) || !G.player || G.cinema?.active) return false;
     try {
       localStorage.setItem(prefix + slot, JSON.stringify(snapshot()));
       G.emit('saved', slot);

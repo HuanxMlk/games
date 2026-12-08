@@ -186,5 +186,75 @@
     g.fill(path);
     g.globalAlpha = 1;
   }
-  G.paper = { trace, texture, grain, noise };
+  function chartTint(hex, factor) {
+    const channels = [1,3,5].map(start => parseInt(hex.slice(start,start+2),16));
+    const neutral = channels[0]*.22 + channels[1]*.67 + channels[2]*.11;
+    return 'rgb('+channels.map(v => Math.round(G.mix(neutral,v,factor))).join(',')+')';
+  }
+
+  function* chart(g, sample, { thumbnail = false } = {}) {
+    const ocean = new Path2D();
+    ocean.rect(-8,-8,D.size+16,D.size+16);
+    g.fillStyle = '#748e97';
+    g.fill(ocean);
+    g.beginPath();
+    for (let y = 4; y < D.size; y += 4.8) for (let x = -2; x < D.size; x += 7.5) {
+      if (sample(Math.round(x), Math.round(y)) > -1 || G.hash(Math.floor(x),Math.floor(y),80) < .28) continue;
+      const f = G.hash(Math.floor(x),Math.floor(y),76);
+      g.moveTo(x+f,y);
+      g.quadraticCurveTo(x+1.4,y-.22,x+3+f,y);
+    }
+    g.strokeStyle = '#dce4d85d';
+    g.lineWidth = .24;
+    g.stroke();
+    yield;
+    let coast;
+    for(let k = 0; k <= D.maxHeight; k++){
+      const level = trace((x,y) => sample(x,y) >= k,-4,-4,D.size+3,D.size+3,
+        { edges: k % 3 === 0, low: thumbnail });
+      if (level.empty) break;
+      if (k === 0) coast = level.line;
+      g.fillStyle = chartTint(D.palette[k-D.minHeight],.75);
+      g.fill(level.path);
+      if (level.line && k) {
+        g.strokeStyle = '#20375452';
+        g.lineWidth = .4;
+        g.stroke(level.line);
+      }
+      yield;
+    }
+    if (coast) {
+      g.strokeStyle = '#fff5dc';
+      g.lineWidth = .61;
+      g.stroke(coast);
+    }
+    grain(g,ocean);
+    if (!thumbnail) {
+      const x = D.size-13,y = D.size-13;
+      g.beginPath();
+      g.arc(x,y,6.1,0,Math.PI*2);
+      g.moveTo(x,y-8);g.lineTo(x+1.7,y);g.lineTo(x,y+8);g.lineTo(x-1.7,y);g.closePath();
+      g.moveTo(x-8,y);g.lineTo(x+8,y);
+      g.moveTo(x-1.3,y-8.8);g.lineTo(x-.8,y-11);g.lineTo(x+.7,y-9);g.lineTo(x+1.1,y-11.2);
+      g.lineWidth = .32;
+      g.strokeStyle = '#f7edc9dc';
+      g.stroke();
+    }
+  }
+
+  function tornEdge() {
+    const edge = new Path2D();
+    const size = D.size, n = Math.ceil(size / 1.9);
+    for(let side=0;side<4;side++)for(let i=0;i<=n;i++){
+      const t=i/n*size;
+      const jitter = i===0||i===n ? 0 : G.hash(side,i,117)*.83;
+      const x=[t,size-jitter,size-t,jitter][side],y=[jitter,t,size-jitter,size-t][side];
+      if(!side&&!i)edge.moveTo(x,y);
+      else edge.lineTo(x,y);
+    }
+    edge.closePath();
+    return edge;
+  }
+
+  G.paper = { trace, texture, grain, noise, chart, tornEdge };
 })();

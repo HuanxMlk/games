@@ -11,9 +11,9 @@
   let homeScreen=false;
   let menu='';
   let meta;
-  let background;
   let designTimer=0;
-  let titleSeed;
+  let showcased;
+  let textured;
   let nextDisplay=0;
   G.on('frame',()=>{
     if(performance.now()<nextDisplay||G.debug||!settings.fps||homeScreen)return;
@@ -41,10 +41,19 @@
     document.body.classList.toggle('left-handed',settings.left);
     document.body.dataset.buttons=settings.buttons;
     document.body.dataset.quality=settings.quality;
+    updateTexture();
     G.audio.volume();
     document.getElementById('performance').hidden=!settings.fps;
     remember();
   }
+  function updateTexture(){
+    const texture=G.paper.texture();
+    if (textured===texture) return;
+    textured=texture;
+    document.documentElement.style.setProperty('--paper-grain', 'url('+texture.toDataURL()+')');
+  }
+  G.on('world', updateTexture);
+
   const canOpen=()=>!G.ui.overlay.locked;
 
   function segments(title, choices, get, set) {
@@ -117,18 +126,19 @@
     menu='';
     pane.closePanel();
   }
-  function beginPlay(slot){
+  function beginPlay(slot, origin, fresh = false){
     homeScreen=false;
     menu='';
     G.save.active=slot;
+    showcased=slot;
     meta.last=slot;
     remember();
     document.body.classList.remove('on-title');
-    G.hud.root.hidden=false;
+    G.hud.root.hidden=true;
     pane.overlay.classList.remove('title-overlay');
     pane.closePanel();
     G.audio.unlock();
-    G.emit('playing');
+    G.cinema.begin(origin, fresh);
   }
   function seedOf(text,difficulty){
     if(text.trim()){
@@ -176,13 +186,12 @@
     const more=pane.button('更多',()=>{seedWrap.hidden=!seedWrap.hidden;more.setAttribute('aria-expanded',String(!seedWrap.hidden));});
     more.setAttribute('aria-expanded','false');
     const start=pane.button('出发',()=>{
+      const origin=G.cinema.capture();
       G.save.active=0;
       G.clock=0;
       G.tide.diff=difficulty;
       G.worldgen.generate(seedOf(seed.value,difficulty));
-      beginPlay(slot);
-      if(!G.save.write())G.say(titleData.noSave);
-      G.hints.show('walk');
+      beginPlay(slot, origin, true);
     });
     start.className='start-island';
     const actions=document.createElement('div');
@@ -191,22 +200,18 @@
     pane.panel(panel,{dismiss:false});
   }
   function thumbnail(data,canvas){
-    canvas.width=156;canvas.height=76;
-    const ctx=canvas.getContext('2d');
-    const raw=typeof data?.h==='string'?atob(data.h):null;
-    const pixels=ctx.createImageData(canvas.width,canvas.height);
-    const pal=D.palette.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
-    for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
-      const mx=Math.floor((x-canvas.width/2)*1.65+80);
-      const my=Math.floor(y*1.9+8);
-      const index=T.index(mx,my);
-      const byte=raw&&T.inside(mx,my)?raw.charCodeAt(index):undefined;
-      const h=byte===undefined?-8:byte>127?byte-256:byte;
-      const rgb=pal[h-D.minHeight]||pal[0];
-      const i=(y*canvas.width+x)*4;
-      pixels.data.set([...rgb,255],i);
-    }
-    ctx.putImageData(pixels,0,0);
+    canvas.width = 156;
+    canvas.height = 76;
+    const ctx = canvas.getContext('2d');
+    const raw = typeof data?.h === 'string' ? atob(data.h) : null;
+    const height = (x, y) => {
+      if (!raw || !T.inside(x, y)) return D.minHeight;
+      const byte = raw.charCodeAt(T.index(x,y));
+      return byte > 127 ? byte - 256 : byte;
+    };
+    const size = canvas.width / 146;
+    ctx.setTransform(size, 0, 0, size, canvas.width / 2 - 80 * size, canvas.height / 2 - 80 * size);
+    for (const _ of G.paper.chart(ctx, height, { thumbnail: true, seed: data?.seed || D.initialSeed })) { /* draw the thumbnail */ }
   }
   function deleteIsland(slot,label){
     menu='delete';
@@ -218,11 +223,13 @@
   function islandCard(data,slot){
     const button=pane.button('',()=>{
       if(button.longPressed)return;
+      const origin=G.cinema.capture();
       if(data.broken||!G.save.load(slot)){deleteIsland(slot,titleData.broken);return;}
-      beginPlay(slot);
+      beginPlay(slot, origin);
     });
     button.className='island-card';
     button.dataset.slot=slot;
+    button.style.setProperty('--slant',(G.hash(slot,9,data.seed || D.initialSeed)*2-1)+'deg');
     const canvas=document.createElement('canvas');thumbnail(data,canvas);
     const label=document.createElement('span');
     const echoes=data.echoes?.length || 0;
@@ -244,11 +251,26 @@
     button.addEventListener('contextmenu',e=>{e.preventDefault();deleteIsland(slot,data.broken?titleData.broken:'删除这座岛？');});
     return button;
   }
+  function showcase() {
+    const slot = [meta.last, 1, 2, 3].find(slot => {
+      const data = G.save.read(slot);
+      return data && !data.broken;
+    }) || 0;
+    if (slot === showcased) return;
+    if (slot) G.save.load(slot);
+    else if (G.seed !== D.initialSeed || showcased) {
+      G.clock = 0;
+      G.worldgen.generate(D.initialSeed);
+    }
+    showcased = slot;
+  }
+
   function open(fromGame){
     if(fromGame){
       if(G.echoes.recording)G.echoes.finish();
       G.save.write();
     }
+    showcase();
     G.save.active=0;
     homeScreen=true;
     menu='title';
@@ -258,7 +280,8 @@
     G.buildUI.close();
     const root=document.createElement('section');
     root.className='title';
-    const title=document.createElement('h1');title.textContent='千我';
+    const title=document.createElement('h1');title.textContent=titleData.name;
+    title.dataset.cut=titleData.name;
     const english=document.createElement('p');english.className='wordmark';english.textContent=titleData.brand;
     const islands=document.createElement('div');islands.className='islands';
     let available;
@@ -269,6 +292,7 @@
     }
     const add=pane.button('＋ 新的岛',()=>newIsland(available));
     add.className='island-card new-card';
+    add.style.setProperty('--slant', (G.hash(71, 8, G.seed)*2-1)+'deg');
     islands.append(add);
     const settings=pane.button('设置',settingsPanel,{className:'title-settings'});
     root.append(title,english,islands,settings);
@@ -276,53 +300,14 @@
     pane.overlay.classList.add('title-overlay');
   }
 
-  function prepareBackground(){
-    const {w,h}=G.camera;
-    const dpr=G.render.dpr;
-    const key=[w,h,dpr,G.seed].join(',');
-    if(background?.key===key&&titleSeed===G.seed)return;
-    titleSeed=G.seed;
-    const paper=document.createElement('canvas');
-    paper.width=Math.round(w*dpr);paper.height=Math.round(h*dpr);
-    const ctx=paper.getContext('2d');
-    const cell=Math.max(1.5,Math.min(w/119,h/114));
-    ctx.setTransform(cell*dpr,0,0,cell*dpr,paper.width/2-80*cell*dpr,paper.height*.53-76*cell*dpr);
-    for(let k=-7;k<=D.maxHeight;k++){
-      const path=G.renderTerrain.contour(T.height,k-.5,6,6,153,153);
-      ctx.save();
-      ctx.translate(.55,-k*.41+.55);ctx.fillStyle='#16293264';ctx.fill(path);
-      ctx.translate(-.55,-.5);ctx.fillStyle=D.palette[k-D.minHeight];ctx.fill(path);
-      ctx.restore();
-    }
-    for(const item of G.trees)if(item.kind==='tree'){
-      const h=T.height(item.x,item.y);
-      G.render.ellipse(ctx,item.x,item.y-h*.41,.34,.30,'#214e4690');
-    }
-    background={paper,key};
-  }
-  function drawTitle(time){
-    prepareBackground();
-    const {w,h}=G.camera;
-    const ctx=G.render.context;
-    const color=ctx.createLinearGradient(0,0,0,h);
-    color.addColorStop(0,'#183139');color.addColorStop(.54,'#274751');color.addColorStop(1,'#132a36');
-    ctx.fillStyle=color;ctx.fillRect(0,0,w,h);
-    ctx.drawImage(background.paper,0,0,w,h);
-    const clock=time/1000;
-    for(let i=0;i<32;i++){
-      const x=((G.hash(i,2,37)*1.24+clock*(.002+i%5*.0007))%1.24-.12)*w;
-      const y=(.12+G.hash(i,5,71)*.73)*h;
-      const width=(.04+G.hash(i,3,86)*.26)*w;
-      const opacity=.032+.026*(.5+.5*Math.sin(clock*.22+i));
-      G.render.ellipse(ctx,x,y,width,1.2+width*.034,`rgba(212,204,241,${opacity})`);
-    }
+  function drawTitle(now){
+    G.cinema.title(now);
+    G.render.frame(1);
   }
 
   G.on('ready',()=>{
     apply();
     if(G.debug)return;
-    const last=G.save.read(meta.last);
-    if(last&&!last.broken&&last.seed!==G.seed)G.worldgen.generate(last.seed);
     open(false);
   });
   G.handleEscape=()=>{

@@ -9,7 +9,7 @@
   let buildMs = 0;
   let built = 0;
   let maxBuildMs = 0;
-  let work;
+  let work, overview;
 
   function shade(hex, factor) {
     const number = parseInt(hex.slice(1), 16);
@@ -38,6 +38,47 @@
     context.fillStyle = color;
     context.fill(path);
     context.translate(-dx, -dy);
+  }
+
+  function paperFace(g, shape, color, low) {
+    if (!low) fill(g, shape.path, '#10182632', .4, .33);
+    fill(g, shape.path, shade(color, low ? .76 : .65), 0, D.lift);
+    if (!low) fill(g, shape.path, shade(color, .76), 0, D.lift / 2);
+    g.fillStyle = color;
+    g.fill(shape.path);
+  }
+
+  function drawOverview(context, camera, split, group) {
+    const low = G.settings.quality === 'low';
+    const pad = 8, span = D.size + pad * 2, resolution = 4;
+    if (overview?.version !== T.elevationVersion || overview.low !== low) {
+      const layers = [];
+      for (let k = D.minHeight + 1; k <= D.maxHeight; k++) {
+        const shape = G.paper.trace((x,y) => T.height(x,y) >= k, -pad, -pad, D.size+pad, D.size+pad, { low });
+        if (shape.empty) break;
+        layers.push({ k, shape });
+      }
+      overview = { version:T.elevationVersion, low, layers,
+        lower:surface(null,span*resolution), upper:surface(null,span*resolution) };
+    }
+    if (overview.split !== split) {
+      overview.split = split;
+      for (const part of ['lower','upper']) {
+        const g=overview[part].getContext('2d');
+        g.setTransform(resolution,0,0,resolution,pad*resolution,pad*resolution);
+        g.clearRect(-pad,-pad,span,span);
+        for (const { k, shape } of overview.layers) {
+          if ((k < split) !== (part === 'lower')) continue;
+          g.save();
+          g.translate(0,-k*D.lift);
+          paperFace(g,shape,D.palette[k-D.minHeight],low);
+          if(!low)G.paper.grain(g,shape.path);
+          g.restore();
+        }
+      }
+    }
+    const p=camera.screen(-pad,-pad,0);
+    context.drawImage(overview[group],p.x,p.y,span*camera.cell,span*camera.cell);
   }
 
   function marks(k, x0, y0, x1, y1) {
@@ -161,11 +202,7 @@
       const color = D.palette[k - D.minHeight];
       g.save();
       g.translate(0, lift);
-      if (!low) fill(g, shape.path, '#10182632', .4, .33);
-      fill(g, shape.path, shade(color, low ? .76 : .65), 0, D.lift);
-      if (!low) fill(g, shape.path, shade(color, .76), 0, D.lift / 2);
-      g.fillStyle = color;
-      g.fill(shape.path);
+      paperFace(g, shape, color, low);
       if (built) {
         g.fillStyle = '#f3a64426';
         g.fill(built);
@@ -203,7 +240,7 @@
     buildMs = 0;
     maxBuildMs = 0;
     const lowQuality = G.settings.quality === 'low';
-    const resolution = Math.round((lowQuality ? 10 : 14) * dpr);
+    const resolution = Math.round((camera.cell < 12 ? 6 : lowQuality ? 10 : 14) * dpr);
     const a = camera.world(0, 0);
     const b = camera.world(camera.w, camera.h);
     frame = [];
@@ -256,7 +293,7 @@
     return ((chunk.lower?.width ?? 0) ** 2 + (chunk.upper?.width ?? 0) ** 2) * 4;
   }
   function memory() {
-    let bytes = work ? sizeOf(work.draft) : 0;
+    let bytes = (work ? sizeOf(work.draft) : 0) + (overview ? sizeOf(overview) : 0);
     for (const chunk of cache.values()) bytes += sizeOf(chunk);
     return bytes;
   }
@@ -274,7 +311,7 @@
       context.drawImage(sheet, left, top, right - left, bottom - top);
     }
   }
-  G.on('world', () => { cache.clear(); work = null; G.paper.texture(); });
+  G.on('world', () => { cache.clear(); work = overview = null; G.paper.texture(); });
   G.on('terrain', (x, y) => {
     for (const chunk of cache.values()) {
       if (x === undefined ||
@@ -285,5 +322,5 @@
       }
     }
   });
-  G.renderTerrain = { contour, prepare, draw, stats: () => ({ chunks: cache.size, bytes: memory(), buildMs, maxBuildMs, built, blank: frame.filter(c => !c.lower && !c.upper).length }) };
+  G.renderTerrain = { contour, prepare, draw, drawOverview, stats: () => ({ chunks: cache.size, bytes: memory(), buildMs, maxBuildMs, built, blank: frame.filter(c => !c.lower && !c.upper).length }) };
 })();

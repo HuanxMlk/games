@@ -79,9 +79,15 @@
   function frame(alpha) {
     render.interpolation=G.tide.waitUntil===null?alpha:1;
     resize();
-    const split = Math.ceil(G.cinema?.scene?.level ?? G.tide.level);
+    const scene = G.cinema?.scene;
+    const split = Math.ceil(scene?.level ?? G.tide.level);
     G.atmosphere.prepare();
-    G.renderTerrain.prepare(C, split, render.dpr);
+    const overview = scene?.title || scene?.quiet && C.cell < 13;
+    if (!scene?.title) G.renderTerrain.prepare(C, split, render.dpr);
+    const terrain = group => {
+      if(overview) G.renderTerrain.drawOverview(context,C,split,group);
+      else G.renderTerrain.draw(context,C,group);
+    };
     context.fillStyle = G.data.palette[0];
     context.fillRect(0, 0, C.w, C.h);
     const bounds = C.bounds(2);
@@ -90,19 +96,19 @@
     objects.sort((a, b) => a.y - b.y || a.id - b.id);
     function drawObjects(lower) {
       for (const item of objects) {
-        if (item.hidden || ((item.h ?? T.height(item.x, item.y)) < split) !== lower) continue;
+        if (item.hidden || scene?.title && item === G.player || ((item.h ?? T.height(item.x, item.y)) < split) !== lower) continue;
         if (item.kind === 'tree' || item.kind === 'rock' || item.kind === 'deadwood' || item.kind === 'stump') resource(context, item);
         else G.emit('drawEntity', context, item, alpha);
       }
     }
-    G.renderTerrain.draw(context, C, 'lower');
+    terrain('lower');
     drawObjects(true);
     G.emit('drawFog', context);
-    G.renderTerrain.draw(context, C, 'upper');
+    terrain('upper');
     drawObjects(false);
-    G.emit('drawWorld', context, alpha);
+    if (!scene?.quiet) G.emit('drawWorld', context, alpha);
     G.emit('drawLight', context);
-    G.emit('drawFeedback', context);
+    if (!scene?.quiet) G.emit('drawFeedback', context);
     render.entities = objects.length;
   }
 
@@ -132,14 +138,22 @@
     const load=actor.capacity?Math.min(1,(actor.carry?.length||0)/actor.capacity):0;
     const bob=actor.motion?Math.sin(actor.motion.age/actor.motion.duration*Math.PI)*2*(1+G.data.feedback.loadBob*load):0;
     g.translate(p.x,p.y-bob);
+    const pose = actor.kind === 'player' ? G.cinema?.scene?.pose : undefined;
     const sitting=actor.kind==='player'&&G.tide.waitUntil!==null;
-    g.scale(scale, scale*(sitting?.72:1));
+    g.scale(scale, scale*(pose !== undefined ? G.mix(.62, 1, pose) : sitting ? .72 : 1));
     ellipse(g, 3, 2, 10, 4, '#19252c45');
     const fabric = actor.color || '#e8604c';
     polygon(g, fabric, [[-facing*4,-20],[-facing*18,-18+flutter],[-facing*20,-13+flutter],[-facing*6,-15]]);
     G.emit('drawCarry', g, actor);
     polygon(g, actor.cloak || '#eae4d3', [[-2, -21], [3, -21], [9, -1], [-9, -1]]);
     polygon(g, actor.cloakShadow || '#bcb7a6', [[2, -20], [9, -1], [3, -1]]);
+    if (pose > .35 && pose < 1) {
+      const stretch = Math.sin((pose - .35) / .65 * Math.PI);
+      for (const side of [-1, 1]) {
+        polygon(g, actor.cloak || '#eae4d3', [[side*3,-15],[side*5,-20],
+          [side*(10+stretch*5),-13-stretch*17],[side*(8+stretch*5),-10-stretch*17]]);
+      }
+    }
     ellipse(g, facing, -26, 5.8, 6.1, actor.skin || '#fff0d6');
     ellipse(g, 3*facing, -26, .85, 1.05, '#243742');
     g.strokeStyle = fabric;

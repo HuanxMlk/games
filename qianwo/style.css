@@ -169,3 +169,71 @@ html:not(.scene-ready), html:not(.scene-ready) body { background: var(--paper); 
 @media (prefers-reduced-motion: reduce) {
   #tide-warning[data-danger="wet"], #record-edge { animation: none; }
 }
+
+:root {
+  --headline: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  --paper-surface: linear-gradient(#f3eee2ee,#f3eee2ee), var(--paper-grain);
+}
+body.on-title { background: #f3eee2; }
+.on-title #world { animation: title-ink .6s ease both; }
+#overlay.title-overlay { background: linear-gradient(180deg,#112b358a,#152b3c27 56%,#142a358f); }
+.title { animation: title-ink .6s ease both; }
+@keyframes title-ink { from { opacity: 0; } to { opacity: 1; } }
+.title h1 {
+  position: relative;
+  isolation: isolate;
+  font-family: var(--headline);
+  font-size: clamp(55px, 12vh, 112px);
+  color: #fffaf2;
+  text-shadow: .25px 0 #fffaf2, -.4px .18px #fffaf2, .35px -.3px #fffaf2;
+}
+.title h1::before, .title h1::after {
+  content: attr(data-cut);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: #d1bc94;
+  text-shadow: .5px -.3px #d1bc94;
+  transform: translate(.5px,1.5px) rotate(-.28deg);
+}
+.title h1::before {
+  color: #18283a;
+  text-shadow: 0 3px 12px #18283a85;
+  z-index: -2;
+  transform: translate(1px,3px) rotate(.23deg);
+}
+.wordmark { color: #f3eee2b3; letter-spacing: .42em; }
+.island-card {
+  background: var(--paper-surface);
+  background-size: auto, 180px;
+  color: #2b3440;
+  border: 0;
+  border-radius: 2px 3px 1px 4px;
+  box-shadow: 0 1px #22283866, 0 6px 14px #22283854;
+  transform: rotate(var(--slant,0deg));
+}
+.island-card:active { transform: translateY(1px) rotate(var(--slant,0deg)); box-shadow: 0 2px 5px #22283851; }
+.island-card .island-stamp { color: #fffaf0; }
+.new-card { background: var(--paper-surface); }
+#day-card {
+  position: absolute;
+  z-index: 6;
+  top: max(18%,calc(var(--top) + 12px));
+  left: 50%;
+  padding: .55em 2em;
+  color: #2b3440;
+  background: var(--paper-surface);
+  box-shadow: 0 1px #25334452, 0 6px 14px #25334428;
+  font: 700 clamp(19px, 4.6vh, 28px)/1.35 var(--headline);
+  pointer-events: none;
+  animation: first-day 1.65s ease both;
+}
+@keyframes first-day {
+  0% { opacity: 0; transform: translate(-50%, -10px); }
+  9%, 91% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #day-card { transform: translateX(-50%); animation-name: title-ink; animation-duration: .14s; }
+}
+html:not(.scene-ready), html:not(.scene-ready) body { background: #f3eee2; }

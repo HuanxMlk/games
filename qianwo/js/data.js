@@ -31,6 +31,10 @@
       dayFog: '159,149,215', nightFog: '166,158,223', indigo: '152,158,210',
       pulse: .04, echoRadius: .6, echoAlpha: .18, dawnSeconds: 6
     },
+    cinema: {
+      orbitSeconds: 60, orbitRadius: 18, orbitSpan: 142, titleTideSpeed: 6, twilight: .39,
+      flightSeconds: .8, startFog: 6, longRetreat: 6, shortRetreat: 2.15, dateSeconds: 1.65, dayLabel: '第 1 日'
+    },
     initialSeed: 3107
   };
 })();
@@ -313,6 +317,7 @@ G.data.settings = {
   music:.46,sfx:.68,left:false,movement:'follow',buttons:'medium',quality:'high',fps:false
 };
 G.data.title = {
+  name: '千我',
   difficulties:{quiet:'悠闲',high:'推荐',wild:'险峻',thousand:'它们都记得你'},
   buttons:{small:'小',medium:'中',large:'大'},
   brand:'Thousandfold',
