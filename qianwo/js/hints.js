@@ -8,35 +8,58 @@
   let active;
   let steps = 0;
   let pending = [];
-  const labels = [];
-
-  function noteLabel(g, text, x, y) {
-    if (!active) return;
-    const size = g.measureText(text);
-    labels.push({ left: x - size.width / 2, right: x + size.width / 2,
-      top: y - size.actualBoundingBoxAscent, bottom: y + size.actualBoundingBoxDescent });
+  const anchored = '#player-status,#tide-toggle,#tide-warning,#forecast,#pause-button,#map-button,'+
+    '#record-button,#terraform-button,#build-button,#blueprint-bar,#record-status,#terrain-tools,#terrain-status,#echo-live';
+  const { rect, area }=G.ui;
+  const gap=7;
+  function hud() {
+    return [...G.hud.root.querySelectorAll(anchored)].map(e=>e.getBoundingClientRect())
+      .filter(box=>box.width&&box.height).map(box=>rect(box.left-2,box.top-2,box.width+4,box.height+4));
   }
-
-  function place(p, camera) {
-    const width = bubble.offsetWidth;
-    const height = bubble.offsetHeight;
-    const side = width / 2 + 8;
-    const safe=G.ui.insets();
-    const x = G.clamp(p.x, side+safe.left, camera.w-side-safe.right);
-    const minTop = Math.max(safe.top, 85 - height);
-    const maxTop = camera.h - height - safe.bottom;
-    const preferred = G.clamp(p.y - camera.cell * 2 - height, minTop, camera.h - height - 45);
-    const nearby = labels.filter(label => label.left < x + side && label.right > x - side);
-    const gap = 6;
-    const fits = top => top >= minTop && top <= maxTop &&
-      nearby.every(label => top + height + gap <= label.top || top >= label.bottom + gap);
-    let top = preferred;
-    if (!fits(preferred)) {
-      const alternatives = nearby.flatMap(label => [label.top - height - gap, label.bottom + gap]);
-      top = alternatives.filter(fits).sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred))[0] ?? preferred;
+  function place(p,camera) {
+    const insets=G.ui.insets();
+    const safe=rect(insets.left,insets.top,camera.w-insets.left-insets.right,camera.h-insets.top-insets.bottom);
+    const obstacles=[...hud(),...G.ui.nameBoxes];
+    const cx=G.clamp(p.x,safe.left,safe.right);
+    const cy=G.clamp(p.y,safe.top,safe.bottom);
+    const above=Math.max(gap,camera.cell*1.65);
+    let width=bubble.offsetWidth,height=bubble.offsetHeight;
+    const fits=box=>box.left>=safe.left&&box.right<=safe.right&&box.top>=safe.top&&box.bottom<=safe.bottom;
+    const cost=box=>obstacles.reduce((sum,other)=>sum+area(box,other),0);
+    const spots=()=>[
+      rect(cx-width/2,cy-height-above,width,height),
+      rect(cx+gap,cy-height-above,width,height),
+      rect(cx-width-gap,cy-height-above,width,height),
+      rect(cx-width/2,cy+gap,width,height),
+      rect(cx+gap,cy-height/2,width,height),
+      rect(cx-width-gap,cy-height/2,width,height)
+    ];
+    let box=spots().find(box=>fits(box)&&!cost(box));
+    if(!box){
+      const max=Math.min(216,safe.right-safe.left);
+      bubble.style.maxWidth=max+'px';
+      width=bubble.offsetWidth;height=bubble.offsetHeight;
+      const wrap=spots();
+      box=wrap.find(box=>fits(box)&&!cost(box));
+      if(!box){
+        const xs=[cx-width/2,safe.left,safe.right-width];
+        const ys=[cy-height-above,cy+gap,safe.top,safe.bottom-height];
+        for (const obstacle of obstacles) {
+          xs.push(obstacle.left-width-gap,obstacle.right+gap);
+          ys.push(obstacle.top-height-gap,obstacle.bottom+gap);
+        }
+        const wanted=wrap[0];
+        let score=Infinity;
+        for(const x of xs)for(const y of ys){
+          const next=rect(G.clamp(x,safe.left,safe.right-width),G.clamp(y,safe.top,safe.bottom-height),width,height);
+          const weight=cost(next)*1e5+Math.hypot(next.left-wanted.left,next.top-wanted.top);
+          if(weight<score){box=next;score=weight;}
+        }
+      }
     }
-    bubble.style.left = x + 'px';
-    bubble.style.top = top + 'px';
+    bubble.style.left=box.left+'px';
+    bubble.style.top=box.top+'px';
+    return box;
   }
 
   function show(id, entity = G.player, text = G.data.hints[id]) {
@@ -47,6 +70,7 @@
     active = hint;
     active.end = G.clock + 6;
     bubble.textContent = text;
+    bubble.style.maxWidth='';
     bubble.hidden = false;
     G.emit('hintShown',id,text);
   }
@@ -58,7 +82,7 @@
     const next = pending.shift();
     if (next) show(next.id, next.entity, next.text);
   }
-  G.hints = { show, clear, noteLabel, pack: () => [...seen], restore(list) {
+  G.hints = { show, clear, place, pack: () => [...seen], restore(list) {
     seen = new Set(list || []);
     pending = [];
     active = null;
@@ -99,13 +123,13 @@
   });
   G.on('frame', () => {
     if (active) {
-      bubble.hidden = G.paused;
+      bubble.hidden = G.paused || G.cinema?.active;
       if (!bubble.hidden && active) {
         const item = active.entity;
         const camera = G.camera;
         place(camera.screen(item.x, item.y, item.h), camera);
       }
     }
-    labels.length = 0;
+
   });
 })();

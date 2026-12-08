@@ -43,12 +43,12 @@
     if (abyss <= 16) height = Math.round(Math.min(6, -9 + abyss * 1.35));
     const dx = x - D.places.camp.x;
     const dy = y - D.places.camp.y;
-    if (Math.abs(dx) <= 5 && dy >= -5 && dy <= 4) return 3;
+    if (Math.abs(dx) <= 5 && dy >= -5 && dy <= 4 && (Math.abs(dx) < 5 || dy > -5 && dy < 4)) return 3;
     if (Math.abs(dx) <= 4 && dy > 4 && dy <= 11) {
       return Math.abs(dx) === 4 ? 2 : 1;
     }
     if (Math.abs(dx) <= 5 && dy > 11 && dy <= 13) return 0;
-    if (Math.abs(dx + 6) <= 5 && Math.abs(dy + 10) <= 3) return 5;
+    if (Math.abs(dx + 6) <= 5 && Math.abs(dy + 10) <= 3 && (Math.abs(dx + 6) < 5 || Math.abs(dy + 10) < 3)) return 5;
     if (Math.abs(dx) <= 2 && dy >= -8 && dy < -5) return 4;
     return G.clamp(height, D.minHeight, D.maxHeight);
   }
@@ -97,7 +97,7 @@
   }
   function generate(seed = D.initialSeed, {legacyTrials=false}={}) {
     let validation;
-    for(let offset=0;offset<12;offset++){
+    for(let offset=0;offset<D.generationAttempts;offset++){
       draft((seed+offset*7919)|0,legacyTrials);
       validation=G.worldContent?.verify(legacyTrials);
       if(!validation||validation.ok)break;

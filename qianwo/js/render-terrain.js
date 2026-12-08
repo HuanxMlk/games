@@ -17,13 +17,6 @@
     return 'rgb(' + channels.map(channel => Math.min(255, Math.round(channel * factor))).join(',') + ')';
   }
 
-  function contour(sample, threshold, x0, y0, x1, y1, edges) {
-    const cut = G.paper.trace((x, y) => sample(x, y) > threshold, x0, y0, x1, y1,
-      { low: G.settings.quality === 'low', edges: Boolean(edges) });
-    if (edges) edges.addPath(cut.line);
-    return cut.path;
-  }
-
   function surface(canvas, size) {
     const sheet = canvas || document.createElement('canvas');
     if (sheet.width !== size || sheet.height !== size) {
@@ -83,7 +76,7 @@
 
   function marks(k, x0, y0, x1, y1) {
     const sand = new Path2D(), grass = new Path2D(), rock = new Path2D();
-    let ancient = false, built = false, fort = false;
+    let ancient = false, built = false, fort = false, warmSand = false;
     for (let y = Math.max(0, y0); y <= Math.min(D.size - 1, y1); y++) {
       for (let x = Math.max(0, x0); x <= Math.min(D.size - 1, x1); x++) {
         const i = T.index(x, y);
@@ -92,6 +85,7 @@
         built ||= Boolean(flags & D.flags.BUILT);
         fort ||= Boolean(flags & D.flags.FORT);
         if (mat === D.materials.ancient) { ancient = true; continue; }
+        warmSand ||= k > 0 && mat === D.materials.sand;
         const n = G.hash(x, y, 11);
         if (n >= .28 || k <= -3) continue;
         if (mat === D.materials.sand) {
@@ -108,7 +102,7 @@
         }
       }
     }
-    return { sand, grass, rock, ancient, built, fort };
+    return { sand, grass, rock, ancient, built, fort, warmSand };
   }
 
   function stone(g, path, x0, y0, x1, y1) {
@@ -176,7 +170,8 @@
       const built = texture.built ? region(i => T.flags[i] & D.flags.BUILT, { low }).path : null;
       const fort = texture.fort ? region(i => T.flags[i] & D.flags.FORT, { low, edges: !low }) : null;
       const slab = texture.ancient ? region(i => T.mat[i] === D.materials.ancient, { low, stone: true }).path : null;
-      layers.push({ k, lift, shape, texture, built, fort, slab, left, top, right, bottom });
+      const dunes = texture.warmSand ? region(i => T.mat[i] === D.materials.sand, { low }).path : null;
+      layers.push({ k, lift, shape, texture, built, fort, slab, dunes, left, top, right, bottom });
       yield;
     }
     return { layers, max };
@@ -197,12 +192,19 @@
     base.fillStyle = D.palette[0];
     base.fillRect(x0, y0, side, side);
     for (const layer of layers) {
-      const { k, lift, shape, texture, built, fort, slab, left, top, right, bottom } = layer;
+      const { k, lift, shape, texture, built, fort, slab, dunes, left, top, right, bottom } = layer;
       const g = k < split ? lower : upper;
       const color = D.palette[k - D.minHeight];
       g.save();
       g.translate(0, lift);
       paperFace(g, shape, color, low);
+      if (dunes) {
+        g.save();
+        g.clip(shape.path);
+        g.fillStyle = D.paper.warmSand;
+        g.fill(dunes);
+        g.restore();
+      }
       if (built) {
         g.fillStyle = '#f3a64426';
         g.fill(built);
@@ -241,37 +243,43 @@
     maxBuildMs = 0;
     const lowQuality = G.settings.quality === 'low';
     const resolution = Math.round((camera.cell < 12 ? 6 : lowQuality ? 10 : 14) * dpr);
-    const a = camera.world(0, 0);
-    const b = camera.world(camera.w, camera.h);
+    const a = camera.world(0, 0), b = camera.world(camera.w, camera.h);
+    const visible = { x0:Math.floor(a.x/side), y0:Math.floor(a.y/side),
+      x1:Math.floor(b.x/side), y1:Math.floor(b.y/side) };
+    const margin = 3;
+    const wanted = [];
     frame = [];
-    for (let y = Math.floor(a.y / side); y <= Math.floor(b.y / side); y++) {
-      for (let x = Math.floor(a.x / side); x <= Math.floor(b.x / side); x++) {
+    for (let y = Math.floor((a.y-margin)/side); y <= Math.floor((b.y+margin)/side); y++) {
+      for (let x = Math.floor((a.x-margin)/side); x <= Math.floor((b.x+margin)/side); x++) {
         const key = x + ',' + y;
         if (!cache.has(key)) cache.set(key, { x, y, dirty: true });
         const chunk = cache.get(key);
         chunk.used = stamp;
-        frame.push(chunk);
+        chunk.visible = x>=visible.x0&&x<=visible.x1&&y>=visible.y0&&y<=visible.y1;
+        wanted.push(chunk);
+        if(chunk.visible)frame.push(chunk);
       }
     }
     const distance = chunk => Math.hypot((chunk.x + .5) * side - camera.x, (chunk.y + .5) * side - camera.y);
-    frame.sort((a, b) => distance(a) - distance(b));
+    const priority = chunk => !chunk.visible ? 2 : chunk.lower || chunk.upper ? 1 : 0;
+    wanted.sort((a,b)=>priority(a)-priority(b)||distance(a)-distance(b));
     const inactive = [...cache.entries()].filter(([, chunk]) => chunk.used !== stamp)
       .sort((a, b) => a[1].used - b[1].used);
     let bytes = memory();
+    const budget = D.perf.maxBytes - G.render.bufferBytes();
     const reserve = side * side * resolution * resolution * 8 * D.perf.builds;
     for (const [key, chunk] of inactive) {
-      if (cache.size <= D.perf.maxChunks && bytes <= D.perf.maxBytes - reserve) break;
+      if (cache.size <= D.perf.maxChunks && bytes <= budget - reserve) break;
       bytes -= sizeOf(chunk);
       cache.delete(key);
     }
     const ready = chunk => !chunk.dirty && chunk.split === split && chunk.resolution === resolution && chunk.low === lowQuality;
     if (work && (work.chunk.used !== stamp || work.split !== split || work.resolution !== resolution)) work = null;
-    const pending = frame.filter(chunk => !ready(chunk));
-    pending.sort((a, b) => Number(Boolean(a.lower || a.upper)) - Number(Boolean(b.lower || b.upper)));
-    while (built < D.perf.builds && buildMs < D.perf.chunkMs * .72) {
+    const pending = wanted.filter(chunk => !ready(chunk));
+    while (built < D.perf.builds && buildMs < D.perf.chunkMs * .6) {
       if (!work) {
         const chunk = pending.shift();
-        if (!chunk || memory() + reserve / D.perf.builds > D.perf.maxBytes) break;
+        if (!chunk || memory() + reserve / D.perf.builds > budget) break;
         const draft = {};
         work = { chunk, draft, split, resolution, stages: build(chunk, draft, split, resolution, lowQuality) };
       } else if (pending[0] === work.chunk) pending.shift();
@@ -297,7 +305,19 @@
     for (const chunk of cache.values()) bytes += sizeOf(chunk);
     return bytes;
   }
-  function draw(context, camera, group) {
+  function draw(context, camera, group, split) {
+    const fillMissing = overview?.split === split && frame.some(chunk=>!chunk.lower&&!chunk.upper);
+    if (fillMissing) {
+      const clip=new Path2D();
+      for (const chunk of frame) if (!chunk.lower&&!chunk.upper) {
+        const p=camera.screen(chunk.x*side,chunk.y*side,0);
+        clip.rect(p.x,p.y,side*camera.cell,side*camera.cell);
+      }
+      context.save();
+      context.clip(clip);
+      drawOverview(context,camera,split,group);
+      context.restore();
+    }
     for (const chunk of frame) {
       const sheet = chunk[group];
       if (!sheet) continue;
@@ -322,5 +342,5 @@
       }
     }
   });
-  G.renderTerrain = { contour, prepare, draw, drawOverview, stats: () => ({ chunks: cache.size, bytes: memory(), buildMs, maxBuildMs, built, blank: frame.filter(c => !c.lower && !c.upper).length }) };
+  G.renderTerrain = { prepare, draw, drawOverview, stats: () => ({ chunks: cache.size, bytes: memory(), buildMs, maxBuildMs, built, blank: frame.filter(c => !c.lower && !c.upper).length }) };
 })();

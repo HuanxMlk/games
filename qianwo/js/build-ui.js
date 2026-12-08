@@ -37,8 +37,7 @@
       });
       item.dataset.blueprint=kind;
       item.setAttribute('aria-label',data.name);
-      const icon=document.createElement('strong');
-      icon.textContent=data.icon;
+      const icon=G.ui.icon(kind);
       const name=document.createElement('span');
       name.textContent=data.name;
       const material=document.createElement('small');
@@ -95,17 +94,6 @@
     g.strokeRect(p.x-s,p.y-s-offset,2*s,2*s);
     g.setLineDash([]);
   }
-  function nameLabel(g,label,x,y) {
-    g.font='11px -apple-system, sans-serif';
-    g.textAlign='center';
-    g.lineWidth=3;
-    g.strokeStyle='#142532de';
-    g.strokeText(label,x,y);
-    g.fillStyle='#f7efdc';
-    g.fillText(label,x,y);
-    G.hints.noteLabel(g,label,x,y);
-  }
-
   G.on('drawWorld',g=>{
     if (G.mode!=='blueprint' || !selected) return;
     const point=aim?.point || { x:G.player.gx+2,y:G.player.gy+1 };
@@ -192,14 +180,15 @@
     }
     g.restore();
 
-    if (item.kind==='bridge') {
+    if (item.kind==='bridge' && Array.isArray(item.cells)) {
       for(const cell of item.cells) {
+        if (!cell || !T.inside(cell.x,cell.y)) continue;
         const p=C.screen(cell.x,cell.y,item.high);
         polygon(g,'#7c5d46',[[p.x-s*.51,p.y-s*.29],[p.x+s*.51,p.y-s*.29],[p.x+s*.51,p.y+s*.33],[p.x-s*.51,p.y+s*.33]]);
         polygon(g,'#c0a074',[[p.x-s*.50,p.y-s*.38],[p.x+s*.50,p.y-s*.38],[p.x+s*.50,p.y+s*.23],[p.x-s*.50,p.y+s*.23]]);
       }
     }
-    if(item.kind==='zip'){
+    if(item.kind==='zip' && item.cells?.[1]){
       const a=C.screen(item.x,item.y),b=C.screen(item.cells[1].x,item.cells[1].y);
       g.lineWidth=1.5;g.strokeStyle='#e4d2b3';
       g.beginPath();g.moveTo(a.x,a.y);g.lineTo(a.x,a.y-s);g.lineTo(b.x,b.y-s);g.lineTo(b.x,b.y);g.stroke();
@@ -209,10 +198,11 @@
   G.on('drawEntity',(g,item)=>{
     if(item.kind==='blueprint'){
       const p=C.screen(item.x,item.y,item.high);
-      for(const cell of item.cells)outline(g,cell,'#fff6e6d6',0,item.high);
+      if (!Array.isArray(item.cells) || !item.cost || !item.delivered || !B[item.building]) return;
+      for(const cell of item.cells)if(cell)outline(g,cell,'#fff6e6d6',0,item.high);
       const cost=Object.entries(item.cost).map(([kind,n])=>G.items.name(kind)+' '+(item.delivered[kind]||0)+'/'+n).join('  ');
-      nameLabel(g,B[item.building].name,p.x,p.y-C.cell*.65);
-      nameLabel(g,cost,p.x,p.y-C.cell*1.22);
+      G.ui.name(B[item.building].name,p.x,p.y-C.cell*.65);
+      G.ui.name(cost,p.x,p.y-C.cell*1.22);
     } else if(B[item.kind]&&item.kind!=='yard')structure(g,item);
   });
 })();

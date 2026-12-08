@@ -25,6 +25,18 @@
     if (length<2 || length>8) return [];
     return Array.from({length},(_,i)=>({x:a.x+Math.sign(dx)*i,y:a.y+Math.sign(dy)*i}));
   }
+  function validShape(kind, point, cells, blueprint=false) {
+    const validCell=cell=>Number.isInteger(cell?.x)&&Number.isInteger(cell?.y)&&T.inside(cell.x,cell.y);
+    if (!validCell(point)||kind!=='home'&&!Object.hasOwn(B,kind)) return false;
+    if (cells===undefined) return !blueprint&&!B[kind]?.two;
+    if (!Array.isArray(cells)||!cells.every(validCell)||cells[0]?.x!==point.x||cells[0]?.y!==point.y) return false;
+    if (kind==='zip') return cells.length===2&&G.distance(cells[0],cells[1])>0;
+    if (kind!=='bridge') return cells.length===1;
+    const expected=pointsBetween(cells[0],cells.at(-1));
+    return cells.length>=2&&expected.length===cells.length&&
+      expected.every((cell,i)=>cell.x===cells[i].x&&cell.y===cells[i].y);
+  }
+
   function fit(kind, a, b, checkUnlock=true) {
     const plan=B[kind];
     if (!plan || checkUnlock && !unlocks.has(kind)) return {error:D.text.noBlueprint};
@@ -223,7 +235,7 @@
     return item;
   }
   G.build={
-    all,occupied,fit,cost,place,supply,finish,remove,canRemove,confirmRemove,deck,ladder,use,unlock,install,
+    all,occupied,fit,validShape,cost,place,supply,finish,remove,canRemove,confirmRemove,deck,ladder,use,unlock,install,
     lightAt,nearHome:actor=>G.structs.some(item=>item.kind==='monument' && G.distance(actor,item)<=3),
     get unlocked(){return unlocks;},
     canAffordMonument,

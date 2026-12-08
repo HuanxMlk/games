@@ -77,6 +77,7 @@
   }
 
   function frame(alpha) {
+    G.ui.resetNames();
     render.interpolation=G.tide.waitUntil===null?alpha:1;
     resize();
     const scene = G.cinema?.scene;
@@ -86,17 +87,18 @@
     if (!scene?.title) G.renderTerrain.prepare(C, split, render.dpr);
     const terrain = group => {
       if(overview) G.renderTerrain.drawOverview(context,C,split,group);
-      else G.renderTerrain.draw(context,C,group);
+      else G.renderTerrain.draw(context,C,group,split);
     };
     context.fillStyle = G.data.palette[0];
     context.fillRect(0, 0, C.w, C.h);
     const bounds = C.bounds(2);
     const objects = [...G.resourceIndex.range(bounds.x0, bounds.y0, bounds.x1, bounds.y1),
       ...(G.renderEntities?.(bounds) || [])];
+    G.emit('scenery', objects, bounds);
     objects.sort((a, b) => a.y - b.y || a.id - b.id);
     function drawObjects(lower) {
       for (const item of objects) {
-        if (item.hidden || scene?.title && item === G.player || ((item.h ?? T.height(item.x, item.y)) < split) !== lower) continue;
+        if (item.hidden || scene?.title && item === G.player || ((item.h ?? T.height(Math.round(item.x), Math.round(item.y))) < split) !== lower) continue;
         if (item.kind === 'tree' || item.kind === 'rock' || item.kind === 'deadwood' || item.kind === 'stump') resource(context, item);
         else G.emit('drawEntity', context, item, alpha);
       }
@@ -108,11 +110,19 @@
     drawObjects(false);
     if (!scene?.quiet) G.emit('drawWorld', context, alpha);
     G.emit('drawLight', context);
-    if (!scene?.quiet) G.emit('drawFeedback', context);
+    if (!scene?.quiet) {
+      G.emit('drawLabels', context);
+      G.emit('drawFeedback', context);
+    }
     render.entities = objects.length;
   }
 
-  const render = G.render = { frame, resize, canvas, context, ellipse, polygon, position, interpolation: 1, dpr: 1, entities: 0 };
+  function bufferBytes() {
+    const texture=G.data.paper.textureSize**2*4;
+    return canvas.width*canvas.height*4+texture+(G.map?.sheetBytes||0)+(G.atmosphere?.sheetBytes||0);
+  }
+
+  const render = G.render = { frame, resize, bufferBytes, reset() { canvas.width = canvas.width; }, canvas, context, ellipse, polygon, position, interpolation: 1, dpr: 1, entities: 0 };
 })();
 
 (() => {

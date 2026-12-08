@@ -23,6 +23,7 @@
   for (const [name, data] of Object.entries(A)) {
     const button = ui.button(data.name, () => setOperation(name));
     button.dataset.operation = name;
+    button.prepend(ui.icon(name));
     switcher.append(button);
   }
   G.hud.root.append(tool, switcher, status);

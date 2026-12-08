@@ -15,6 +15,19 @@
   const distance=new Float32Array(T.count);
   const water=sheet(T.size*2), wx=water.getContext('2d');
   const mini=sheet(152);
+  const compass=sheet(72);
+  {
+    const g=compass.getContext('2d');
+    g.setTransform(3,0,0,3,36,37);
+    const rose=new Path2D();
+    rose.arc(0,0,6.1,0,Math.PI*2);
+    rose.moveTo(0,-8);rose.lineTo(1.7,0);rose.lineTo(0,8);rose.lineTo(-1.7,0);rose.closePath();
+    rose.moveTo(-8,0);rose.lineTo(8,0);
+    rose.moveTo(-1.3,-8.8);rose.lineTo(-.8,-11);rose.lineTo(.7,-9);rose.lineTo(1.1,-11.2);
+    g.strokeStyle='#354652';
+    g.lineWidth=.36;
+    g.stroke(rose);
+  }
   const button=G.ui.button('',toggle,{id:'map-button'});
   button.setAttribute('aria-label','地图');
   button.append(mini);
@@ -173,6 +186,7 @@
     if(atlasReady)g.drawImage(atlas,0,0,T.size,T.size);
     g.drawImage(water,0,0,T.size,T.size);
     g.drawImage(mask,0,0,T.size,T.size);
+    if(!small)g.drawImage(compass,T.size-25,T.size-25,23,23);
     g.resetTransform();
     for(const site of ['south','west','north']){
       const ruin=G.data.places[site+'Entry'];
@@ -279,7 +293,7 @@
       zoomAt(zoom*Math.exp(-event.deltaY*.0015),event.clientX,event.clientY);
     },{passive:false});
   }
-  G.map={toggle, get sheetBytes(){return (atlas.width**2+draft.width**2+mask.width**2+water.width**2+mini.width**2+(main?.isConnected?main.width*main.height:0))*4;},pulse(item,duration){pulse={item,duration,until:performance.now()+duration};},revealAll(){discovered.fill(1);changedVisibility=true;}};
+  G.map={toggle, get sheetBytes(){return (atlas.width**2+draft.width**2+mask.width**2+water.width**2+mini.width**2+compass.width**2+(main?main.width*main.height:0))*4;},pulse(item,duration){pulse={item,duration,until:performance.now()+duration};},revealAll(){discovered.fill(1);changedVisibility=true;}};
   G.on('world',()=>{pulse=undefined;discovered.fill(0);changedVisibility=true;mapElevation=drawnT=-1;terrainAt=waterAt=-Infinity;painting=null;atlasReady=false;reveal(G.player.gx,G.player.gy,16);});
   G.on('arrive',actor=>{if(actor===G.player)reveal(actor.gx,actor.gy,14);});
   G.on('shortcut',action=>{if(action==='map'||action==='pause'&&panel?.isConnected)toggle();});

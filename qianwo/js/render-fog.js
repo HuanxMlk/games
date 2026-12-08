@@ -354,5 +354,6 @@
     g.globalAlpha=alpha;
   }
 
-  G.atmosphere = { prepare, rim, echoGlow, get fogDrawMs() { return fogDrawMs; } };
+  G.atmosphere = { prepare, rim, echoGlow, get fogDrawMs() { return fogDrawMs; },
+    get sheetBytes() { return (dim.width*dim.height+mist.width*mist.height)*4; } };
 })();

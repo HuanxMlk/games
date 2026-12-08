@@ -16,13 +16,9 @@
       !point(data.player) || !Array.isArray(data.player.carry) || !data.player.carry.every(item=>Object.hasOwn(G.data.items,item)) ||
       !Number.isFinite(data.player.hp) || !Number.isInteger(data.player.capacity) || data.player.capacity<0 || data.player.capacity>30 ||
       !Number.isInteger(data.player.maxHp) || data.player.maxHp<1 || data.player.maxHp>20 ||
-      ['trees','rocks','piles','structures'].some(key=>!records(data[key])) ||
-      ['blueprints','beasts','remnants','crystals'].some(key=>data[key]!==undefined&&!records(data[key]))) return false;
-    for(const item of data.structures)if(!['home',...Object.keys(G.data.build)].includes(item.kind)||
-      (item.kind==='yard'||item.kind==='mill')&&(!item.stock||Array.isArray(item.stock))||
-      item.cells&&!records(item.cells))return false;
-    for(const plan of data.blueprints||[])if(!Object.hasOwn(G.data.build,plan.building)||!records(plan.cells)||
-      !plan.cost||!plan.delivered)return false;
+      ['trees','rocks','piles'].some(key=>!records(data[key])) || !Array.isArray(data.structures) ||
+      data.blueprints!==undefined&&!Array.isArray(data.blueprints) ||
+      ['beasts','remnants','crystals'].some(key=>data[key]!==undefined&&!records(data[key]))) return false;
     if(data.echoes!==undefined&&(!Array.isArray(data.echoes)||data.echoes.some(actor=>
       typeof actor?.name!=='string'||!point(actor.startCell)||!Array.isArray(actor.steps)||
       !Number.isInteger(actor.carryCap)||actor.carryCap<0||actor.carryCap>30||
@@ -34,13 +30,33 @@
     return new Int8Array(decode(data.h).buffer).every(h=>h>=G.data.minHeight&&h<=G.data.maxHeight) &&
       decode(data.mat).every(mat=>mat<=G.data.materials.ancient) && decode(data.flags).every(flag=>flag<=31);
   }
+  function structures(data) {
+    const warnings=[];
+    function keep(item, plan=false) {
+      const kind=plan?item?.building:item?.kind;
+      const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
+      const isStock=kind==='yard'||kind==='mill';
+      const height=item?.high;
+      if (G.build.validShape(kind,item,item?.cells,plan) &&
+        (height===undefined||Number.isFinite(height)&&height>=G.data.minHeight&&height<=G.data.maxHeight) &&
+        (!item.orientation||point(item.orientation)) && (!isStock||plan||record(item.stock)) &&
+        (!plan||record(item.cost)&&record(item.delivered))) return true;
+      warnings.push({ message:G.data.title.removedBuilding, kind, x:item?.x, y:item?.y });
+      return false;
+    }
+    data.structures=data.structures.filter(item=>keep(item));
+    if (data.blueprints) data.blueprints=data.blueprints.filter(item=>keep(item,true));
+    data.warnings=warnings;
+    return data;
+  }
+
   function read(slot) {
     if(![1,2,3].includes(Number(slot))) return null;
     try {
       const raw=localStorage.getItem(prefix+slot);
       if(!raw)return null;
       const data=JSON.parse(raw);
-      return valid(data)?data:{broken:true};
+      return valid(data)?structures(data):{broken:true};
     } catch { return {broken:true}; }
   }
   function stores(items) {
@@ -82,6 +98,13 @@
       const height = new Int8Array(decode(data.h).buffer);
       const mat = decode(data.mat);
       const flags = decode(data.flags);
+      const structFlag=G.data.flags.STRUCT;
+      if (data.warnings.length) {
+        for (let i=0;i<flags.length;i++) flags[i]&=~structFlag;
+        for (const item of [...data.structures,...(data.blueprints||[])]) for (const cell of item.cells||[item]) {
+          flags[T.index(cell.x,cell.y)]|=structFlag;
+        }
+      }
       G.tide.diff = data.diff;
       const legacyTrials=!data.trials;
       G.worldgen.generate(data.seed,{legacyTrials});
@@ -93,6 +116,7 @@
           if((flags[i]&preserved)||height[i]!==T.h[i]||mat[i]!==T.mat[i])changed.add(i);
         }
       }
+      const hasHome=data.structures.some(item=>item.kind==='home');
       T.batch(() => {
         for (let i = 0; i < T.count; i++) {
           const x = i % T.size;
@@ -108,6 +132,7 @@
           T.setFlag(x,y,G.data.flags.NOGROW);
           newGround.add(i);
         });
+        G.trialTerrain.restoreFootholds();
       });
       for (const entity of [...data.trees, ...data.rocks, ...data.piles, ...data.structures]) G.reserveId(entity.id);
       const unchanged=item=>!newGround.has(T.index(item.x,item.y));
@@ -115,7 +140,7 @@
       G.rocks = data.rocks.filter(unchanged);
       G.piles = data.piles;
       for (const pile of G.piles) pile.wetSince = pile.wetAge ? G.clock - pile.wetAge : undefined;
-      G.structs = data.structures;
+      G.structs = hasHome ? data.structures : [G.home,...data.structures];
       for(const item of G.structs){
         if(item.darkTime)item.darkUntil=G.clock+item.darkTime;
         if(item.ringTime)item.ringUntil=G.clock+item.ringTime;
@@ -137,9 +162,12 @@
       G.tide.restore(data.pools?.filter(([i])=>!newGround.has(i)),data.poolAreas?.filter(([i])=>!newGround.has(i)));
       G.emit('restore', data);
       save.active = slot;
+      G.saveWarnings = data.warnings;
       return true;
     } catch { return false; }
   }
+  G.saveWarnings=[];
+  G.on('world',()=>{G.saveWarnings=[];});
   const save = G.save = { read, write, load, snapshot, active: 0,
     remove(slot) { try { localStorage.removeItem(prefix + slot); return true; } catch { return false; } } };
   let elapsed = 0;

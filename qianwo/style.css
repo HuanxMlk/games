@@ -237,3 +237,91 @@ body.on-title { background: #f3eee2; }
   #day-card { transform: translateX(-50%); animation-name: title-ink; animation-duration: .14s; }
 }
 html:not(.scene-ready), html:not(.scene-ready) body { background: #f3eee2; }
+
+:root {
+  --ink: #2b3440;
+  --paper-shadow: 0 1px 0 #26334452, 0 6px 14px #26334438;
+  --paper-cut: polygon(0 1px,20% .4px,57% 1px,86% 0,100% .6px,calc(100% - .6px) 52%,
+    100% calc(100% - 1px),74% 100%,48% calc(100% - .6px),18% 100%,.5px calc(100% - 1px),1px 48%);
+}
+.paper-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0 auto 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.paper-icon .icon-accent { stroke: #8a5467; }
+.panel:not(#map-panel), #ring button, #hint, #blueprint-bar, #blueprint-bar button,
+#terrain-tools button, :is(#terraform-button,#build-button,#record-button,#pause-button),
+.title-settings, :is(.panel,#forecast) button {
+  isolation: isolate;
+  border-color: #a2968473;
+  color: var(--ink);
+  background: var(--paper-surface);
+  background-size: auto, 178px;
+  box-shadow: var(--paper-shadow);
+}
+.panel:not(#map-panel) {
+  position: relative;
+  border-radius: 3px 5px 4px 2px;
+  background: transparent;
+  animation: paper-unfold .18s ease-out both;
+}
+.panel:not(#map-panel)::before, #hint::before, #blueprint-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--paper-surface);
+  background-size: auto, 178px;
+  clip-path: var(--paper-cut);
+  pointer-events: none;
+}
+.panel h2 { font-family: var(--headline); font-weight: 700; }
+.panel:not(#map-panel) button, #forecast button, .title-settings {
+  border-radius: 4px 5px 4px 3px;
+}
+.panel button:active, #ring button:active, #blueprint-bar button:active,
+#terrain-tools button:active, :is(#terraform-button,#build-button,#record-button,#pause-button):active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px #26334441;
+}
+#hint {
+  max-width: calc(100% - var(--left) - var(--right) - 8px);
+  transform: none;
+  background: transparent;
+  border-radius: 4px 3px 3px 4px;
+}
+#blueprint-bar { background: transparent; }
+#blueprint-bar button { border-radius: 4px 3px 4px 3px; }
+#ring button { border-radius: 6px 4px 6px 4px; }
+#terrain-tools [aria-pressed="true"], :is(#terraform-button,#build-button)[aria-pressed="true"] {
+  border-color: #9a665a;
+  background-color: #e7d9bc;
+  background-image: linear-gradient(#e8d6b9d9,#e8d6b9d9),var(--paper-grain);
+}
+#record-button[aria-pressed="true"] {
+  border: 2px solid #ba685f;
+  background: conic-gradient(#e9bcaa var(--recorded), #f3eee2 var(--recorded));
+}
+:is(#terraform-button,#build-button,#record-button) { border-radius: 9px 7px 9px 6px; }
+#forecast { background: var(--paper-surface); }
+@keyframes paper-unfold {
+  from { transform: scale(.96); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel:not(#map-panel) { animation-name: title-ink; }
+}
+#overlay .panel :is(.segments,.difficulty-cards) button[aria-pressed="true"],
+#overlay .panel button.start-island {
+  border-color: #98735d;
+  background: linear-gradient(#e5d4b6e9,#e5d4b6e9),var(--paper-grain);
+  color: var(--ink);
+}

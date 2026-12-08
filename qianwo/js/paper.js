@@ -59,7 +59,7 @@
     return kept;
   }
 
-  function trace(sample, x0, y0, x1, y1, { low = false, stone = false, edges = false, highlight = false, inspect = false, complement = false } = {}) {
+  function trace(sample, x0, y0, x1, y1, { low = false, stone = false, edges = false, highlight = false, inspect = false, complement = false, seed = G.seed } = {}) {
     const path = new Path2D();
     const line = edges ? new Path2D() : null;
     const upper = highlight ? new Path2D() : null;
@@ -106,7 +106,7 @@
         outgoing.delete(point);
         point = next;
       } while (point !== first);
-      const smoothed = smooth(raw, stone ? 1 : low ? 2 : 3, low || stone ? 0 : D.paper.cut, G.seed);
+      const smoothed = smooth(raw, stone ? 1 : low ? 2 : 3, low || stone ? 0 : D.paper.cut, seed);
       const cut = inspect || edges ? smoothed : compress(smoothed);
       path.moveTo(cut[0], cut[1]);
       let drawingEdge = false, drawingUpper = false;
@@ -192,7 +192,7 @@
     return 'rgb('+channels.map(v => Math.round(G.mix(neutral,v,factor))).join(',')+')';
   }
 
-  function* chart(g, sample, { thumbnail = false } = {}) {
+  function* chart(g, sample, { thumbnail = false, seed = G.seed } = {}) {
     const ocean = new Path2D();
     ocean.rect(-8,-8,D.size+16,D.size+16);
     g.fillStyle = '#748e97';
@@ -211,7 +211,7 @@
     let coast;
     for(let k = 0; k <= D.maxHeight; k++){
       const level = trace((x,y) => sample(x,y) >= k,-4,-4,D.size+3,D.size+3,
-        { edges: k % 3 === 0, low: thumbnail });
+        { edges: k % 3 === 0, low: thumbnail, seed });
       if (level.empty) break;
       if (k === 0) coast = level.line;
       g.fillStyle = chartTint(D.palette[k-D.minHeight],.75);
@@ -229,17 +229,7 @@
       g.stroke(coast);
     }
     grain(g,ocean);
-    if (!thumbnail) {
-      const x = D.size-13,y = D.size-13;
-      g.beginPath();
-      g.arc(x,y,6.1,0,Math.PI*2);
-      g.moveTo(x,y-8);g.lineTo(x+1.7,y);g.lineTo(x,y+8);g.lineTo(x-1.7,y);g.closePath();
-      g.moveTo(x-8,y);g.lineTo(x+8,y);
-      g.moveTo(x-1.3,y-8.8);g.lineTo(x-.8,y-11);g.lineTo(x+.7,y-9);g.lineTo(x+1.1,y-11.2);
-      g.lineWidth = .32;
-      g.strokeStyle = '#f7edc9dc';
-      g.stroke();
-    }
+
   }
 
   function tornEdge() {
@@ -256,5 +246,5 @@
     return edge;
   }
 
-  G.paper = { trace, texture, grain, noise, chart, tornEdge };
+  G.paper = { trace, texture, grain, chart, tornEdge };
 })();

@@ -135,7 +135,7 @@
       const p=queue.shift();
       for(const [dx,dy]of G.path.directions.slice(0,4)){
         const x=p.x+dx,y=p.y+dy,i=T.index(x,y);
-        if(!T.inside(x,y)||seen.has(i))continue;
+        if(!T.inside(x,y)||seen.has(i)||G.trialTerrain.foothold(x,y))continue;
         const h=T.height(x,y);
         if(h-level>item.hop)continue;
         if(h>level||Math.hypot(x-start.x,y-start.y)>3||G.tide.wet(x,y))return false;

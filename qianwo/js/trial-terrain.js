@@ -15,11 +15,29 @@
       heights.forEach((h,i)=>put(x+i*dx,y+i*dy,h,mat));
     }
 
-    square(dry,4,(x,y,r)=>{
-      if(r<=2||x===3&&Math.abs(y)<=1)return [-1,M.sand];
-      if(r===3)return [4,M.sand];
-      return [x===4?-1:x===-4?3:2,M.sand];
-    });
+    const basin = dryCells();
+    const rim = new Set();
+    const inlet = (x,y) => x === dry.x + 3 && Math.abs(y - dry.y) <= 1;
+    for (const i of basin) {
+      const {x,y}=T.cell(i);
+      for (const [dx,dy] of G.path.directions) rim.add(T.index(x+dx,y+dy));
+    }
+    for (let dy=-5;dy<=5;dy++) for (let dx=-6;dx<=5;dx++) {
+      if ((dx/6)**2+(dy/4.8)**2>1.08) continue;
+      put(dry.x+dx,dry.y+dy,dx>=4?-1:dx<0?3:2,M.sand);
+    }
+    for (const i of rim) {
+      const {x,y}=T.cell(i);
+      if (!basin.has(i) && !inlet(x,y)) put(x,y,4,M.sand);
+    }
+    for (const i of basin) {
+      const {x,y}=T.cell(i);
+      put(x,y,-1,M.sand);
+    }
+    for (let y=dry.y-1;y<=dry.y+1;y++) {
+      put(dry.x+3,y,-1,M.sand);
+      put(dry.x+4,y,-1,M.sand);
+    }
     for(let x=118;x<=125;x++)put(x,dry.y,3,M.sand);
     for(let x=135;x<=152;x++)put(x,dry.y,Math.max(-8,-1-Math.floor((x-135)/2)),M.sand);
     // Carry the existing wreck's drainage around the new sand ridge.
@@ -58,7 +76,29 @@
       const width=x>=30?2:0;
       for(let y=cage.y-width;y<=cage.y+width;y++)put(x,y,h,x<35?M.sand:M.earth);
     }
+    for (const {x,y,h} of cage.footholds) put(x,y,h,M.ancient);
   }
 
-  G.trialTerrain={stamp};
+  function dryCells() {
+    const cells=new Set();
+    for (const [row,[first,last]] of dry.basin.entries()) {
+      for (let x=first;x<=last;x++) cells.add(T.index(dry.x+x,dry.y+row-2));
+    }
+    return cells;
+  }
+
+  function foothold(x,y) {
+    return cage.footholds.some(cell=>cell.x===x&&cell.y===y&&T.height(x,y)===cell.h&&
+      T.mat[T.index(x,y)]===M.ancient);
+  }
+
+  function restoreFootholds() {
+    for (const {x,y,h} of cage.footholds) {
+      const i=T.index(x,y);
+      const used=T.flags[i]&(D.flags.STRUCT|D.flags.BUILT|D.flags.FORT);
+      if (!used&&T.h[i]===4&&T.mat[i]===M.earth) T.setHeight(x,y,h,M.ancient);
+    }
+  }
+
+  G.trialTerrain={stamp,dryCells,foothold,restoreFootholds};
 })();

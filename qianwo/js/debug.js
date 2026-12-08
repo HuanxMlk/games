@@ -2,10 +2,22 @@
   'use strict';
   if (!new URLSearchParams(location.search).has('debug')) return;
   const output = document.getElementById('performance');
+  const faults=new Map();
   const debug = G.debug = {
+    fault(phase, frames=1) {
+      if (phase!=='logic'&&phase!=='render') return false;
+      faults.set(phase,Math.max(0,Math.floor(Number(frames)||0)));
+      return true;
+    },
+    consumeFault(phase) {
+      const left=faults.get(phase)||0;
+      if (left) faults.set(phase,left-1);
+      return left>0;
+    },
     perf(show = true) {
       output.hidden = !show;
-      return { ...G.metrics, ...G.renderTerrain.stats(), dpr: G.render.dpr, entities: G.render.entities };
+      const terrain=G.renderTerrain.stats();
+      return { ...G.metrics, ...terrain, canvasBytes:terrain.bytes+G.render.bufferBytes(), dpr: G.render.dpr, entities: G.render.entities };
     },
     tp(x, y) {
       if (G.player) G.actor?.teleport(G.player, x, y);
@@ -84,7 +96,10 @@ if (G.debug && G.preview) {
 
 if (G.debug && G.build) {
   G.debug.learnAll = () => Object.keys(G.data.build).forEach(G.build.unlock);
-  G.debug.build = (kind, x, y, extra) => G.build.install(kind,x,y,extra);
+  G.debug.build = (kind, x, y, extra = {}) => {
+    if (!G.build.validShape(kind, {x,y}, extra?.cells)) return G.data.title.badBuilding;
+    return G.build.install(kind,x,y,extra);
+  };
 }
 
 if (G.debug && G.echoes) {

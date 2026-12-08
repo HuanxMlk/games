@@ -79,14 +79,17 @@
     G.music.wake();
   }
 
-  function finish() {
-    const { fresh, target } = passage;
-    move(target, target, 1);
+  function cancel() {
     passage = visual = null;
     date?.remove();
     date = null;
     document.body.classList.remove('in-passage');
     G.hud.root.hidden = false;
+  }
+  function finish() {
+    const { fresh, target } = passage;
+    move(target, target, 1);
+    cancel();
     if (fresh) G.hints.show('walk');
     G.emit('playing');
     if (fresh && !G.save.write()) G.say(D.title.noSave);
@@ -131,5 +134,5 @@
     window.addEventListener(event, consume, { capture: true, passive: false });
   }
 
-  G.cinema = { title, capture, begin, advance, get active() { return Boolean(passage); }, get scene() { return visual; } };
+  G.cinema = { title, capture, begin, advance, cancel, get active() { return Boolean(passage); }, get scene() { return visual; } };
 })();

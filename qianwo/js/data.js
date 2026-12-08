@@ -24,7 +24,7 @@
       northCity: { x: 80, y: 24, name: '北沉城' }
     },
     perf: { maxChunks: 24, maxBytes: 80 * 1024 ** 2, builds: 3, chunkMs: 4, targetMs: 12 },
-    paper: { cut: .025, wavelength: 1.5, textureSize: 256, textureSpan: 20, grain: .055, margin: 4 },
+    paper: { cut: .025, wavelength: 1.5, textureSize: 256, textureSpan: 20, grain: .055, margin: 4, warmSand: '#d5bd83e8' },
     atmosphere: {
       depths: [1, 3], opacity: [.38, .55, .70], lowOpacity: .62,
       puffs: 14, puffAlpha: .12, shoreGlow: .3, foamSpacing: .64, wetSeconds: 20,
@@ -35,6 +35,7 @@
       orbitSeconds: 60, orbitRadius: 18, orbitSpan: 142, titleTideSpeed: 6, twilight: .39,
       flightSeconds: .8, startFog: 6, longRetreat: 6, shortRetreat: 2.15, dateSeconds: 1.65, dayLabel: '第 1 日'
     },
+    generationAttempts: 24,
     initialSeed: 3107
   };
 })();
@@ -118,18 +119,18 @@ Object.assign(G.data.sounds, {
 });
 
 G.data.build = {
-  yard: {name:'堆场', icon:'▤', cost:{wood:2}, starting:true},
-  lamp: {name:'灯', icon:'◈', cost:{wood:2,amber:1}, starting:true, radius:5},
-  monument: {name:'回声碑', icon:'▴', cost:{stone:6,amber:2}},
-  ladder: {name:'木梯', icon:'≣', cost:{wood:3}},
-  bridge: {name:'栈桥', icon:'═', cost:{wood:2}, two:true, perCell:true},
-  tidebell: {name:'潮钟', icon:'♧', cost:{wood:1,stone:1}},
-  gate: {name:'闸门', icon:'▥', cost:{wood:2,stone:4}},
-  nursery: {name:'苗圃', icon:'❋', cost:{wood:2,pod:1}},
-  mill: {name:'潮磨', icon:'✣', cost:{wood:4,stone:2}},
-  zip: {name:'滑索', icon:'⤢', cost:{wood:2,stone:1}, two:true, perCell:true},
-  echoBell: {name:'回声钟', icon:'◉', cost:{stone:4,amber:2}},
-  tower: {name:'护灯塔', icon:'✦', cost:{stone:8,amber:4}, radius:9}
+  yard: {name:'堆场', cost:{wood:2}, starting:true},
+  lamp: {name:'灯', cost:{wood:2,amber:1}, starting:true, radius:5},
+  monument: {name:'回声碑', cost:{stone:6,amber:2}},
+  ladder: {name:'木梯', cost:{wood:3}},
+  bridge: {name:'栈桥', cost:{wood:2}, two:true, perCell:true},
+  tidebell: {name:'潮钟', cost:{wood:1,stone:1}},
+  gate: {name:'闸门', cost:{wood:2,stone:4}},
+  nursery: {name:'苗圃', cost:{wood:2,pod:1}},
+  mill: {name:'潮磨', cost:{wood:4,stone:2}},
+  zip: {name:'滑索', cost:{wood:2,stone:1}, two:true, perCell:true},
+  echoBell: {name:'回声钟', cost:{stone:4,amber:2}},
+  tower: {name:'护灯塔', cost:{stone:8,amber:4}, radius:9}
 };
 Object.assign(G.data.text, {
   occupied:'这里已经有东西', badLadder:'木梯要靠着 2–4 层的崖',
@@ -208,14 +209,16 @@ Object.assign(G.data.places,{
 });
 G.data.world = {
   trials:[
-    {id:'dry',name:'干匣',line:'雾来过，匣不开。',x:130,y:114,day:3,reward:3,near:{x:126,y:114}},
+    {id:'dry',name:'干匣',line:'雾来过，匣不开。',x:130,y:114,day:3,reward:3,near:{x:125,y:114},
+      basin:[[-1,1],[-3,2],[-4,2],[-3,2],[-1,1]]},
     {id:'steps',name:'叠阶',line:'它在等你走上来。',x:101,y:94,day:2,reward:3,near:{x:101,y:95}},
     {id:'bells',name:'迟钟',line:'先后不过一息。',x:112,y:33,screenX:113,day:5,reward:3,near:{x:112,y:33},
       bells:[{x:106,y:31},{x:120,y:31}]},
     {id:'lamps',name:'灯阶',line:'一夜不熄。',x:57,y:115,day:6,reward:3,near:{x:56,y:115},
       pads:[{x:55,y:118,h:4},{x:55,y:115,h:6},{x:55,y:112,h:8}]},
     {id:'pool',name:'引潮',line:'先请雾进来。',x:96,y:21,day:8,reward:3,near:{x:96,y:18}},
-    {id:'cage',name:'笼',line:'留它到天亮。',x:43,y:38,day:9,reward:3,near:{x:40,y:38}}
+    {id:'cage',name:'笼',line:'留它到天亮。',x:43,y:38,day:9,reward:3,near:{x:40,y:38},
+      footholds:[{x:42,y:39,h:5},{x:42,y:38,h:6}]}
   ],
   gates: {
     south:{x:102,y:139}, north:{x:81,y:17,sill:-7}, abyss:{x:65,y:88}
@@ -324,6 +327,12 @@ G.data.title = {
   broken:'这座岛的记忆坏掉了',
   noSpace:'三个岛位都已使用',
   noSave:'这座岛暂时无法保存',
+  recovered:'出了点小问题，已经帮你存好了',
+  interrupted:'出了点小问题',
+  continue:'继续',
+  back:'回到标题',
+  badBuilding:'建筑的位置或形状不完整',
+  removedBuilding:'已略过形状不完整的建筑',
   feedback:'系统已切换到低画质'
 };
 
@@ -353,3 +362,40 @@ Object.assign(G.data.sounds,{
   caught:[{hz:165,to:92,duration:.32,type:'triangle',volume:.12},
     {hz:294,duration:.17,delay:.105},{hz:370,duration:.18,delay:.225},{hz:494,duration:.28,delay:.345}]
 });
+
+G.data.paperIcons = {
+  yard:['M3 7L5 19h14l2-12M3 7h18M8 7v12m8-12v12','M8 4h8'],
+  lamp:['M8 6h8l3 12H5L8 6Zm2 0V4h4v2M7 21h10','M12 9v5m-2-2h4'],
+  monument:['M6 20l2-15 6-2 4 5 1 12H6Z','m12 8 2 3-2 3-2-3 2-3Z'],
+  ladder:['M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10',''],
+  bridge:['M2 17h20M4 17V9m16 8V9M4 11q8-8 16 0M8 10v7m8-7v7','M2 21q3-2 5 0m10 0q3-2 5 0'],
+  tidebell:['M4 6h16M6 6v15m12-15v15M8 16l1-6 3-1 3 1 1 6H8Z','M11 19h2'],
+  gate:['M4 5v15M20 5v15M4 9h16M4 15h16M8 9v6m8-6v6','M12 9v6'],
+  nursery:['M4 14h16l-2 6H6l-2-6ZM12 14v-4','M12 10Q4 11 5 5q5 0 7 5Zm0 0q0-5 6-6 1 5-6 6Z'],
+  mill:['M3 19h18M6 19V8l6-4 6 4v11','M12 8v8m-4-4h8m-7-3 6 6m-6 0 6-6'],
+  zip:['M3 17V7m18 14v-9M3 7l18 5','M12 10l-2 5 4 1 2-4'],
+  echoBell:['M4 6h16M6 6v15m12-15v15M8 16l1-6 3-1 3 1 1 6H8Z','m3 9-1 3 1 3m18-6 1 3-1 3M11 19h2'],
+  tower:['M7 22l2-10h6l2 10M7 8h10l-2-4h-6L7 8Zm2 0v4m6-4v4','M3 9h2m14 0h2M12 1v1'],
+  raise:['M4 18h16M12 15V4m-4 4 4-4 4 4','M7 21h10'],
+  dig:['M4 18h5m6 0h5M12 4v11m-4-4 4 4 4-4','M7 21h10'],
+  fort:['M12 3l7 3v7q-1 5-7 8-6-3-7-8V6Z','m9 12 2 2 4-4'],
+  axe:['m6 21 9-15m-2 1-3-2 2-3 7 4-2 4Z',''],
+  pick:['m7 21 7-14M5 8q5-8 15 1m-9-5 6 4',''],
+  walk:['M7 20l3-5 1-6m0 5 5 4v3M7 9l4 2 5 2m-5-6a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z',''],
+  take:['M4 15v5h16v-5','M12 15V4m-4 4 4-4 4 4'],
+  put:['M4 15v5h16v-5','M12 4v11m-4-4 4 4 4-4'],
+  remove:['M6 7l1 13h10l1-13M4 7h16M9 7V4h6v3','M10 10v6m4-6v6'],
+  more:['M4 11h2v2H4zm7 0h2v2h-2zm7 0h2v2h-2z',''],
+  home:['M3 10l9-7 9 7m-3-1v11h-4v-5h-4v5H6V9',''],
+  wait:['M7 4h10M7 20h10M8 4v3l4 5-4 5v3m8-16v3l-4 5 4 5v3',''],
+  use:['M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3Z',''],
+  route:['M5 18q7 1 7-4t7-8M3 18a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z','m15 6 4-1 1 4'],
+  play:['M8 5l11 7-11 7Z',''],
+  pause:['M8 5v14m8-14v14',''],
+  restart:['M5 9a7 7 0 1 1 0 6M5 4v5h5','']
+};
+G.data.ringIcons = {
+  砍伐:'axe',敲石:'pick',走近:'walk',全存:'put',全放:'put',拆除:'remove',
+  取消:'remove',更多:'more',回家:'home',等天亮:'wait',等黄昏:'wait',
+  使用:'use',升级:'raise',看路线:'route',继续:'play',暂停:'pause',解散:'remove',再试一次:'restart'
+};

@@ -7,6 +7,7 @@
   const height = (x, y) => G.build?.deck(x, y) ?? T.height(x, y);
   function direct(ax, ay, x, y, actor) {
     if (!T.inside(x, y) || (!actor?.ignoreStory && G.story?.blocked(x, y, ax, ay))) return false;
+    if (actor?.kind === 'beast' && G.trialTerrain?.foothold(x,y)) return false;
     const diff = height(x, y) - height(ax, ay);
     if (actor?.nav && !actor.nav(x, y, ax, ay, diff)) return false;
     if (diff <= (actor?.hop ?? 1)) return true;
