@@ -6,6 +6,7 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let visual, passage, titleAt;
   let date;
+  let terrainUntil = 0;
   let cueAt = 0;
   const ease = x => x * x * (3 - 2 * x);
   const short = () => G.settings.quality === 'low' || reduced.matches;
@@ -81,6 +82,7 @@
 
   function cancel() {
     passage = visual = null;
+    terrainUntil = 0;
     date?.remove();
     date = null;
     document.body.classList.remove('in-passage');
@@ -90,6 +92,7 @@
     const { fresh, target } = passage;
     move(target, target, 1);
     cancel();
+    terrainUntil = performance.now() + V.terrainSettleSeconds * 1000;
     if (fresh) G.hints.show('walk');
     G.emit('playing');
     if (fresh && !G.save.write()) G.say(D.title.noSave);
@@ -134,5 +137,5 @@
     window.addEventListener(event, consume, { capture: true, passive: false });
   }
 
-  G.cinema = { title, capture, begin, advance, cancel, get active() { return Boolean(passage); }, get scene() { return visual; } };
+  G.cinema = { title, capture, begin, advance, cancel, get active() { return Boolean(passage); }, get scene() { return visual; }, get detailedTerrain() { return visual?.quiet || performance.now() < terrainUntil; } };
 })();

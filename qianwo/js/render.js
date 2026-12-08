@@ -83,12 +83,8 @@
     const scene = G.cinema?.scene;
     const split = Math.ceil(scene?.level ?? G.tide.level);
     G.atmosphere.prepare();
-    const overview = scene?.title || scene?.quiet && C.cell < 13;
-    if (!scene?.title) G.renderTerrain.prepare(C, split, render.dpr);
-    const terrain = group => {
-      if(overview) G.renderTerrain.drawOverview(context,C,split,group);
-      else G.renderTerrain.draw(context,C,group,split);
-    };
+    G.renderTerrain.prepare(C, split, render.dpr, scene?.title ? 'title' : G.cinema.detailedTerrain);
+    const terrain = group => G.renderTerrain.draw(context, C, group, split);
     context.fillStyle = G.data.palette[0];
     context.fillRect(0, 0, C.w, C.h);
     const bounds = C.bounds(2);
@@ -107,6 +103,7 @@
     drawObjects(true);
     G.emit('drawFog', context);
     terrain('upper');
+    if (scene?.quiet) G.atmosphere.openSea(context, scene.level ?? G.tide.level);
     drawObjects(false);
     if (!scene?.quiet) G.emit('drawWorld', context, alpha);
     G.emit('drawLight', context);

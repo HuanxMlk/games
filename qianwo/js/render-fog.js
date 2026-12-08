@@ -17,7 +17,7 @@
   soft.fillStyle = cloud;
   soft.fillRect(0, 0, 64, 64);
 
-  let cached, beforeLevel, crest, lights = [], dark = 0;
+  let cached, cachedPools, beforeLevel, crest, lights = [], dark = 0;
   let shore = [], shoreVersion, shoreLevel, shoreWet, shorePaths;
   let fogDrawMs = 0;
   const highQuality = () => G.settings.quality !== 'low';
@@ -32,15 +32,15 @@
 
   function getPaths(level, visual) {
     const view = viewport(level, 0);
-    const version = visual ? T.elevationVersion : tide.floodVersion;
     const low = !highQuality();
     const localized = !visual && (tide.zoneLevel !== undefined || tide.surgeCells.size > 0);
+    const version = visual ? T.elevationVersion : localized ? tide.floodVersion : tide.revision;
     const bandsKey = [Math.ceil(level), ...F.depths.map(cut => Math.floor(level - cut))].join(',');
-    if (cached && cached.visual === visual && cached.version === version && cached.low === low &&
+    if (cached && cached.visual === visual && cached.localized === localized && cached.version === version && cached.low === low &&
       (!localized ? cached.bandsKey === bandsKey : Math.abs(cached.level - level) < .01) &&
       view.every((v, i) => i < 2 ? v >= cached.view[i] - 3 : v <= cached.view[i] + 3)) {
       if (!localized && cached.ocean) cached.ocean.height = level;
-      return cached;
+      return cached.surfaces;
     }
     const levels = new Set([level]);
     if (!visual) {
@@ -56,7 +56,7 @@
       return connected ? height - T.h[i] : -Infinity;
     };
     const options = { low, edges: true, complement: true };
-    function cutSurface(height, sample, pool) {
+    function cutSurface(height, sample) {
       const box = viewport(height, 9);
       const [x0, y0, x1, y1] = box;
       const width = x1 - x0 + 1;
@@ -69,26 +69,43 @@
       if (water.empty) return;
       const bands = low ? [] : F.depths.map(cut => G.paper.trace((x, y) => read(x, y) >= cut,
         ...box, { complement: true }).path);
-      surfaces.push({ height, water, bands, pool });
+      surfaces.push({ height, water, bands });
     }
-    for (const height of [...levels].sort((a, b) => a - b)) cutSurface(height, (x,y) => depth(x,y,height), false);
+    for (const height of [...levels].sort((a, b) => a - b)) cutSurface(height, (x,y) => depth(x,y,height));
 
-    if (!visual) {
-      const [x0, y0, x1, y1] = viewport(level, 12);
-      const pools = new Map();
-      for (let y = Math.max(0, y0); y <= Math.min(T.size - 1, y1); y++) {
-        for (let x = Math.max(0, x0); x <= Math.min(T.size - 1, x1); x++) {
-          const i = T.index(x, y), height = tide.pools[i];
-          if (!Number.isFinite(height)) continue;
-          if (!pools.has(height)) pools.set(height, true);
-        }
-      }
-      for (const height of pools.keys()) cutSurface(height, (x,y) =>
-        T.inside(x,y) && tide.pools[T.index(x,y)] === height ? height - T.height(x,y) : -Infinity, true);
+    cached = { surfaces, ocean: surfaces.find(surface => surface.height === level),
+      view, level, visual, localized, version, low, bandsKey };
+    return surfaces;
+  }
+
+  function poolPaths(level) {
+    if (!tide.groups.length) return [];
+    const low = !highQuality();
+    const box = viewport(level, 12);
+    if (cachedPools?.version === tide.floodVersion && cachedPools.low === low &&
+      box.every((v, i) => i < 2 ? v >= cachedPools.box[i] - 3 : v <= cachedPools.box[i] + 3)) {
+      return cachedPools.surfaces;
     }
-    cached = { surfaces, ocean: surfaces.find(surface => !surface.pool && surface.height === level),
-      view, level, visual, version, low, bandsKey };
-    return cached;
+    const levels = new Set();
+    const [x0, y0, x1, y1] = box;
+    for (let y = Math.max(0, y0); y <= Math.min(T.size - 1, y1); y++) {
+      for (let x = Math.max(0, x0); x <= Math.min(T.size - 1, x1); x++) {
+        const height = tide.pools[T.index(x, y)];
+        if (Number.isFinite(height)) levels.add(height);
+      }
+    }
+    const surfaces = [];
+    for (const height of levels) {
+      const depth = (x, y) => T.inside(x, y) && tide.pools[T.index(x, y)] === height ?
+        height - T.height(x, y) : -Infinity;
+      const water = G.paper.trace((x, y) => depth(x, y) > 0, ...box, { low, edges: true, complement: true });
+      if (water.empty) continue;
+      const bands = low ? [] : F.depths.map(cut =>
+        G.paper.trace((x, y) => depth(x, y) >= cut, ...box, { complement: true }).path);
+      surfaces.push({ height, water, bands, pool: true });
+    }
+    cachedPools = { version: tide.floodVersion, low, box, surfaces };
+    return surfaces;
   }
 
   function collectShore() {
@@ -208,7 +225,7 @@
   }
 
   G.on('world', () => {
-    cached = null;
+    cached = cachedPools = null;
     beforeLevel = undefined;
     shore = [];
     shoreVersion = shoreLevel = undefined;
@@ -224,7 +241,10 @@
     beforeLevel = level;
     const special = view ? null : G.specialNights.active;
     const tint = D.nights[special]?.color || (dark > .18 ? F.nightFog : F.dayFog);
-    for (const { height, water, bands, pool } of getPaths(level, Boolean(view?.level !== undefined)).surfaces) {
+    const visual = view?.level !== undefined;
+    const ocean = getPaths(level, visual);
+    const surfaces = visual ? ocean : ocean.concat(poolPaths(level));
+    for (const { height, water, bands, pool } of surfaces) {
       const p = C.screen(0,0,height);
       g.save();
       g.translate(p.x,p.y);
@@ -264,6 +284,44 @@
     }
     fogDrawMs = performance.now()-start;
   });
+
+  // Feather the distant seabed into the open ocean at the world boundary.
+  // The simulation, close camera, and tidal contours still see the original floor.
+  function openSea(g, level) {
+    const floor = D.palette[0];
+    const depth = level - D.minHeight;
+    const tint = (dark > .18 ? F.nightFog : F.dayFog).split(',').map(Number);
+    let color = [1, 3, 5].map(offset => parseInt(floor.slice(offset, offset + 2), 16));
+    const coat = (ink, alpha) => { color = color.map((value, i) => Math.round(G.mix(value, ink[i], alpha))); };
+    if (depth > 0) {
+      const low = !highQuality();
+      coat(tint, low ? F.lowOpacity : F.opacity[0]);
+      if (!low && depth >= F.depths[0]) coat(tint, (F.opacity[1] - F.opacity[0]) / (1 - F.opacity[0]));
+      if (!low && depth >= F.depths[1]) {
+        coat(tint.map(value => Math.round(value * .81)), (F.opacity[2] - F.opacity[1]) / (1 - F.opacity[1]));
+      }
+    }
+    const ocean = 'rgba(' + color.join(',') + ',';
+    const { seaInset, seaFeather, northSeaFeather } = D.cinema;
+    const screen = (coordinate, vertical) => vertical ? C.screen(0, coordinate, 0).y : C.screen(coordinate, 0, 0).x;
+    function fade(outer, inner, vertical) {
+      const from = screen(outer, vertical), to = screen(inner, vertical);
+      const length = vertical ? C.h : C.w;
+      if (from < to ? to <= 0 : to >= length) return;
+      const gradient = vertical ? g.createLinearGradient(0, from, 0, to) : g.createLinearGradient(from, 0, to, 0);
+      gradient.addColorStop(0, ocean + '1)');
+      gradient.addColorStop(1, ocean + '0)');
+      g.fillStyle = gradient;
+      const left = from < to ? 0 : to, right = from < to ? to : length;
+      if (vertical) g.fillRect(0, left, C.w, right - left);
+      else g.fillRect(left, 0, right - left, C.h);
+    }
+    const east = D.size - seaInset - .75;
+    fade(seaInset, seaInset + seaFeather, false);
+    fade(east, east - seaFeather, false);
+    fade(seaInset + 1, seaInset + 1 + northSeaFeather, true);
+    fade(east, east - seaFeather, true);
+  }
 
   function dawn() {
     return G.clamp((tide.t - (D.tide.length - F.dawnSeconds)) / F.dawnSeconds, 0, 1);
@@ -354,6 +412,6 @@
     g.globalAlpha=alpha;
   }
 
-  G.atmosphere = { prepare, rim, echoGlow, get fogDrawMs() { return fogDrawMs; },
+  G.atmosphere = { prepare, openSea, rim, echoGlow, get fogDrawMs() { return fogDrawMs; },
     get sheetBytes() { return (dim.width*dim.height+mist.width*mist.height)*4; } };
 })();

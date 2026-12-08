@@ -53,30 +53,75 @@
     return G.clamp(height, D.minHeight, D.maxHeight);
   }
 
+  function northProtection() {
+    const band = D.coast;
+    const edge = [
+      D.places.northEntry, D.world.gates.north, ...D.world.bells, D.world.rewards.north,
+      ...D.world.driftingWrecks, ...D.world.memories, ...D.world.ancient,
+      ...D.world.trials.flatMap(site => [site, site.near, ...(site.bells || [])])
+    ].filter(point => point.y < band.strip + band.guard + band.blend);
+    return Array.from({ length: band.strip }, (_, y) =>
+      Array.from({ length: D.size }, (_, x) => {
+        const distance = Math.min(...edge.map(point => Math.hypot(x - point.x, y - point.y)));
+        return G.clamp((distance - band.guard) / band.blend, 0, 1);
+      }));
+  }
+
+  function northShelf(seed) {
+    const band = D.coast;
+    const phase = G.hash(4, 19, seed) * Math.PI * 2;
+    return Array.from({ length: D.size }, (_, x) => {
+      const u = x / band.wavelength;
+      return band.midpoint + Math.sin(u * Math.PI * 2 + phase + noise(u / 2, .8, seed)) * band.variation +
+        (noise(u, .43, seed ^ 7121) - .5) * band.irregularity * 2;
+    });
+  }
+
+  function trimCoast(height, x, y, shelf, protection) {
+    if (!protection[y]) return height;
+    const cap = (y - shelf[x]) * D.coast.slope;
+    return G.clamp(Math.round(G.mix(height, Math.min(height, cap), protection[y][x])), D.minHeight, D.maxHeight);
+  }
+
+  function roundCamp(height, x, y) {
+    const dx = x - D.places.camp.x;
+    const dy = y - D.places.camp.y;
+    if (dx < -11 || dx > 5 || dy < -13 || dy > 4) return height;
+    const match = ([a, b]) => a === dx && b === dy;
+    if (D.campEdge.terrace.some(match)) return Math.min(2, height);
+    if (D.campEdge.shelf.some(match)) return Math.min(4, height);
+    return height;
+  }
+
   function fillIsland(items,max,seed,camp) {
     const home=items.filter(item=>G.distance(item,camp)<8);
     const region=items.filter(item=>G.distance(item,camp)>=8);
     region.sort((a,b)=>G.hash(a.x,a.y,seed)-G.hash(b.x,b.y,seed));
     return [...home,...region.slice(0,Math.max(0,max-home.length))];
   }
-  function draft(seed,legacyTrials) {
+  function draft(seed, legacyTrials, protection) {
     const random = G.random(seed);
     G.trees = [];
     G.rocks = [];
     const camp = D.places.camp;
+    const shelf = protection && northShelf(seed);
     T.batch(() => {
       for (let y = 0; y < D.size; y++) for (let x = 0; x < D.size; x++) {
-        const height = elevation(x, y, seed);
+        const original = elevation(x, y, seed);
+        const height = shelf ? roundCamp(trimCoast(original, x, y, shelf, protection), x, y) : original;
         const abyss = Math.max(Math.abs(x - D.places.abyss.x), Math.abs(y - D.places.abyss.y));
         const mat = abyss < 13 ? D.materials.ancient : material(height);
         T.setHeight(x, y, height, mat);
         T.setFlag(x, y, 255, false);
         if (abyss <= 1) T.setFlag(x, y, D.flags.ABYSS);
         if (G.distance({x, y}, camp) < 8 || mat === D.materials.ancient) continue;
-        if (height >= 1 && height <= 7 && random() < .20 + noise(x * .12, y * .12, seed) * .19) {
-          G.trees.push(G.entity('tree', x, y, { scale: .72 + random() * .46, hits: 3 }));
-        } else if (height >= 4 && random() < .058) {
-          G.rocks.push(G.entity('rock', x, y, { scale: .78 + random() * .42, hits: 5 }));
+        // Preserve the seeded resource sequence outside the strip.
+        if (original >= 1 && original <= 7 && random() < .20 + noise(x * .12, y * .12, seed) * .19) {
+          const scale = .72 + random() * .46;
+          if (height >= 1) G.trees.push(G.entity('tree', x, y, { scale, hits: 3 }));
+        } else if (original >= 4 && random() < .058) {
+          const scale = .78 + random() * .42;
+          if (height >= 4) G.rocks.push(G.entity('rock', x, y, { scale, hits: 5 }));
         }
       }
     });
@@ -97,10 +142,21 @@
   }
   function generate(seed = D.initialSeed, {legacyTrials=false}={}) {
     let validation;
-    for(let offset=0;offset<D.generationAttempts;offset++){
-      draft((seed+offset*7919)|0,legacyTrials);
-      validation=G.worldContent?.verify(legacyTrials);
-      if(!validation||validation.ok)break;
+    let candidate = seed;
+    for (let offset = 0; offset < D.generationAttempts; offset++) {
+      candidate = (seed + offset * 7919) | 0;
+      draft(candidate, legacyTrials);
+      validation = G.worldContent?.verify(legacyTrials);
+      if (!validation || validation.ok) break;
+    }
+    if (!legacyTrials) {
+      // Keep the original seeded landscape and its validation retry before trimming the edge.
+      draft(candidate, false, northProtection());
+      if (validation) {
+        const shore = G.worldContent.verify(false);
+        validation = { ...validation, routes: shore.routes, coastRatio: shore.ratio,
+          ok: validation.ok && Object.values(shore.routes).every(Boolean) };
+      }
     }
     G.seed=seed;
     G.worldValidation=validation;

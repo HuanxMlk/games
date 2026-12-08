@@ -92,13 +92,5 @@
       T.mat[T.index(x,y)]===M.ancient);
   }
 
-  function restoreFootholds() {
-    for (const {x,y,h} of cage.footholds) {
-      const i=T.index(x,y);
-      const used=T.flags[i]&(D.flags.STRUCT|D.flags.BUILT|D.flags.FORT);
-      if (!used&&T.h[i]===4&&T.mat[i]===M.earth) T.setHeight(x,y,h,M.ancient);
-    }
-  }
-
-  G.trialTerrain={stamp,dryCells,foothold,restoreFootholds};
+  G.trialTerrain={stamp,dryCells,foothold};
 })();

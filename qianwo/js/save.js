@@ -107,7 +107,7 @@
       }
       G.tide.diff = data.diff;
       const legacyTrials=!data.trials;
-      G.worldgen.generate(data.seed,{legacyTrials});
+      if (legacyTrials) G.worldgen.generate(data.seed, { legacyTrials });
       const changed=new Set();
       const newGround=new Set();
       if(legacyTrials){
@@ -132,8 +132,14 @@
           T.setFlag(x,y,G.data.flags.NOGROW);
           newGround.add(i);
         });
-        G.trialTerrain.restoreFootholds();
       });
+      if (!legacyTrials) {
+        G.seed = data.seed;
+        G.worldValidation = undefined;
+        G.emit('world', data.seed);
+        // World listeners install starting structures before the saved structures are restored.
+        T.flags.set(flags);
+      }
       for (const entity of [...data.trees, ...data.rocks, ...data.piles, ...data.structures]) G.reserveId(entity.id);
       const unchanged=item=>!newGround.has(T.index(item.x,item.y));
       G.trees = data.trees.filter(unchanged);

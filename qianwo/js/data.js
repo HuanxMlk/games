@@ -23,7 +23,7 @@
       westRuin: { x: 27, y: 84, name: '西崖遗迹' },
       northCity: { x: 80, y: 24, name: '北沉城' }
     },
-    perf: { maxChunks: 24, maxBytes: 80 * 1024 ** 2, builds: 3, chunkMs: 4, targetMs: 12 },
+    perf: { maxChunks: 24, maxBytes: 80 * 1024 ** 2, builds: 3, chunkMs: 4, targetMs: 12, vistaStep: 4, vistaDensity: .88 },
     paper: { cut: .025, wavelength: 1.5, textureSize: 256, textureSpan: 20, grain: .055, margin: 4, warmSand: '#d5bd83e8' },
     atmosphere: {
       depths: [1, 3], opacity: [.38, .55, .70], lowOpacity: .62,
@@ -33,7 +33,13 @@
     },
     cinema: {
       orbitSeconds: 60, orbitRadius: 18, orbitSpan: 142, titleTideSpeed: 6, twilight: .39,
-      flightSeconds: .8, startFog: 6, longRetreat: 6, shortRetreat: 2.15, dateSeconds: 1.65, dayLabel: '第 1 日'
+      flightSeconds: .8, terrainSettleSeconds: 1, seaInset: 8, seaFeather: 5.5, northSeaFeather: 2,
+      startFog: 6, longRetreat: 6, shortRetreat: 2.15, dateSeconds: 1.65, dayLabel: '第 1 日'
+    },
+    coast: { wavelength: 14, midpoint: 14, variation: 2.8, irregularity: 1.3, slope: 1.35, guard: 4, blend: 3, strip: 22 },
+    campEdge: {
+      terrace: [[-5,-5],[-5,-4],[-4,-5],[5,-5],[5,-4],[4,-5],[-5,4],[-5,3],[-4,4],[5,4],[5,3],[5,2]],
+      shelf: [[-11,-13],[-11,-12],[-10,-13],[-1,-13],[-1,-12],[-2,-13],[-11,-7],[-11,-8],[-10,-7]]
     },
     generationAttempts: 24,
     initialSeed: 3107
