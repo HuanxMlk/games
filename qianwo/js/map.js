@@ -1,11 +1,14 @@
 (() => {
   'use strict';
-  const T=G.terrain,C=G.camera;
+  const T=G.terrain;
   const discovered=new Uint8Array(T.count);
   const source=document.createElement('canvas');
   source.width=source.height=T.size;
   const sx=source.getContext('2d');
   const image=sx.createImageData(T.size,T.size);
+  const smooth=document.createElement('canvas');
+  smooth.width=smooth.height=T.size*2;
+  const smoothContext=smooth.getContext('2d');
   const colors=G.data.palette.map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)));
   const mini=document.createElement('canvas');
   mini.width=mini.height=152;
@@ -43,23 +46,24 @@
       image.data[j+3]=255;
     }
     sx.putImageData(image,0,0);
+    smoothContext.drawImage(source,0,0,smooth.width,smooth.height);
   }
 
   function view(canvas,small) {
-    const radius=19;
-    return small?{ x:canvas.width/2-G.player.x*canvas.width/(radius*2),
-      y:canvas.height/2-G.player.y*canvas.height/(radius*2),scale:canvas.width/(radius*2) }:
-      {x:(canvas.width-Math.min(canvas.width,canvas.height)*zoom)/2+offset.x,
-        y:(canvas.height-Math.min(canvas.width,canvas.height)*zoom)/2+offset.y,
-        scale:Math.min(canvas.width,canvas.height)*zoom/T.size };
+    const scale=small?canvas.width/38:Math.min(canvas.width,canvas.height)*zoom/T.size;
+    return {
+      x:canvas.width/2-(G.player.x+.5)*scale+(small?0:offset.x),
+      y:canvas.height/2-(G.player.y+.5)*scale+(small?0:offset.y),
+      scale
+    };
   }
   function draw(canvas,small) {
     refresh();
     const context=canvas.getContext('2d');
     const v=view(canvas,small);
-    context.fillStyle='#182735';context.fillRect(0,0,canvas.width,canvas.height);
-    context.imageSmoothingEnabled=false;
-    context.drawImage(source,v.x,v.y,v.scale*T.size,v.scale*T.size);
+    context.fillStyle='#15222f';context.fillRect(0,0,canvas.width,canvas.height);
+    context.imageSmoothingEnabled=true;
+    context.drawImage(smooth,v.x,v.y,v.scale*T.size,v.scale*T.size);
     const dots=[
       ...G.structs.map(item=>[item,item.ringUntil>G.clock?'#fff4b9':'#d0a977',small?2:3]),
       ...Object.values(G.data.places).map(item=>[item,'#ebd4a0',small?2:4]),
@@ -75,6 +79,13 @@
       G.render.ellipse(context,x,y,r*.72,r*.72,color);
     }
   }
+  function drawMain() {
+    const dpr=G.render.dpr;
+    const w=Math.round(main.clientWidth*dpr),h=Math.round(main.clientHeight*dpr);
+    if(!w||!h)return;
+    if(main.width!==w||main.height!==h){main.width=w;main.height=h;}
+    draw(main,false);
+  }
   function toggle() {
     if(panel?.isConnected){G.ui.closePanel();return;}
     if(G.paused)return;
@@ -85,6 +96,7 @@
     panel.append(main,G.ui.button('关闭',G.ui.closePanel));
     G.ui.panel(panel);
     offset={x:0,y:0};zoom=1;
+    drawMain();
     const pointers=new Map();
     let several=false;
     const span=()=>{
@@ -114,8 +126,9 @@
       if(!p||several){if(!pointers.size)several=false;return;}
       if(Math.hypot(p.x0-event.clientX,p.y0-event.clientY)>10)return;
       const rect=main.getBoundingClientRect();
-      const v=view(main,false), dpr=G.render.dpr;
-      const point={x:Math.floor(((event.clientX-rect.left)*dpr-v.x)/v.scale),y:Math.floor(((event.clientY-rect.top)*dpr-v.y)/v.scale)};
+      const v=view(main,false);
+      const point={x:Math.floor(((event.clientX-rect.left)*main.width/rect.width-v.x)/v.scale),
+        y:Math.floor(((event.clientY-rect.top)*main.height/rect.height-v.y)/v.scale)};
       if(!T.inside(point.x,point.y))return;
       G.ui.closePanel();
       G.cancelMove('tap');
@@ -142,10 +155,7 @@
   G.on('frame',()=>{
     if(performance.now()-lastMapTime<96)return;
     lastMapTime=performance.now();
-    if(panel?.isConnected){
-      const w=Math.round(main.clientWidth*G.render.dpr),h=Math.round(main.clientHeight*G.render.dpr);
-      if(w&&h&&(main.width!==w||main.height!==h)){main.width=w;main.height=h;}
-      draw(main,false);
-    }else draw(mini,true);
+    if(panel?.isConnected)drawMain();
+    else draw(mini,true);
   });
 })();

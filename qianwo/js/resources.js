@@ -132,10 +132,9 @@
   G.on('long', (x, y) => {
     if (G.mode || G.player.dead) return;
     const actor = G.player;
-    const point = C.screen(actor.x, actor.y, actor.h);
-    G.cancelMove('long');
-    if (Math.hypot(x - point.x, y - point.y + 12) < 22) { G.items.drop(actor, true); return; }
     const hit = C.pick(x, y);
+    G.cancelMove('long');
+    if (C.hitsPlayer(x, y, hit)) { G.items.drop(actor, true); return; }
     if (hit?.item) interact(hit.item, true, x, y);
   });
   G.on('highTide', () => {

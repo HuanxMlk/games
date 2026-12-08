@@ -38,6 +38,12 @@
       return { x0: Math.max(0, Math.floor(a.x)), y0: Math.max(0, Math.floor(a.y + D.minHeight * D.lift)),
         x1: Math.min(D.size - 1, Math.ceil(b.x)), y1: Math.min(D.size - 1, Math.ceil(b.y + D.maxHeight * D.lift)) };
     },
+    hitsPlayer(sx, sy, pick) {
+      const actor = G.player;
+      const point = this.screen(actor.x, actor.y, actor.h);
+      const selfDist = Math.hypot(sx - point.x, sy - point.y + 12);
+      return selfDist < 16 && (!pick?.item || selfDist < pick.rank);
+    },
     pick(sx, sy, objects = true) {
       let cell;
       for (let k = D.maxHeight; k >= D.minHeight; k--) {
@@ -68,7 +74,7 @@
           chosen = item;
         }
       }
-      return chosen ? { x: chosen.x, y: chosen.y, h: chosen.h ?? T.height(chosen.x, chosen.y), item: chosen } : cell;
+      return chosen ? { x: chosen.x, y: chosen.y, h: chosen.h ?? T.height(chosen.x, chosen.y), item: chosen, rank: closest } : cell;
     }
   };
   G.on('world', () => {

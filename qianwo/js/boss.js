@@ -224,7 +224,9 @@
     if(item.kind==='shadeCopy'){
       G.render.figure(g,item,.56);
       const p=C.screen(item.x,item.y,item.h);
-      g.font='11px sans-serif';g.textAlign='center';g.fillStyle='#e7cced';g.fillText(item.name,p.x,p.y-C.cell*1.5);
+      const y=p.y-C.cell*1.5;
+      g.font='11px sans-serif';g.textAlign='center';g.fillStyle='#e7cced';g.fillText(item.name,p.x,y);
+      G.hints.noteLabel(g,item.name,p.x,y);
     }
   });
   G.on('drawWorld',g=>{

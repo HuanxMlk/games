@@ -57,7 +57,7 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 .panel { padding: clamp(13px, 3vw, 30px); border-radius: 12px; box-shadow: 0 12px 40px #172c356b; background: var(--paper); color: var(--ink); text-align: center; max-width: 100%; }
 .panel button { margin: 4px; padding: 5px 16px; }
 .panel h2 { margin: 0 0 12px; font-size: 21px; font-weight: 650; }
-#hint { position: absolute; transform: translate(-50%, -100%); max-width: min(82vw, 580px); padding: 7px 14px; color: var(--ink); background: #f6f0dc; box-shadow: 0 3px 8px #1a2c3556; border-radius: 8px; font-size: 13px; text-align: center; }
+#hint { position: absolute; transform: translateX(-50%); width: max-content; max-width: min(82vw, 580px); padding: 7px 14px; color: var(--ink); background: #f6f0dc; box-shadow: 0 3px 8px #1a2c3556; border-radius: 8px; font-size: 13px; text-align: center; }
 #terraform-button { position: absolute; right: calc(var(--right) + 76px); bottom: calc(var(--bottom) + 26px); width: 54px; height: 54px; font-weight: 650; background: #1a2c35ed; }
 #terraform-button[aria-pressed="true"], #terrain-tools [aria-pressed="true"] { color: #26343a; background: #f3ebd7; }
 #terrain-tools { display: flex; position: absolute; right: calc(var(--right) + 141px); bottom: calc(var(--bottom) + 31px); gap: 3px; }
@@ -86,7 +86,7 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 .upgrade-cards button:disabled { opacity: .55; }
 #map-button { position: absolute; right: var(--right); top: var(--top); width: 76px; height: 76px; min-height: 44px; padding: 0; border-radius: 50%; overflow: hidden; box-shadow: 0 3px 11px #16293568; }
 #map-button canvas { width: 100%; height: 100%; }
-#map-panel { position:absolute; inset:0; display:grid; padding:0; border-radius:0;background:#182735; }
+#map-panel { position:absolute; inset:0; padding:0; border-radius:0; background:#15222f; }
 #map-panel canvas { width:100%; height:100%; touch-action:none; }
 #map-panel button { position:absolute; top:var(--top); right:var(--right); }
 #objective { cursor: pointer; max-width: min(44vw,380px); }
@@ -98,9 +98,10 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 .title h1 { margin: 0 0 0 .14em; color: #f3ecd9; font-size: clamp(43px,10.5vh,80px); font-weight: 700; letter-spacing: .14em; line-height: 1; text-shadow: 1px 3px 0 #172f3b,0 10px 40px #14262d; }
 .wordmark { margin: 7px 0 min(5vh,21px) .34em; color: #daceb4; text-transform: uppercase; font-size: 11px; font-weight: 630; letter-spacing: .34em; }
 .islands { display: flex; justify-content: center; gap: 10px; align-items: stretch; }
-.island-card { display: grid; grid-template-rows: 1fr auto; width: min(132px,22vw); height: min(104px,25vh); padding: 5px; background: #1c3843eb; color: #f1e8d3; border-color: #b9b2a17e; border-radius: 7px; box-shadow: 0 10px 20px #13293559; line-height: 1.2; overflow: hidden; }
+.island-card { position: relative; display: grid; grid-template-rows: 1fr auto; width: min(132px,22vw); height: min(104px,25vh); padding: 5px; background: #1c3843eb; color: #f1e8d3; border-color: #b9b2a17e; border-radius: 7px; box-shadow: 0 10px 20px #13293559; line-height: 1.2; overflow: hidden; }
 .island-card canvas { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 3px; }
 .island-card span { font-size: 11px; padding: 5px 0; }
+.island-card .island-stamp { position: absolute; top: 8px; right: 8px; padding: 3px 5px; border-radius: 6px; background: #1a2c35df; }
 .new-card { display: grid; place-content: center; font-size: 14px; border-style: dashed; }
 .title-settings { position: absolute; right: var(--right); bottom: var(--bottom); min-width: 56px; background: #253d46d9; font-size: 12px; }
 .new-island { width: min(520px,95vw); }

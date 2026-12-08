@@ -97,6 +97,7 @@
     g.strokeText(label,x,y);
     g.fillStyle='#f7efdc';
     g.fillText(label,x,y);
+    G.hints.noteLabel(g,label,x,y);
   }
 
   G.on('drawWorld',g=>{

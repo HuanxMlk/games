@@ -214,8 +214,7 @@
       return;
     }
     const useItem = pick.item && G.resources?.canInteract(pick.item);
-    const current = G.camera.screen(actor.x, actor.y, actor.h);
-    if (G.items && Math.hypot(sx - current.x, sy - current.y + 12) < 22) {
+    if (G.items && G.camera.hitsPlayer(sx, sy, pick)) {
       cancel('interact');
       G.items.drop(actor);
       return;

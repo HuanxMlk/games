@@ -8,6 +8,35 @@
   let active;
   let steps = 0;
   let pending = [];
+  const labels = [];
+
+  function noteLabel(g, text, x, y) {
+    if (!active) return;
+    const size = g.measureText(text);
+    labels.push({ left: x - size.width / 2, right: x + size.width / 2,
+      top: y - size.actualBoundingBoxAscent, bottom: y + size.actualBoundingBoxDescent });
+  }
+
+  function place(p, camera) {
+    const width = bubble.offsetWidth;
+    const height = bubble.offsetHeight;
+    const side = width / 2 + 8;
+    const x = G.clamp(p.x, side, camera.w - side);
+    const minTop = Math.max(8, 85 - height);
+    const maxTop = camera.h - height - 8;
+    const preferred = G.clamp(p.y - camera.cell * 2 - height, minTop, camera.h - height - 45);
+    const nearby = labels.filter(label => label.left < x + side && label.right > x - side);
+    const gap = 6;
+    const fits = top => top >= minTop && top <= maxTop &&
+      nearby.every(label => top + height + gap <= label.top || top >= label.bottom + gap);
+    let top = preferred;
+    if (!fits(preferred)) {
+      const alternatives = nearby.flatMap(label => [label.top - height - gap, label.bottom + gap]);
+      top = alternatives.filter(fits).sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred))[0] ?? preferred;
+    }
+    bubble.style.left = x + 'px';
+    bubble.style.top = top + 'px';
+  }
 
   function show(id, entity = G.player, text = G.data.hints[id]) {
     if (!text || seen.has(id) || pending.some(item => item.id === id)) return;
@@ -27,7 +56,7 @@
     const next = pending.shift();
     if (next) show(next.id, next.entity, next.text);
   }
-  G.hints = { show, clear, pack: () => [...seen], restore(list) {
+  G.hints = { show, clear, noteLabel, pack: () => [...seen], restore(list) {
     seen = new Set(list || []);
     pending = [];
     active = null;
@@ -54,13 +83,15 @@
   G.on('dusk', () => show('dusk', G.player,
     `${G.data.hints.dusk}：今晚会涨到 ${G.tide.prediction().high} 层，你在 ${Math.round(G.player.h)} 层`));
   G.on('frame', () => {
-    if (!active) return;
-    if (G.paused) { bubble.hidden = true; return; }
-    bubble.hidden = false;
-    if (G.clock >= active.end) { clear(active.id); return; }
-    const item = active.entity;
-    const p = G.camera.screen(item.x, item.y, item.h);
-    bubble.style.left = G.clamp(p.x, Math.min(200,G.camera.w/2), Math.max(G.camera.w-200,G.camera.w/2)) + 'px';
-    bubble.style.top = G.clamp(p.y - G.camera.cell * 2, 85, G.camera.h - 45) + 'px';
+    if (active) {
+      bubble.hidden = G.paused;
+      if (!G.paused && G.clock >= active.end) clear(active.id);
+      if (!bubble.hidden && active) {
+        const item = active.entity;
+        const camera = G.camera;
+        place(camera.screen(item.x, item.y, item.h), camera);
+      }
+    }
+    labels.length = 0;
   });
 })();

@@ -225,8 +225,16 @@
     button.dataset.slot=slot;
     const canvas=document.createElement('canvas');thumbnail(data,canvas);
     const label=document.createElement('span');
-    label.textContent=data.broken?titleData.broken:`第 ${data.day} 日${data.ending?' '+G.ending.stamps[data.ending-1]:''}`;
+    const echoes=data.echoes?.length || 0;
+    label.textContent=data.broken?titleData.broken:`第 ${data.day} 日${echoes?` · ${echoes} 个我`:''}`;
     button.append(canvas,label);
+    const stamp=G.ending.stamps[data.ending-1];
+    if(stamp){
+      const icon=document.createElement('span');
+      icon.className='island-stamp';
+      icon.textContent=stamp;
+      button.append(icon);
+    }
     let timer;
     button.addEventListener('pointerdown',()=>{
       button.longPressed=false;
