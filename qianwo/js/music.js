@@ -74,6 +74,15 @@
   G.on('echoChanged',()=>{
     for(const id of parts.keys())if(!G.echoes.list.some(actor=>actor.id===id))parts.delete(id);
   });
+  function chord(voices=G.echoes.list) {
+    for(const [i,actor] of voices.entries()){
+      const motif=phrase(actor);
+      G.audio.playMusic({hz:hz(58+octave(motif.notes.find(pitch=>pitch!==null))+12*(i%2)),
+        type:motif.timbre.type,duration:.5,volume:.075/Math.sqrt(voices.length)});
+    }
+  }
+  G.music={chord};
+  G.on('trialOpened',()=>chord());
   G.on('dusk',()=>G.audio.effect('tideRise'));
   G.on('arrive',(actor)=>{
     if(actor===G.player&&G.tide.wet(actor.gx,actor.gy,actor.h))G.audio.effect('wetStep');

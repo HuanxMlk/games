@@ -59,7 +59,7 @@
     region.sort((a,b)=>G.hash(a.x,a.y,seed)-G.hash(b.x,b.y,seed));
     return [...home,...region.slice(0,Math.max(0,max-home.length))];
   }
-  function draft(seed) {
+  function draft(seed,legacyTrials) {
     const random = G.random(seed);
     G.trees = [];
     G.rocks = [];
@@ -87,7 +87,7 @@
       G.rocks.push(G.entity('rock', camp.x + dx, camp.y + dy, { scale: 1, hits: 5 }));
     }
     if(G.worldContent){
-      const excluded=T.batch(()=>G.worldContent.stampTerrain());
+      const excluded=T.batch(()=>G.worldContent.stampTerrain(legacyTrials));
       G.trees=G.trees.filter(item=>!excluded.has(T.index(item.x,item.y)));
       G.rocks=G.rocks.filter(item=>!excluded.has(T.index(item.x,item.y)));
       G.trees=fillIsland(G.trees,D.resources.trees,seed+151,camp);
@@ -95,11 +95,11 @@
     }
     G.resourceIndex = G.spatial([...G.trees, ...G.rocks]);
   }
-  function generate(seed = D.initialSeed) {
+  function generate(seed = D.initialSeed, {legacyTrials=false}={}) {
     let validation;
     for(let offset=0;offset<12;offset++){
-      draft((seed+offset*7919)|0);
-      validation=G.worldContent?.verify();
+      draft((seed+offset*7919)|0,legacyTrials);
+      validation=G.worldContent?.verify(legacyTrials);
       if(!validation||validation.ok)break;
     }
     G.seed=seed;

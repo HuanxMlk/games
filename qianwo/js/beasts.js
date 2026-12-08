@@ -289,18 +289,20 @@
       day>=6?Math.floor((day-4)/2):0;
     return Math.round(Math.min(base,B[kind].max)*((D.tide.difficulties[diff]||D.tide.difficulties.high).beasts));
   }
-  function shore(kind,n){
+  function shore(kind,n,home=G.home) {
     const points=G.structs.map(item=>[item.x,item.y]).concat(G.echoes.list.map(item=>[item.gx,item.gy]));
     const player=G.player;
-    const home=G.home;
+    const local=home!==G.home;
+    const radius=local?12:C.spawnRange;
     const random=G.random(G.seed+G.tide.day*701+n*128+kind.length);
     const picks=[];
-    for(let y=Math.max(1,home.y-40);y<Math.min(T.size-1,home.y+41);y++)for(let x=Math.max(1,home.x-40);x<Math.min(T.size-1,home.x+41);x++){
+    for(let y=Math.max(1,home.y-radius);y<Math.min(T.size-1,home.y+radius+1);y++)
+      for(let x=Math.max(1,home.x-radius);x<Math.min(T.size-1,home.x+radius+1);x++){
       const d=Math.hypot(x-home.x,y-home.y);
-      if(d>C.spawnRange||Math.hypot(x-player.x,y-player.y)<C.nearSpawn||!G.tide.wet(x,y)||G.build.lightAt(x,y,kind==='giant'))continue;
+      if(d>radius||Math.hypot(x-player.x,y-player.y)<C.nearSpawn||!G.tide.wet(x,y)||G.build.lightAt(x,y,kind==='giant'))continue;
       if(!G.path.directions.slice(0,4).some(([u,v])=>!G.tide.wet(x+u,y+v)))continue;
       const near=Math.min(...points.map(([a,b])=>Math.hypot(x-a,y-b)));
-      const score=near+random()*13 + (Math.abs(x-player.x)<19&&Math.abs(y-player.y)<10?4:0)-
+      const score=(local?d*2:near)+random()*13 + (Math.abs(x-player.x)<19&&Math.abs(y-player.y)<10?4:0)-
         (kind==='eroder'&&x>home.x&&Math.abs(y-home.y)<14?5:0);
       picks.push({x,y,score});
     }
@@ -316,9 +318,14 @@
     for(const kind of Object.keys(B)){
       const current=night.born[kind]||0;
       if(tide.t<D.tide.riseAt+gaps[kind]+current*2||quantity(kind,tide.day)<=current||list.length>=24)continue;
-      const point=shore(kind,current);
-      if(point){spawn(kind,point.x,point.y);night.born[kind]=current+1;}
-      return;
+      const habitat=G.trials?.habitat(kind);
+      const local=habitat&&!list.some(item=>item.species===kind&&G.distance(item,habitat)<14);
+      const point=(local&&shore(kind,current,habitat))||shore(kind,current);
+      if(point){
+        spawn(kind,point.x,point.y);
+        night.born[kind]=current+1;
+        return;
+      }
     }
   }
   function stampPit(){

@@ -195,6 +195,16 @@ Object.assign(G.data.places,{
   shelf:{x:142,y:106,name:'东部大陆架'}
 });
 G.data.world = {
+  trials:[
+    {id:'dry',name:'干匣',line:'雾来过，匣不开。',x:130,y:114,day:3,reward:3,near:{x:126,y:114}},
+    {id:'steps',name:'叠阶',line:'它在等你走上来。',x:101,y:94,day:2,reward:3,near:{x:101,y:95}},
+    {id:'bells',name:'迟钟',line:'先后不过一息。',x:112,y:33,screenX:113,day:5,reward:3,near:{x:112,y:33},
+      bells:[{x:106,y:31},{x:120,y:31}]},
+    {id:'lamps',name:'灯阶',line:'一夜不熄。',x:57,y:115,day:6,reward:3,near:{x:56,y:115},
+      pads:[{x:55,y:118,h:4},{x:55,y:115,h:6},{x:55,y:112,h:8}]},
+    {id:'pool',name:'引潮',line:'先请雾进来。',x:96,y:21,day:8,reward:3,near:{x:96,y:18}},
+    {id:'cage',name:'笼',line:'留它到天亮。',x:43,y:38,day:9,reward:3,near:{x:40,y:38}}
+  ],
   gates: {
     south:{x:102,y:139}, north:{x:81,y:17,sill:-7}, abyss:{x:65,y:88}
   },
@@ -266,6 +276,13 @@ Object.assign(G.data.text,{
 });
 
 G.data.tide.difficulties.thousand={name:'千潮',base:3,every:1,cap:7,beasts:2};
+G.data.trial={
+  discovery:6, bellWindow:1.5, unfold:.6, sealEvery:3, sealSeconds:15, inscription:4
+};
+Object.assign(G.data.sounds,{
+  paperOpen:[{hz:1030,to:680,duration:.12,type:'triangle',volume:.035},
+    {hz:820,to:1240,duration:.17,delay:.08,type:'triangle',volume:.04}]
+});
 G.data.boss={
   phases:['记得你','三颗心','放不下'],
   armHits:6, strikeEvery:4.1, armWindow:1.5,

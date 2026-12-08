@@ -14,7 +14,8 @@
   let routeUntil=0;
   function cell(actor) { return {x:actor.gx,y:actor.gy}; }
   function ordinal(n) { return ['','一','二','三','四','五','六','七','八','九','十','十一','十二'][n] || String(n); }
-  function maxRecord() { if(G.boss?.recording) return 20; return E.length + (upgrades.length || 0)*E.upgrades.length.gain; }
+  const recordingLength=()=>E.length+(upgrades.length||0)*E.upgrades.length.gain+(G.trials?.recordBonus||0);
+  function maxRecord() { return G.boss?.recording?20:recordingLength(); }
   function strength() {return 1+(upgrades.speed||0)*.25;}
   function rename(day) {
     const n=ordinals[day]=(ordinals[day]||0)+1;
@@ -236,7 +237,11 @@
       const title=document.createElement('strong');
       const detail=document.createElement('span');
       title.textContent=data.name;
-      detail.textContent=price?`等级 ${i} · ${kind==='sense'?'避开雾潮':'+'+data.gain+data.suffix} · ${price} 雾珀`:D.text.noUpgrade;
+      if(kind==='length'){
+        const current=recordingLength();
+        const cap=current+(data.prices.length-i)*data.gain;
+        detail.textContent=price?`${current}/${cap} 秒 · +${data.gain} 秒 · ${price} 雾珀`:`${current}/${cap} 秒`;
+      }else detail.textContent=price?`等级 ${i} · ${kind==='sense'?'避开雾潮':'+'+data.gain+data.suffix} · ${price} 雾珀`:D.text.noUpgrade;
       button.append(title,detail);
       button.disabled=!price;
       row.append(button);
@@ -256,7 +261,9 @@
     if(item.state==='lost')options.push(['再试一次',()=>G.echoPlayback.restart(item)]);
     G.ui.openRing(x,y,options);
   }
+  G.on('trialOpened',()=>{if(recording&&!recording.temporary)recording.max=maxRecord();});
   G.echoes={
+    recordingLength,
     assemble,profile,remove,toggle,begin,finish,undoLast,inspect,upgrade,updateDanger,recordTime,
     get maxRecord(){return recording?.max??maxRecord();},get undo(){return undo;},
     get recording(){return recording;},get list(){return list;},get dangerCount(){return dangerCount;},

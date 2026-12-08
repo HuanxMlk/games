@@ -83,7 +83,16 @@
       const mat = decode(data.mat);
       const flags = decode(data.flags);
       G.tide.diff = data.diff;
-      G.worldgen.generate(data.seed);
+      const legacyTrials=!data.trials;
+      G.worldgen.generate(data.seed,{legacyTrials});
+      const changed=new Set();
+      const newGround=new Set();
+      if(legacyTrials){
+        const preserved=G.data.flags.BUILT|G.data.flags.FORT|G.data.flags.STRUCT;
+        for(let i=0;i<T.count;i++){
+          if((flags[i]&preserved)||height[i]!==T.h[i]||mat[i]!==T.mat[i])changed.add(i);
+        }
+      }
       T.batch(() => {
         for (let i = 0; i < T.count; i++) {
           const x = i % T.size;
@@ -92,10 +101,18 @@
           T.setFlag(x, y, 255, false);
           T.setFlag(x, y, flags[i]);
         }
+        if(legacyTrials)G.trialTerrain.stamp((x,y,h,material)=>{
+          const i=T.index(x,y);
+          if(changed.has(i))return;
+          T.setHeight(x,y,h,material);
+          T.setFlag(x,y,G.data.flags.NOGROW);
+          newGround.add(i);
+        });
       });
       for (const entity of [...data.trees, ...data.rocks, ...data.piles, ...data.structures]) G.reserveId(entity.id);
-      G.trees = data.trees;
-      G.rocks = data.rocks;
+      const unchanged=item=>!newGround.has(T.index(item.x,item.y));
+      G.trees = data.trees.filter(unchanged);
+      G.rocks = data.rocks.filter(unchanged);
       G.piles = data.piles;
       for (const pile of G.piles) pile.wetSince = pile.wetAge ? G.clock - pile.wetAge : undefined;
       G.structs = data.structures;
@@ -117,7 +134,7 @@
       G.tide.t = data.t;
       G.tide.level = G.tide.at(data.t);
       G.emit('restoreStructures', data);
-      G.tide.restore(data.pools,data.poolAreas);
+      G.tide.restore(data.pools?.filter(([i])=>!newGround.has(i)),data.poolAreas?.filter(([i])=>!newGround.has(i)));
       G.emit('restore', data);
       save.active = slot;
       return true;

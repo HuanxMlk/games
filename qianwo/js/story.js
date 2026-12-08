@@ -102,13 +102,14 @@
   }
   function trigger(item,actor){
     if(item.kind==='ancientBell')return strikeBell(item,actor);
+    if(item.kind==='trialBell')return G.trials.strike(item,actor);
     if(item.kind==='pillar')return G.boss?.strikePillar(item,actor);
     if(item.kind==='plate')return true;
     return false;
   }
   function mechanismTargets(step,actor){
     const command=G.echoPlayback.command;
-    const candidates=[...props,...(G.boss?.props||[])].filter(item=>item.kind===step.targetKind&&!item.hidden &&
+    const candidates=[...props,...(G.boss?.props||[]),...G.trials.mechanisms].filter(item=>item.kind===step.targetKind&&!item.hidden &&
       (!command?.claims.has(item.id)||command.claims.get(item.id)===actor.id));
     const direct=candidates.filter(item=>item.x===step.x&&item.y===step.y);
     return direct.length?direct:candidates.filter(item=>G.distance(item,step)<=6);

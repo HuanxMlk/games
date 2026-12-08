@@ -26,7 +26,7 @@
       }
     }
   }
-  function stampTerrain() {
+  function stampTerrain(legacyTrials) {
     exclusions=new Set();
     for(let y=117;y<=122;y++)for(let x=107;x<=116;x++){
       const rim=x===107||x===116;
@@ -71,10 +71,11 @@
       const ends=[[7,p.y],[152,p.y],[p.x,7],[p.x,152]];
       ramp([[p.x,p.y,p.h??-7],[...ends[side],-8]],M.sand);
     }
+    if(!legacyTrials)G.trialTerrain.stamp(cell);
     return exclusions;
   }
 
-  function verify() {
+  function verify(legacyTrials) {
     let land=0,high=0,largest=0;
     const trees=new Set(G.trees.map(tree=>T.index(tree.x,tree.y)));
     const seen=new Uint8Array(T.count);
@@ -100,6 +101,10 @@
     for(const site of ['peak','southEntry','westEntry','northEntry','abyssGate']){
       const target=D.places[site];
       routes[site]=!!G.path.find(actor,target);
+    }
+    for(const site of legacyTrials?[]:V.trials){
+      routes[site.id]=[site.near,...(site.bells||[]),...(site.pads||[])]
+        .every(target=>!!G.path.find(actor,target));
     }
     const terrace=T.height(x-6,y-10)>=5;
     const ratio=high/land;

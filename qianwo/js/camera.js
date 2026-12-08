@@ -63,7 +63,7 @@
       let chosen;
       let closest = Infinity;
       for (const item of [...resources, ...(G.interactables?.() || [])]) {
-        if (item.kind === 'stump' || item.hidden) continue;
+        if (item.kind === 'stump' || item.hidden || item.pickable === false) continue;
         const height = item.h ?? T.height(item.x, item.y);
         const point = this.screen(item.x, item.y, height);
         const offset = this.cell * (item.kind === 'tree' ? .62 : .3);

@@ -193,9 +193,11 @@
   }
 
   function evaporate() {
+    const ended=[];
     for (const group of poolGroups) {
       const next = group.low - D.evaporation;
       if (next <= T.h[group.deepest]) {
+        ended.push(group);
         const point = T.cell(group.deepest);
         const drop = { ...point, amount: G.clamp(Math.floor(group.originalArea / 8), 1, 6) };
         if (G.items) G.items.pile('amber', drop.amount, point.x, point.y, { fragment: true, source: 'pool' });
@@ -205,6 +207,7 @@
     }
     poolGroups = collectPools();
     tide.floodVersion++;
+    for(const group of ended)G.emit('evaporated',group);
   }
 
   function setGate(gate) {
