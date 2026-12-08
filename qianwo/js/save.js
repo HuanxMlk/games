@@ -117,7 +117,7 @@
         }
       }
       const hasHome=data.structures.some(item=>item.kind==='home');
-      T.batch(() => {
+      const restoreTerrain=()=>{
         for (let i = 0; i < T.count; i++) {
           const x = i % T.size;
           const y = (i / T.size) | 0;
@@ -125,6 +125,9 @@
           T.setFlag(x, y, 255, false);
           T.setFlag(x, y, flags[i]);
         }
+      };
+      T.batch(() => {
+        restoreTerrain();
         if(legacyTrials)G.trialTerrain.stamp((x,y,h,material)=>{
           const i=T.index(x,y);
           if(changed.has(i))return;
@@ -134,12 +137,15 @@
         });
       });
       if (!legacyTrials) {
+        // New islands are not regenerated on load: the saved cells are the island.
         G.seed = data.seed;
         G.worldValidation = undefined;
         G.emit('world', data.seed);
-        // World listeners install starting structures before the saved structures are restored.
-        T.flags.set(flags);
+        // World listeners stamp starting terrain (the pit) and structures; put the saved cells back.
+        T.batch(restoreTerrain);
       }
+      // Older saves predate the cage footholds; untouched cage floor gets them, as in M18.
+      T.batch(()=>G.trialTerrain.restoreFootholds());
       for (const entity of [...data.trees, ...data.rocks, ...data.piles, ...data.structures]) G.reserveId(entity.id);
       const unchanged=item=>!newGround.has(T.index(item.x,item.y));
       G.trees = data.trees.filter(unchanged);

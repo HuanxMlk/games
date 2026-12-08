@@ -36,7 +36,7 @@
       flightSeconds: .8, terrainSettleSeconds: 1, seaInset: 8, seaFeather: 5.5, northSeaFeather: 2,
       startFog: 6, longRetreat: 6, shortRetreat: 2.15, dateSeconds: 1.65, dayLabel: '第 1 日'
     },
-    coast: { wavelength: 14, midpoint: 14, variation: 2.8, irregularity: 1.3, slope: 1.35, guard: 4, blend: 3, strip: 22 },
+    coast: { wavelength: 23, detail: 8.5, ripple: 2.6, midpoint: 14.5, variation: 3, irregularity: 2.6, slope: .55, seaSlope: 1.4, jitter: 1.4, jitterScale: .2, guard: 4, blend: 3, strip: 40, fade: 8, rim: { start: 7.6, slope: .8, wobble: 7, scale: .07, jitter: .5 } },
     campEdge: {
       terrace: [[-5,-5],[-5,-4],[-4,-5],[5,-5],[5,-4],[4,-5],[-5,4],[-5,3],[-4,4],[5,4],[5,3],[5,2]],
       shelf: [[-11,-13],[-11,-12],[-10,-13],[-1,-13],[-1,-12],[-2,-13],[-11,-7],[-11,-8],[-10,-7]]

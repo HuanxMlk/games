@@ -69,18 +69,34 @@
 
   function northShelf(seed) {
     const band = D.coast;
-    const phase = G.hash(4, 19, seed) * Math.PI * 2;
-    return Array.from({ length: D.size }, (_, x) => {
-      const u = x / band.wavelength;
-      return band.midpoint + Math.sin(u * Math.PI * 2 + phase + noise(u / 2, .8, seed)) * band.variation +
-        (noise(u, .43, seed ^ 7121) - .5) * band.irregularity * 2;
-    });
+    // Three noise bands of unrelated wavelength give bays and headlands of uneven size.
+    return Array.from({ length: D.size }, (_, x) =>
+      band.midpoint + (noise(x / band.wavelength, .8, seed ^ 4421) - .5) * band.variation * 2 +
+      (noise(x / band.detail, .43, seed ^ 7121) - .5) * band.irregularity * 2 +
+      (noise(x / band.ripple, .27, seed ^ 3301) - .5) * band.irregularity);
   }
 
-  function trimCoast(height, x, y, shelf, protection) {
+  function trimCoast(height, x, y, shelf, protection, seed) {
+    const band = D.coast;
     if (!protection[y]) return height;
-    const cap = (y - shelf[x]) * D.coast.slope;
-    return G.clamp(Math.round(G.mix(height, Math.min(height, cap), protection[y][x])), D.minHeight, D.maxHeight);
+    // Below the shoreline the shelf drops away quickly so the world edge never cuts a terrace.
+    // The jitter keeps successive contours from repeating the shoreline shape.
+    const rise = y - shelf[x];
+    const cap = rise * (rise < 0 ? band.seaSlope : band.slope) + (noise(x * band.jitterScale, y * band.jitterScale, seed ^ 911) - .5) * band.jitter * 2;
+    const fade = G.clamp((band.strip - y) / band.fade, 0, 1);
+    const weight = protection[y][x] * fade * fade * (3 - 2 * fade);
+    return G.clamp(Math.round(G.mix(height, Math.min(height, cap), weight)), D.minHeight, D.maxHeight);
+  }
+
+  // The seabed slopes into the open ocean instead of ending in a cliff at the world boundary.
+  function sinkRim(height, x, y, seed) {
+    if (height >= 0) return height;
+    const rim = D.coast.rim;
+    const edge = Math.min(x, y, D.size - 1 - x, D.size - 1 - y);
+    const wobble = (noise(x * rim.scale, y * rim.scale, seed ^ 5077) * .6 +
+      noise(x * rim.scale * 2.7, y * rim.scale * 2.7, seed ^ 5381) * .4) * rim.wobble;
+    const cap = D.minHeight + (edge - rim.start - wobble) * rim.slope + (noise(x * .21, y * .21, seed ^ 6029) - .5) * rim.jitter * 2;
+    return G.clamp(Math.min(height, Math.round(cap)), D.minHeight, -1);
   }
 
   function roundCamp(height, x, y) {
@@ -108,7 +124,7 @@
     T.batch(() => {
       for (let y = 0; y < D.size; y++) for (let x = 0; x < D.size; x++) {
         const original = elevation(x, y, seed);
-        const height = shelf ? roundCamp(trimCoast(original, x, y, shelf, protection), x, y) : original;
+        const height = shelf ? sinkRim(roundCamp(trimCoast(original, x, y, shelf, protection, seed), x, y), x, y, seed) : original;
         const abyss = Math.max(Math.abs(x - D.places.abyss.x), Math.abs(y - D.places.abyss.y));
         const mat = abyss < 13 ? D.materials.ancient : material(height);
         T.setHeight(x, y, height, mat);
