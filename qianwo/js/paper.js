@@ -59,7 +59,7 @@
     return kept;
   }
 
-  function trace(sample, x0, y0, x1, y1, { low = false, stone = false, edges = false, highlight = false, inspect = false, complement = false, seed = G.seed } = {}) {
+  function trace(sample, x0, y0, x1, y1, { low = false, stone = false, edges = false, highlight = false, inspect = false, complement = false, edgeSegment, seed = G.seed } = {}) {
     const path = new Path2D();
     const line = edges ? new Path2D() : null;
     const upper = highlight ? new Path2D() : null;
@@ -114,7 +114,7 @@
         const j = (i + 2) % cut.length;
         const x = cut[i], y = cut[i + 1], nx = cut[j], ny = cut[j + 1];
         path.lineTo(nx, ny);
-        if (!edges && !highlight) continue;
+        if (!edges && !highlight && !edgeSegment) continue;
         const real = Math.min(x, nx) > x0 - .18 && Math.max(x, nx) < x1 + .18 &&
           Math.min(y, ny) > y0 - .18 && Math.max(y, ny) < y1 + .18;
         if (edges && real) {
@@ -128,6 +128,7 @@
           upper.lineTo(nx, ny);
         }
         drawingUpper = lit;
+        if (real && edgeSegment) edgeSegment(x, y, nx, ny);
       }
       path.closePath();
       rings?.push(inspect ? { raw, cut } : cut);

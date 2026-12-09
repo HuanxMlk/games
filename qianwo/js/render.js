@@ -71,7 +71,7 @@
   }
 
   function position(actor) {
-    if(!actor.motion||actor.previousX===undefined)return actor;
+    if ((!actor.motion && !actor.zip && actor.kind !== 'player') || actor.previousX === undefined) return actor;
     const f=render.interpolation;
     return {x:G.mix(actor.previousX,actor.x,f),y:G.mix(actor.previousY,actor.y,f),h:G.mix(actor.previousH,actor.h,f)};
   }
@@ -125,8 +125,11 @@
 (() => {
   'use strict';
   const C = G.camera;
+  const D = G.data;
   const { ellipse, polygon } = G.render;
   const floaters = [];
+  let hovered;
+  G.on('world', () => { hovered = undefined; floaters.length = 0; });
   G.say = (text, actor = G.player, duration = 1.5) => {
     floaters.push({ text, actor, end: G.clock + duration });
     if (floaters.length > 12) floaters.shift();
@@ -144,7 +147,10 @@
     }
     const load=actor.capacity?Math.min(1,(actor.carry?.length||0)/actor.capacity):0;
     const bob=actor.motion?Math.sin(actor.motion.age/actor.motion.duration*Math.PI)*2*(1+G.data.feedback.loadBob*load):0;
-    g.translate(p.x,p.y-bob);
+    const bump = actor.bump;
+    const nudge = bump?.until > G.clock ? D.handling.bump * C.cell *
+      Math.sin(Math.PI * (bump.until - G.clock) / D.handling.bumpTime) / Math.hypot(bump.x, bump.y) : 0;
+    g.translate(p.x + (bump?.x ?? 0) * nudge, p.y - bob + (bump?.y ?? 0) * nudge);
     const pose = actor.kind === 'player' ? G.cinema?.scene?.pose : undefined;
     const sitting=actor.kind==='player'&&G.tide.waitUntil!==null;
     g.scale(scale, scale*(pose !== undefined ? G.mix(.62, 1, pose) : sitting ? .72 : 1));
@@ -176,14 +182,93 @@
   G.on('drawEntity', (g, item) => {
     if (item.kind === 'player') figure(g, item, item.dead ? G.clamp(item.dead - G.clock, 0, 1) : 1);
   });
-  G.on('drawWorld', g => {
-    if (!G.player?.destination) return;
-    const p = C.screen(G.player.destination.x, G.player.destination.y);
+  function drawElevation(g, point, h) {
+    g.font = 'bold 12px -apple-system, sans-serif';
+    g.textAlign = 'left';
+    g.lineWidth = 3;
+    g.strokeStyle = '#24353c';
+    g.fillStyle = '#fff3db';
+    g.strokeText(D.text.elevation(h), point.x + C.cell * .55, point.y + 3);
+    g.fillText(D.text.elevation(h), point.x + C.cell * .55, point.y + 3);
+  }
+  function drawRoute(g, actor) {
+    const goal = actor.destination;
+    if (!goal) return;
+    let previous = actor.motion?.h ?? actor.h;
+    const ground = actor.moveTarget?.options?.closest;
+    if (ground) {
+      for (const next of actor.route) {
+        const h = G.path.height(next.x, next.y);
+        const point = C.screen(next.x, next.y, h);
+        const r = C.cell * (h > previous ? .105 : h < previous ? .05 : .075);
+        if (point.x >= 0 && point.x <= C.w && point.y >= 0 && point.y <= C.h) {
+          ellipse(g, point.x, point.y, r, r, '#fff3db70');
+        }
+        previous = h;
+      }
+    }
+    const h = G.path.height(goal.x, goal.y);
+    const p = C.screen(goal.x, goal.y, h);
     g.strokeStyle = '#f9f2e6bf';
     g.lineWidth = 1.4;
     g.beginPath();
     g.ellipse(p.x, p.y, 8 + Math.sin(G.clock * 5), 4, 0, 0, Math.PI * 2);
     g.stroke();
+    if (ground) drawElevation(g, p, h);
+  }
+  function drawNeighbors(g, actor) {
+    if (!actor.walking && (actor.motion || G.clock - actor.lastStep < D.handling.neighborIdle)) return;
+    const { gx, gy } = actor;
+    const origin = G.path.height(gx, gy);
+    g.globalAlpha = D.handling.edgeAlpha;
+    g.lineWidth = 1.5;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const [dx, dy] of G.path.directions) {
+      const x = gx + dx, y = gy + dy;
+      if (!G.terrain.inside(x, y)) continue;
+      const diff = G.path.height(x, y) - origin;
+      const up = diff >= 2 && !G.path.edge(gx, gy, x, y, actor);
+      const down = diff <= -3 && !actor.abilities.glide && G.path.edge(gx, gy, x, y, actor);
+      if (!up && !down) continue;
+      const p = C.screen(gx + dx * .43, gy + dy * .43, origin);
+      const r = C.cell * .16;
+      g.strokeStyle = up ? '#fff4d6' : '#ffd193';
+      g.beginPath();
+      g.moveTo(p.x - r, p.y);
+      g.lineTo(p.x, p.y + (up ? -r : r));
+      g.lineTo(p.x + r, p.y);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  function drawHover(g) {
+    const mouse = G.input.mouse();
+    const target = mouse && C.pick(mouse.x, mouse.y, false);
+    if (!target || document.querySelector('#ring:not([hidden])')) { hovered = undefined; return; }
+    const now = performance.now();
+    if (!hovered || hovered.x !== target.x || hovered.y !== target.y || hovered.h !== target.h) {
+      hovered = { ...target, since: now };
+    }
+    if (now - hovered.since < D.handling.hoverMs) return;
+    const h = G.path.height(target.x, target.y);
+    const p = C.screen(target.x, target.y, h);
+    const side = C.cell * .94;
+    g.strokeStyle = '#f8efdaae';
+    g.lineWidth = 1;
+    g.strokeRect(p.x - side / 2, p.y - side / 2, side, side);
+    drawElevation(g, p, h);
+  }
+  G.on('drawWorld', g => {
+    if (G.paused || G.mode || G.player.dead || G.cinema?.active || G.ui.title?.active) {
+      hovered = undefined;
+      return;
+    }
+    g.save();
+    drawNeighbors(g, G.player);
+    drawRoute(g, G.player);
+    drawHover(g);
+    g.restore();
   });
   G.on('drawFeedback', g => {
     g.font = 'bold 14px -apple-system, sans-serif';

@@ -8,7 +8,12 @@
   let drag = null;
   let multi = false;
   let aim = { x: 0, y: 0 };
-  const axis = (positive, negative) => Number(positive.some(key => keys.has(key))) - Number(negative.some(key => keys.has(key)));
+  let mouse;
+  let press;
+  const vectors = { d:[1,0], arrowright:[1,0], a:[-1,0], arrowleft:[-1,0],
+    s:[0,1], arrowdown:[0,1], w:[0,-1], arrowup:[0,-1] };
+  const axis = (positive, negative) => Number(keys.has(positive[0]) || keys.has(positive[1]))
+    - Number(keys.has(negative[0]) || keys.has(negative[1]));
 
   function pair() {
     const [a, b] = pointers.values();
@@ -34,6 +39,7 @@
   });
   canvas.addEventListener('pointermove', event => {
     aim = { x: event.clientX, y: event.clientY };
+    mouse = event.pointerType === 'mouse' ? aim : undefined;
     const pointer = pointers.get(event.pointerId);
     if (!pointer) return;
     const before = pointers.size > 1 ? pair() : null;
@@ -57,6 +63,7 @@
     if (!drag) G.cancelMove?.('manual');
     drag = pointer;
   });
+  canvas.addEventListener('pointerleave', () => { mouse = undefined; });
   function release(event, cancelled) {
     const p = pointers.get(event.pointerId);
     if (!p) return;
@@ -97,7 +104,13 @@
     const key = event.key.toLowerCase();
     if (key === ' ' || key.startsWith('arrow') || shortcuts[key]) event.preventDefault();
     if(key==='escape'&&!event.repeat&&G.handleEscape){G.handleEscape();return;}
-    if (!G.paused) keys.add(key);
+    if (!G.paused && !G.cinema?.active && vectors[key]) {
+      if (!event.repeat && !keys.has(key)) {
+        const [x, y] = vectors[key];
+        press = { x, y, at: performance.now() };
+      }
+      keys.add(key);
+    }
     if (event.repeat) return;
     if (shortcuts[key]) G.emit('shortcut', shortcuts[key]);
     if (G.paused) return;
@@ -108,20 +121,27 @@
     }
   });
   document.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
-  window.addEventListener('blur', () => { keys.clear(); drag = null; });
+  function clearMovement() { keys.clear(); drag = press = mouse = undefined; }
+  window.addEventListener('blur', clearMovement);
+  G.on('world', clearMovement);
   G.input = {
     direction() {
       if (drag) {
-        const point = G.settings.movement === 'joystick' ? {x: drag.sx, y: drag.sy} : C.screen(G.player.x, G.player.y, G.player.h);
+        const actor = G.render.position(G.player);
+        const point = G.settings.movement === 'joystick' ? {x: drag.sx, y: drag.sy} : C.screen(actor.x, actor.y, actor.h);
         const x = drag.x - point.x;
         const y = drag.y - point.y;
         const distance = Math.hypot(x, y);
         const angle = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * Math.PI / 4;
-        if (distance > 7) return { x: Math.round(Math.cos(angle)), y: Math.round(Math.sin(angle)), rate: G.clamp(distance / 70, .2, 1) };
+        if (distance > G.data.handling.dragDeadzone) return { x: Math.round(Math.cos(angle)), y: Math.round(Math.sin(angle)),
+          rate: G.clamp(distance / G.data.handling.dragDistance, G.data.handling.dragMin, 1) };
       }
       return { x: axis(['d', 'arrowright'], ['a', 'arrowleft']), y: axis(['s', 'arrowdown'], ['w', 'arrowup']) };
     },
-    aim: () => aim
+    aim: () => aim,
+    mouse: () => mouse,
+    press: () => press,
+    consumePress() { press = undefined; }
   };
   G.on('drawWorld', context => {
     const p = pointers.size === 1 && !multi && !G.mode ? pointers.values().next().value : null;

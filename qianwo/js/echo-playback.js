@@ -243,6 +243,18 @@
       G.actor.route(actor,actor.endCell);
     }
   }
+  function traceMove(actor, step) {
+    let x = actor.gx, y = actor.gy;
+    if (x !== step.route[0].x - step.dx || y !== step.route[0].y - step.dy) return false;
+    for (const point of step.route) {
+      if (!G.path.edge(x, y, point.x, point.y, actor) ||
+        point.track?.some(leg => !G.path.edge(x, y, leg.x, leg.y, actor))) return false;
+      ({ x, y } = point);
+    }
+    actor.route = step.route.slice();
+    actor.moveTarget = { target: step };
+    return true;
+  }
   function prepare(actor,step){
     const job=resolve(actor,step);
     if(job.waiting){
@@ -255,7 +267,8 @@
     if(job.result){advance(actor,job.result,step);return null;}
     if(job.candidates){
       const targets=sortNear(job.candidates,step);
-      const match=targets.find(target=>at(actor,target,job.range)&&(!job.exclude||!at(actor,target))||
+      job.trace = step.traced && step.route?.length && traceMove(actor, step);
+      const match=job.trace ? step : targets.find(target=>at(actor,target,job.range)&&(!job.exclude||!at(actor,target))||
         G.actor.route(actor,{x:Math.round(target.x),y:Math.round(target.y)},!!job.range,{excludeGoal:job.exclude}));
       if(!match){advance(actor,NO,step);return null;}
       job.target=match;
@@ -276,7 +289,7 @@
       if(!actor.motion&&!actor.route.length)advance(actor,NO,step);
       return;
     }
-    if(actor.motion)return;
+    if(actor.motion || job.trace && actor.route.length)return;
     if(command?.actors.has(actor)&&actor.commandIndex===actor.cursor){
       state(actor,'ready');
       actor.raised=true;

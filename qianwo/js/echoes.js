@@ -76,14 +76,17 @@
     const r=recording;
     const from=r.prev;
     const here=cell(actor);
-    const stamp=Math.max(r.mark,G.clock-motion.duration);
+    const stamp=Math.max(r.mark,motion.track ? motion.started : G.clock-motion.duration);
     idle(stamp);
     const last=r.steps.at(-1);
     const dx=here.x-from.x,dy=here.y-from.y;
-    if (last?.type==='move'&&dx===last.dx&&dy===last.dy&&r.prevH===actor.h&&last.h===actor.h&&
+    const traced = !motion.glide && !motion.grapple && !motion.dashing;
+    const point = motion.track ? { ...here, track: motion.track, duration: motion.duration } : here;
+    if (last?.type==='move'&&last.traced===traced&&!motion.track&&!last.route.at(-1)?.track&&
+      dx===last.dx&&dy===last.dy&&r.prevH===actor.h&&last.h===actor.h&&
       stamp-last.lastAt<.38&&!G.story?.plateAt(here.x,here.y)){
-      last.x=here.x;last.y=here.y;last.lastAt=G.clock;last.route.push(here);
-    } else r.steps.push({type:'move',t:stamp-r.start,...here,dx,dy,h:actor.h,lastAt:G.clock,route:[here]});
+      last.x=here.x;last.y=here.y;last.lastAt=G.clock;last.route.push(point);
+    } else r.steps.push({type:'move',t:stamp-r.start,...here,dx,dy,h:actor.h,lastAt:G.clock,traced,route:[point]});
     r.prev=here;
     r.prevH=actor.h;
     r.mark=G.clock;

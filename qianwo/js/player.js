@@ -3,6 +3,7 @@
   const T = G.terrain;
   const D = G.data;
   const P = D.player;
+  const H = D.handling;
 
   function create(kind, x, y, extra) {
     const h = G.path.height(x, y);
@@ -23,6 +24,8 @@
     actor.dashSteps = [];
     actor.zip = null;
     actor.stagger = undefined;
+    actor.bump = null;
+    actor.walking = false;
     actor.lastStep = G.clock;
   }
 
@@ -30,8 +33,9 @@
     const next = G.path.find(actor.motion ? { ...actor, x: actor.motion.x, y: actor.motion.y } : actor, target, near, options);
     if (!next) return false;
     actor.route = next;
-    actor.destination = next.length ? target : null;
+    actor.destination = next.at(-1) ?? null;
     actor.moveTarget = { target, near, options };
+    if (next.length) actor.bump = null;
     return true;
   }
 
@@ -68,20 +72,105 @@
     }
     return true;
   }
-  function startStep(actor, x, y, boosted = 1) {
+  function startStep(actor, x, y, boosted = 1, dashing = false, recorded) {
     const step = G.path.edge(actor.gx, actor.gy, x, y, actor);
     if (!step || step.grapple&&actor.grappleReady>G.clock) return false;
     actor.facing = Math.sign(x - actor.gx) || actor.facing;
-    actor.motion = { ...step, fromX: actor.x, fromY: actor.y, fromH: actor.h, age: 0,
+    if (actor.kind === 'player') actor.bump = null;
+    actor.motion = { ...step, fromX: actor.x, fromY: actor.y, fromH: actor.h, age: 0, dashing,
+      started: G.clock, pressedAt: performance.now(),
       duration: step.duration * P.speed / (actor.speed * boosted) };
     if(step.grapple){
       actor.grappleReady=G.clock+1.5;
       actor.motion.duration=.5;
+    } else if (recorded?.track) {
+      const scale = P.speed / actor.speed;
+      actor.motion.duration = recorded.duration * scale;
+      actor.motion.replay = recorded.track.map(point => ({
+        x: point.x, y: point.y, h: G.path.height(point.x, point.y),
+        duration: point.elapsed * scale, fraction: point.fraction
+      }));
     } else if(step.diff<=-2&&actor.abilities.glide&&boosted<2) {
       Object.assign(actor.motion,{glide:true,edgeX:x,edgeY:y,floor:step.h,duration:.30+Math.min(1,-step.diff*.075)});
       if(!actor.moveTarget||actor.route.length)guide(actor,{x:x-actor.gx,y:y-actor.gy});
     }
     return true;
+  }
+
+  function redirect(actor, step, duration, turning = false) {
+    const m = actor.motion;
+    const track = m.track ?? [];
+    track.push({ x: m.x, y: m.y, fraction: m.age / m.duration, elapsed: m.age });
+    actor.motion = {
+      ...step, fromX: actor.x, fromY: actor.y, fromH: actor.h, age: 0, duration,
+      started: m.started, pressedAt: m.pressedAt, track, turning
+    };
+    actor.facing = Math.sign(step.x - actor.x) || actor.facing;
+  }
+
+  function steer(actor, direction, press) {
+    const m = actor.motion;
+    if (m.glide || m.grapple || m.dashing || m.turning || actor.dashUntil > G.clock) return;
+    const dx = m.x - actor.gx, dy = m.y - actor.gy;
+    const next = direction?.x || direction?.y ? direction : press;
+    if (next && dx * next.x + dy * next.y < 0 && m.age > 0 && m.age < m.duration * H.turnUntil) {
+      redirect(actor, { x: actor.gx, y: actor.gy, h: G.path.height(actor.gx, actor.gy), diff: 0 },
+        m.track ? m.age + m.track[0].elapsed : m.age, true);
+      G.input.consumePress();
+      return;
+    }
+    if (!press || m.track || dx && dy || m.age > H.diagonalMs / 1000 ||
+      press.at - m.pressedAt > H.diagonalMs || dx * press.x + dy * press.y !== 0) return;
+    const step = G.path.edge(actor.gx, actor.gy, m.x + press.x, m.y + press.y, actor);
+    if (!step || step.grapple || step.diff < -1 && actor.abilities.glide) return;
+    redirect(actor, step, step.duration * P.speed / actor.speed - m.age);
+    G.input.consumePress();
+  }
+
+  function bump(actor, dx, dy, diff) {
+    if (actor.bumpAt > G.clock) return;
+    actor.bumpAt = G.clock + H.bumpEvery;
+    actor.bump = { x: dx, y: dy, until: G.clock + H.bumpTime };
+    G.audio.effect('stepBlocked');
+    const key = T.index(actor.gx + dx, actor.gy + dy);
+    const from = T.index(actor.gx, actor.gy);
+    const edges = actor.bumpEdges ??= new Map();
+    for (const [edge, until] of edges) if (until <= G.clock) edges.delete(edge);
+    const edge = from * T.count + key;
+    if (edges.has(edge)) return;
+    edges.set(edge, G.clock + H.edgeEvery);
+    G.say(D.text.tooHigh(diff), {x: actor.gx + dx / 2, y: actor.gy + dy / 2, h: actor.h}, 1);
+  }
+
+  function startManual(actor, direction) {
+    const { gx, gy } = actor;
+    const dx = Math.sign(direction.x), dy = Math.sign(direction.y);
+    if (startStep(actor, gx + dx, gy + dy, direction.rate)) return true;
+    if (dx && dy) {
+      const fallback = Math.abs(direction.x) >= Math.abs(direction.y) ? [[dx, 0], [0, dy]] : [[0, dy], [dx, 0]];
+      for (const [x, y] of fallback) {
+        if (startStep(actor, gx + x, gy + y, direction.rate)) return true;
+      }
+    }
+    const diff = Math.max(G.path.height(gx + dx, gy + dy) - actor.h,
+      dx && dy ? G.path.height(gx + dx, gy) - actor.h : 0,
+      dx && dy ? G.path.height(gx, gy + dy) - actor.h : 0);
+    if (T.inside(gx + dx, gy + dy) && diff >= 2) bump(actor, dx, dy, diff);
+    return false;
+  }
+
+  function replayLeg(actor, motion, dt) {
+    const leg = motion.replay[0];
+    motion.age += dt;
+    const f = Math.min(leg.fraction, motion.age / leg.duration * leg.fraction);
+    actor.x = G.mix(motion.fromX, leg.x, f);
+    actor.y = G.mix(motion.fromY, leg.y, f);
+    actor.h = G.mix(motion.fromH, leg.h, leg.h < motion.fromH - 1 ? f * f : f);
+    if (motion.age < leg.duration) return 0;
+    const remaining = motion.age - leg.duration;
+    motion.replay.shift();
+    Object.assign(motion, { fromX: actor.x, fromY: actor.y, fromH: actor.h, age: 0 });
+    return remaining;
   }
 
   function move(actor, dt, direction) {
@@ -97,9 +186,21 @@
       if (f === 1) { teleport(actor,zip.to.x,zip.to.y); actor.zip=null; }
       return;
     }
+    const manual = actor.kind === 'player';
+    const press = manual ? G.input.press() : null;
+    const dashing = actor.dashSteps?.length && actor.dashUntil + .15 > G.clock;
+    if (!actor.motion && manual && !dashing && (direction?.x || direction?.y || press)) {
+      G.input.consumePress();
+      if (!startManual(actor, direction?.x || direction?.y ? direction : press)) return;
+    } else if (actor.motion && manual) {
+      steer(actor, direction, press);
+    }
     if (actor.motion) {
       const m = actor.motion;
-      m.age += dt * (G.tide?.movement(actor) ?? 1);
+      let elapsed = dt * (G.tide?.movement(actor) ?? 1);
+      while (m.replay?.length && elapsed > 0) elapsed = replayLeg(actor, m, elapsed);
+      if (!elapsed) return;
+      m.age += elapsed;
       const f = Math.min(1, m.age / m.duration);
       actor.x = G.mix(m.fromX, m.x, f);
       actor.y = G.mix(m.fromY, m.y, f);
@@ -120,14 +221,21 @@
         route(actor,target,near,options);
       }
       G.emit('arrive', actor, m);
-      if (!actor.route.length) actor.destination = null;
+      if (!actor.route.length) {
+        actor.destination = null;
+        if (manual && actor.moveTarget?.options?.closest) {
+          const { x, y } = actor.moveTarget.target;
+          if (x !== actor.gx || y !== actor.gy) G.say(D.text.closest);
+          actor.moveTarget = null;
+        }
+      }
       return;
     }
     if (actor.glideArrival) actor.glideArrival = false;
     actor.h = G.path.height(actor.gx, actor.gy);
-    if (actor.dashSteps?.length && actor.dashUntil + .15 > G.clock) {
+    if (dashing) {
       const p = actor.dashSteps.shift();
-      if (!startStep(actor, p.x, p.y, 3)) actor.dashSteps.length = 0;
+      if (!startStep(actor, p.x, p.y, 3, true)) actor.dashSteps.length = 0;
       return;
     }
     if (direction?.x || direction?.y) {
@@ -140,7 +248,7 @@
       }
     } else if (actor.route.length) {
       const point = actor.route.shift();
-      if (!startStep(actor, point.x, point.y)) {
+      if (!startStep(actor, point.x, point.y, 1, false, point)) {
         if(actor.grappleReady>G.clock&&G.path.grapple(actor.gx,actor.gy,point.x,point.y,actor)){actor.route.unshift(point);return;}
         actor.route.length = 0;
         const target = actor.moveTarget;
@@ -156,6 +264,7 @@
     actor.destination = null;
     actor.moveTarget = null;
     actor.action = null;
+    G.input.consumePress();
     G.emit('interrupt', reason);
   }
 
@@ -193,7 +302,12 @@
       return;
     }
     const direction = G.input.direction();
-    if ((direction.x || direction.y) && (actor.action || actor.moveTarget)) cancel('manual');
+    actor.walking = !!(direction.x || direction.y);
+    if ((actor.walking || G.input.press()) && (actor.action || actor.moveTarget)) {
+      actor.route = [];
+      actor.destination = actor.moveTarget = actor.action = null;
+      G.emit('interrupt', 'manual');
+    }
     if(G.tide?.waitUntil===null)move(actor, dt, direction);
     const shelter = G.distance(actor, actor.home) <= 3 || G.build?.nearHome(actor);
     const interval = shelter ? 2 : 6;
@@ -223,6 +337,7 @@
     }
     cancel(useItem ? 'interact' : 'tap');
     if (useItem && G.interact(pick.item, false, sx, sy)) return;
-    if (!route(actor, pick, !!pick.item)) G.say?.(D.text.blocked);
+    if (!route(actor, pick, !!pick.item, { closest: true })) G.say(D.text.ledge);
+    else if (!actor.destination && (actor.gx !== pick.x || actor.gy !== pick.y)) G.say(D.text.closest);
   });
 })();

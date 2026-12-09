@@ -82,15 +82,26 @@
     const parents = new Int32Array(T.count).fill(-1);
     const frontier = heap();
     const first = T.index(start.x, start.y);
+    let closest = first, distance = estimate(start.x, start.y);
+    function routeTo(last) {
+      const route = [];
+      for (let i = last; i !== first; i = parents[i]) route.push(T.cell(i));
+      return route.reverse();
+    }
     cost[first] = 0;
     frontier.push({ i: first, ...start, rank: estimate(start.x, start.y), cost: 0 });
     while (frontier.length) {
       const node = frontier.pop();
       if (node.cost > cost[node.i] + .0001) continue;
       if (offTarget(node.x, node.y) <= goalRange && (!options.excludeGoal || offTarget(node.x, node.y))) {
-        const route = [];
-        for (let i = node.i; i !== first; i = parents[i]) route.push(T.cell(i));
-        return route.reverse();
+        return routeTo(node.i);
+      }
+      if (options.closest) {
+        const remaining = estimate(node.x, node.y);
+        if (remaining < distance || remaining === distance && node.cost < cost[closest]) {
+          closest = node.i;
+          distance = remaining;
+        }
       }
       const neighbors=directions.map(([dx,dy])=>({x:node.x+dx,y:node.y+dy}));
       if(actor.abilities?.grapple&&height(node.x,node.y)<height(goal.x,goal.y)-1){
@@ -112,7 +123,7 @@
         frontier.push({ i, x, y, cost: nextCost, rank: nextCost + estimate(x, y) });
       }
     }
-    return null;
+    return options.closest ? routeTo(closest) : null;
   };
   G.path = { edge, height, find: routeFrom, grapple, directions, debugLadders };
   G.on('world', () => debugLadders.clear());

@@ -29,9 +29,23 @@
     },
     update(dt) {
       if (!G.player || G.clock < this.panUntil) return;
-      const alpha = 1 - Math.exp(-dt * 6);
-      this.x = G.mix(this.x, G.player.x, alpha);
-      this.y = G.mix(this.y, G.player.y - G.player.h * D.lift, alpha);
+      const actor = G.player;
+      const { motion, zip } = actor;
+      let { x, y, h } = actor;
+      if (motion && !motion.glide && !motion.grapple && !motion.dashing) {
+        // Aim a short distance along the current step to compensate for the follow delay.
+        const f = Math.min(1, (motion.age + G.tide.movement(actor) * D.handling.followAhead) / motion.duration);
+        x = G.mix(motion.fromX, motion.x, f);
+        y = G.mix(motion.fromY, motion.y, f);
+        h = G.mix(motion.fromH, motion.h, motion.diff < -1 ? f * f : f);
+      }
+      const top = y - h * D.lift;
+      const alpha = 1 - Math.exp(-dt * D.handling.follow);
+      this.x = G.mix(this.x, x, alpha);
+      this.y = G.mix(this.y, top, alpha);
+      if (!motion && !zip && Math.hypot(this.x - x, this.y - top) * this.cell <= D.handling.settlePixels) {
+        this.center(x, y, h);
+      }
     },
     bounds(margin = 0) {
       const a = this.world(-margin * this.cell, -margin * this.cell);

@@ -33,6 +33,34 @@
     g.fill(shape.path);
   }
 
+  function cliffSegment(k, face, ink, x, y, nx, ny) {
+    const dx = nx - x, dy = ny - y;
+    const length = Math.hypot(dx, dy);
+    if (!length) return;
+    const acrossX = -.56 * dy / length, acrossY = .56 * dx / length;
+    const count = Math.ceil(length * 2);
+    for (let i = 0; i < count; i++) {
+      const m = (i + .5) / count;
+      const mx = x + dx * m, my = y + dy * m;
+      const high = T.height(Math.round(mx + acrossX), Math.round(my + acrossY));
+      const low = T.height(Math.round(mx - acrossX), Math.round(my - acrossY));
+      if (high < k || low >= k || high - low < 2) continue;
+      const ax = x + dx * i / count, ay = y + dy * i / count;
+      const bx = x + dx * (i + 1) / count, by = y + dy * (i + 1) / count;
+      if (dx < 0) {
+        face.moveTo(ax, ay);
+        face.lineTo(bx, by);
+        face.lineTo(bx, by + D.lift);
+        face.lineTo(ax, ay + D.lift);
+        face.closePath();
+      }
+      if (high === k) {
+        ink.moveTo(ax, ay);
+        ink.lineTo(bx, by);
+      }
+    }
+  }
+
   function marks(k, x0, y0, x1, y1) {
     const sand = new Path2D(), grass = new Path2D(), rock = new Path2D();
     let ancient = false, built = false, fort = false, warmSand = false;
@@ -44,7 +72,7 @@
         built ||= Boolean(flags & D.flags.BUILT);
         fort ||= Boolean(flags & D.flags.FORT);
         if (mat === D.materials.ancient) { ancient = true; continue; }
-        warmSand ||= k > 0 && mat === D.materials.sand;
+        warmSand ||= k >= 0 && mat === D.materials.sand;
         const n = G.hash(x, y, 11);
         if (n >= .28 || k <= -3) continue;
         if (mat === D.materials.sand) {
@@ -123,7 +151,9 @@
       const lift = -k * D.lift;
       const top = y0 + Math.floor(-lift) - pad - 1;
       const bottom = y0 + side + Math.ceil(-lift) + pad;
-      const options = { low, highlight: !low };
+      const face = new Path2D(), ink = new Path2D();
+      const options = { low, highlight: !low,
+        edgeSegment: (x, y, nx, ny) => cliffSegment(k, face, ink, x, y, nx, ny) };
       let minX = right, minY = bottom, maxX = left, maxY = top, solid = true;
       const shape = G.paper.trace((x, y) => {
         if (T.height(x, y) < k) {
@@ -149,7 +179,7 @@
       const dunes = texture.warmSand ? region(i => T.mat[i] === D.materials.sand, { low }).path : null;
       // Includes the cut, antialiasing, paper thickness and offset shadow.
       const bounds = [minX - 1, minY + lift - 1, maxX + 1.5, maxY + lift + 1.5];
-      layers.push({ k, lift, shape, texture, built, fort, slab, dunes, bounds, solid });
+      layers.push({ k, lift, shape, texture, built, fort, slab, dunes, face, ink, bounds, solid });
       yield;
     }
     return layers;
@@ -206,15 +236,17 @@
   }
 
   function paintLayer(g, layer, resolution, low) {
-    const { k, lift, shape, texture, built, fort, slab, dunes } = layer;
+    const { k, lift, shape, texture, built, fort, slab, dunes, face, ink } = layer;
     const color = D.palette[k - D.minHeight];
     g.save();
     g.translate(0, lift);
     paperFace(g, shape, color, low);
+    g.fillStyle = shade(color, D.paper.cliffFace);
+    g.fill(face);
     if (dunes) {
       g.save();
       g.clip(shape.path);
-      g.fillStyle = D.paper.warmSand;
+      g.fillStyle = D.paper.sand[k];
       g.fill(dunes);
       g.restore();
     }
@@ -243,6 +275,10 @@
       g.stroke(fort.line || fort.path);
       g.restore();
     }
+    g.strokeStyle = shade(color, .49);
+    g.lineWidth = D.paper.cliffLine;
+    g.lineCap = 'round';
+    g.stroke(ink);
     g.restore();
   }
 

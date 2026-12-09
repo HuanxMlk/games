@@ -11,9 +11,9 @@
     flags: { BUILT: 1, FORT: 2, ABYSS: 4, STRUCT: 8, NOGROW: 16 },
     materials: { sand: 0, earth: 1, rock: 2, ancient: 3 },
     palette: [
-      '#16303a', '#1b3944', '#21434e', '#284e57', '#305a60', '#3d6866', '#57786c',
-      '#a89a72', '#d4c08a', '#a9c07a', '#8fb46c', '#7aa862', '#679a58', '#578c50',
-      '#4b7d4a', '#6f7f56', '#857f62', '#978d72', '#a99f88', '#c9c3b4', '#ece8dc'
+      '#182f39', '#1c343d', '#203a41', '#254045', '#2a4648', '#304c4c', '#36524f',
+      '#5b503c', '#456850', '#527457', '#61805e', '#708c64', '#80986b', '#91a571',
+      '#a2b178', '#b5bd7f', '#c8c886', '#d9d3a0', '#e7dfbb', '#f4ecd6', '#fefaf2'
     ],
     places: {
       camp: { x: 112, y: 112, name: '营地' },
@@ -24,7 +24,10 @@
       northCity: { x: 80, y: 24, name: '北沉城' }
     },
     perf: { maxChunks: 24, maxBytes: 80 * 1024 ** 2, builds: 3, chunkMs: 4, targetMs: 12, vistaStep: 4, vistaDensity: .88 },
-    paper: { cut: .025, wavelength: 1.5, textureSize: 256, textureSpan: 20, grain: .055, margin: 4, warmSand: '#d5bd83e8' },
+    paper: { cut: .025, wavelength: 1.5, textureSize: 256, textureSpan: 20, grain: .055, margin: 4,
+      cliffFace: .55, cliffLine: 1.5 / 22,
+      sand: ['#5a633f','#676f47','#757b4f','#848757','#93935f','#a39f68','#b3ab70',
+        '#c3b779','#d4c482','#e0d19e','#ebdeba','#f5ecd6','#fefaf2'] },
     atmosphere: {
       depths: [1, 3], opacity: [.38, .55, .70], lowOpacity: .62,
       puffs: 14, puffAlpha: .12, shoreGlow: .3, foamSpacing: .64, wetSeconds: 20,
@@ -48,8 +51,12 @@
 
 Object.assign(G.data, {
   player: { speed: 4.5, health: 5, carry: 4, uphill: .12, dashTime: .25, dashRange: 2.5, dashCooldown: 1, maxClimb: 4 },
+  handling: { follow: 16, followAhead: .085, settlePixels: .4, diagonalMs: 80, turnUntil: .5, bump: .12, bumpTime: .14,
+    bumpEvery: .6, edgeEvery: 1.5, dragDistance: 45, dragMin: .55, dragDeadzone: 7,
+    neighborIdle: .4, hoverMs: 300, edgeAlpha: .55 },
   gestures: { tapMs: 300, holdMs: 450, swipeMs: 250, tapRadius: 10, swipeDistance: 40 },
-  text: { blocked: '上不去，太高了', ledge: '走不到那里', empty: '背上没有东西' }
+  text: { ledge: '走不到那里', closest: '只能走到这里', elevation: n => `${n} 层`,
+    tooHigh: n => `高 ${n} 层`, empty: '背上没有东西' }
 });
 
 Object.assign(G.data, {
@@ -92,6 +99,7 @@ Object.assign(G.data.text, {
 });
 
 G.data.sounds = {
+  stepBlocked: [{hz:175,to:107,duration:.072,type:'triangle',volume:.035}],
   chop: [{hz:230,to:93,duration:.11,type:'triangle'}, {hz:440,to:130,duration:.06,volume:.05}],
   strike: [{hz:940,to:366,duration:.13,type:'triangle'}, {hz:1760,to:780,duration:.08,volume:.035}],
   take: [{hz:330,to:540,duration:.12}],
