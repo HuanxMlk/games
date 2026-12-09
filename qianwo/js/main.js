@@ -8,6 +8,7 @@
   G.emit('ready');
 
   G.simulate = (dt,live=false) => {
+    G.playClock += dt;
     const ticks = G.tide.waitUntil === null ? 1 : G.data.tide.waitSpeed;
     for (let i = 0; i < ticks; i++) {
       if (i && G.tide.waitUntil === null) break;

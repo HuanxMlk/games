@@ -194,10 +194,11 @@
   function drawRoute(g, actor) {
     const goal = actor.destination;
     if (!goal) return;
-    let previous = actor.motion?.h ?? actor.h;
+    let previous = G.path.height(actor.gx, actor.gy);
     const ground = actor.moveTarget?.options?.closest;
     if (ground) {
-      for (const next of actor.route) {
+      const points = actor.motion ? [actor.motion, ...actor.route] : actor.route;
+      for (const next of points) {
         const h = G.path.height(next.x, next.y);
         const point = C.screen(next.x, next.y, h);
         const r = C.cell * (h > previous ? .105 : h < previous ? .05 : .075);
@@ -217,7 +218,8 @@
     if (ground) drawElevation(g, p, h);
   }
   function drawNeighbors(g, actor) {
-    if (!actor.walking && (actor.motion || G.clock - actor.lastStep < D.handling.neighborIdle)) return;
+    const warning = G.escape.warning;
+    if (!warning && !actor.walking && (actor.motion || G.clock - actor.lastStep < D.handling.neighborIdle)) return;
     const { gx, gy } = actor;
     const origin = G.path.height(gx, gy);
     g.globalAlpha = D.handling.edgeAlpha;
@@ -228,16 +230,25 @@
       const x = gx + dx, y = gy + dy;
       if (!G.terrain.inside(x, y)) continue;
       const diff = G.path.height(x, y) - origin;
-      const up = diff >= 2 && !G.path.edge(gx, gy, x, y, actor);
-      const down = diff <= -3 && !actor.abilities.glide && G.path.edge(gx, gy, x, y, actor);
-      if (!up && !down) continue;
+      const step = G.path.edge(gx, gy, x, y, actor);
+      const marked = warning?.gx === gx && warning?.gy === gy && warning.x === x && warning.y === y;
+      const unsafe = step && (marked || G.escape.risk(actor, step));
+      const up = diff >= 2 && !step;
+      const down = diff <= -3 && !actor.abilities.glide && step;
+      if (!up && !down && !unsafe) continue;
       const p = C.screen(gx + dx * .43, gy + dy * .43, origin);
       const r = C.cell * .16;
-      g.strokeStyle = up ? '#fff4d6' : '#ffd193';
+      g.strokeStyle = unsafe ? D.escape.edge : up ? '#fff4d6' : '#ffd193';
       g.beginPath();
-      g.moveTo(p.x - r, p.y);
-      g.lineTo(p.x, p.y + (up ? -r : r));
-      g.lineTo(p.x + r, p.y);
+      if (unsafe) {
+        const n = r / Math.hypot(dx, dy);
+        g.moveTo(p.x + dy * n, p.y - dx * n);
+        g.lineTo(p.x - dy * n, p.y + dx * n);
+      } else {
+        g.moveTo(p.x - r, p.y);
+        g.lineTo(p.x, p.y + (up ? -r : r));
+        g.lineTo(p.x + r, p.y);
+      }
       g.stroke();
     }
     g.globalAlpha = 1;

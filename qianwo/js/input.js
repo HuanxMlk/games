@@ -121,7 +121,13 @@
     }
   });
   document.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
-  function clearMovement() { keys.clear(); drag = press = mouse = undefined; }
+  function clearMovement() {
+    keys.clear();
+    for (const pointer of pointers.values()) clearTimeout(pointer.timer);
+    pointers.clear();
+    multi = false;
+    drag = press = mouse = undefined;
+  }
   window.addEventListener('blur', clearMovement);
   G.on('world', clearMovement);
   G.input = {
@@ -141,7 +147,13 @@
     aim: () => aim,
     mouse: () => mouse,
     press: () => press,
-    consumePress() { press = undefined; }
+    consumePress() { press = undefined; },
+    clearMovement,
+    drawProgress(g, x, y, r, f) {
+      g.beginPath();
+      g.arc(x, y, r, -Math.PI / 2, (-.5 + f * 2) * Math.PI);
+      g.stroke();
+    }
   };
   G.on('drawWorld', context => {
     const p = pointers.size === 1 && !multi && !G.mode ? pointers.values().next().value : null;
@@ -150,8 +162,6 @@
     if (!f) return;
     context.strokeStyle = '#f2eee4c0';
     context.lineWidth = 2;
-    context.beginPath();
-    context.arc(p.x, p.y, 23, -Math.PI/2, (-.5 + f * 2) * Math.PI);
-    context.stroke();
+    G.input.drawProgress(context, p.x, p.y, 23, f);
   });
 })();

@@ -16,6 +16,7 @@
   G.mix = (a, b, amount) => a + (b - a) * amount;
   G.distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   G.clock = 0;
+  G.playClock = 0;
   G.settings = { quality: 'high', movement: 'follow', left: false };
   G.nextId = () => ++id;
   G.reserveId = value => { id = Math.max(id, value); };

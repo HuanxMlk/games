@@ -344,20 +344,19 @@
     }
   }
   function stampPit(){
-    const camp=D.places.camp;
-    pit={x:camp.x-12,y:camp.y+1};
+    pit=D.places.pit;
+    const radius=pit.radius;
     const high=Math.max(4,T.height(pit.x,pit.y));
     T.batch(()=>{
-      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+      for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
         const x=pit.x+dx,y=pit.y+dy;
-        const edge=Math.max(Math.abs(dx),Math.abs(dy))===2;
+        const edge=Math.max(Math.abs(dx),Math.abs(dy))===radius;
         T.setHeight(x,y,edge?high:high-2,edge?D.materials.rock:D.materials.earth);
         T.setFlag(x,y,D.flags.NOGROW);
       }
     });
-    G.trees=G.trees.filter(item=>Math.abs(item.x-pit.x)>2||Math.abs(item.y-pit.y)>2);
+    G.trees=G.trees.filter(item=>Math.abs(item.x-pit.x)>radius||Math.abs(item.y-pit.y)>radius);
     G.resources.refresh();
-    D.places.pit={...pit,name:'林边石坑'};
   }
   G.beasts={spawn,crystal,kill,nearestFog,detectTrap,quantity,get list(){return list;},get crystals(){return crystals;},get pit(){return pit;}};
   G.on('world',()=>{

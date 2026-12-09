@@ -5,7 +5,7 @@
   const C = G.camera;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let visual, passage, titleAt;
-  let date;
+  let date, shade;
   let terrainUntil = 0;
   let cueAt = 0;
   const ease = x => x * x * (3 - 2 * x);
@@ -85,6 +85,8 @@
     terrainUntil = 0;
     date?.remove();
     date = null;
+    shade?.remove();
+    shade = null;
     document.body.classList.remove('in-passage');
     G.hud.root.hidden = false;
   }
@@ -103,6 +105,16 @@
     const p = passage;
     p.time += dt;
     p.clock += dt;
+    if (p.phase === 'return') {
+      const f = Math.min(1, p.time / D.escape.fade);
+      shade.style.opacity = ease(1 - Math.abs(2 * f - 1));
+      if (f >= .5 && p.transfer) {
+        p.transfer();
+        p.transfer = null;
+      }
+      if (f >= 1) cancel();
+      return;
+    }
     if (p.phase === 'fly') {
       const f = ease(Math.min(1, p.time / V.flightSeconds));
       move(p.origin, p.fresh ? p.start : p.target, f);
@@ -125,10 +137,18 @@
     } else if (p.phase === 'date' && p.time >= V.dateSeconds) finish();
   }
 
+  function fadeHome(transfer) {
+    passage = { phase: 'return', time: 0, clock: 0, transfer };
+    shade = document.createElement('div');
+    shade.id = 'camp-fade';
+    document.body.append(shade);
+  }
+
   function consume(event) {
     if (!passage) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (passage.phase === 'return') return;
     if (event.type !== 'pointerdown' && event.type !== 'keydown') return;
     if (!passage.fresh) finish();
     else if (passage.phase !== 'date') dayCard();
@@ -137,5 +157,5 @@
     window.addEventListener(event, consume, { capture: true, passive: false });
   }
 
-  G.cinema = { title, capture, begin, advance, cancel, get active() { return Boolean(passage); }, get scene() { return visual; }, get detailedTerrain() { return visual?.quiet || performance.now() < terrainUntil; } };
+  G.cinema = { title, capture, begin, advance, cancel, fadeHome, get active() { return Boolean(passage); }, get scene() { return visual; }, get detailedTerrain() { return visual?.quiet || performance.now() < terrainUntil; } };
 })();

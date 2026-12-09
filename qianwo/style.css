@@ -92,8 +92,20 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 #map-panel { position:absolute; inset:0; max-width:none; padding:0; border-radius:0; background:#15222f; }
 #map-panel canvas { width:100%; height:100%; touch-action:none; }
 #map-panel button { position:absolute; top:var(--top); right:var(--right); }
-#objective { display: grid; align-content: center; min-height: 44px; cursor: pointer; }
+#objective { display: grid; align-content: center; min-height: 44px; cursor: pointer; font-size: 15px; }
 #objective:empty { display: none; }
+#objective.objective-flash { animation: objective-flash var(--objective-flash) ease-out; }
+@keyframes objective-flash {
+  from { color: #fff1b5; text-shadow: 0 0 9px #ffde9b; }
+  to { color: var(--paper); text-shadow: none; }
+}
+@media (pointer: coarse) { #objective { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) {
+  #objective.objective-flash { animation: none; color: #fff1b5; }
+}
+.camp-option { display: grid; gap: 3px; }
+.camp-option small { text-align: center; }
+#camp-fade { position: absolute; inset: 0; z-index: 12; background: var(--ink); opacity: 0; pointer-events: none; }
 .ending-card { min-width: min(470px,85vw); background: #ece1cd; }
 .ending-card p { margin: 14px auto 22px; }
 .ending-stats { font-size: 12px; color: #5f5352; }

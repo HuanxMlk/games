@@ -38,7 +38,10 @@
 })();
 
 if (G.debug) {
-  G.debug.ladder = (x, y, dx, dy) => G.path.debugLadders.set(G.terrain.index(x, y), G.terrain.index(x + dx, y + dy));
+  G.debug.ladder = (x, y, dx, dy) => {
+    G.path.debugLadders.set(G.terrain.index(x, y), G.terrain.index(x + dx, y + dy));
+    G.escape.invalidate();
+  };
   G.debug.movement = type => { G.settings.movement = type; };
 }
 

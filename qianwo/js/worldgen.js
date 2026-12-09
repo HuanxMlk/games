@@ -115,6 +115,65 @@
     region.sort((a,b)=>G.hash(a.x,a.y,seed)-G.hash(b.x,b.y,seed));
     return [...home,...region.slice(0,Math.max(0,max-home.length))];
   }
+
+  function openSea() {
+    const sea = new Uint8Array(T.count);
+    const queue = [];
+    function visit(i) {
+      if (!sea[i] && T.h[i] < 0) { sea[i] = 1; queue.push(i); }
+    }
+    for (let x = 0; x < T.size; x++) {
+      visit(x);
+      visit(T.count - T.size + x);
+      visit(x * T.size);
+      visit(x * T.size + T.size - 1);
+    }
+    for (let read = 0; read < queue.length; read++) T.each4(queue[read], visit);
+    return sea;
+  }
+
+  function repairPits(excluded) {
+    const camp = D.places.camp;
+    const pit = D.places.pit;
+    const neighbors = G.path.directions.slice(0, 4);
+    const sea = openSea();
+    const natural = new Uint8Array(T.count);
+    const changed = new Set();
+    const before = G.path.flood(camp, { natural: true });
+    before.advance(Infinity);
+    for (let i = 0; i < T.count; i++) {
+      const p = T.cell(i);
+      if (!sea[i] && !excluded.has(i) && G.distance(p, D.places.abyss) > 16 &&
+        Math.max(Math.abs(p.x-pit.x),Math.abs(p.y-pit.y)) > pit.radius) natural[i] = 1;
+    }
+    while (true) {
+      const home = G.path.flood(camp, { natural: true, reverse: true });
+      home.advance(Infinity);
+      const rim = [];
+      for (let i = 0; i < T.count; i++) {
+        if (!natural[i] || !before.seen[i] || home.seen[i]) continue;
+        const { x, y } = T.cell(i);
+        for (const [dx, dy] of neighbors) {
+          const a = x + dx, b = y + dy;
+          const j = T.index(a, b);
+          const floor = T.h[i] + 1;
+          if (!T.inside(a,b) || !natural[j] || !home.seen[j] || changed.has(j) ||
+            T.h[j] <= floor || T.h[j] > floor + 2 || G.distance({x:a,y:b},camp) < 6 ||
+            G.resourceIndex.at(a,b).length) continue;
+          // The far end of the ramp must also meet ground that leads home.
+          if (!neighbors.some(([u,v]) => T.inside(a+u,b+v) && home.seen[T.index(a+u,b+v)] &&
+            Math.abs(T.height(a+u,b+v) - floor) <= 1)) continue;
+          rim.push({ x:a, y:b, j, floor, distance:G.distance({x:a,y:b},camp) });
+        }
+      }
+      rim.sort((a,b) => a.distance - b.distance || a.j - b.j);
+      const slope = rim[0];
+      if (!slope) return;
+      changed.add(slope.j);
+      T.setHeight(slope.x, slope.y, slope.floor);
+    }
+  }
+
   function draft(seed, legacyTrials, protection) {
     const random = G.random(seed);
     G.trees = [];
@@ -147,14 +206,16 @@
     for (const [dx, dy] of [[0, -4], [-2, 3]]) {
       G.rocks.push(G.entity('rock', camp.x + dx, camp.y + dy, { scale: 1, hits: 5 }));
     }
+    let excluded;
     if(G.worldContent){
-      const excluded=T.batch(()=>G.worldContent.stampTerrain(legacyTrials));
+      excluded=T.batch(()=>G.worldContent.stampTerrain(legacyTrials));
       G.trees=G.trees.filter(item=>!excluded.has(T.index(item.x,item.y)));
       G.rocks=G.rocks.filter(item=>!excluded.has(T.index(item.x,item.y)));
       G.trees=fillIsland(G.trees,D.resources.trees,seed+151,camp);
       G.rocks=fillIsland(G.rocks,D.resources.rocks,seed+321,camp);
     }
     G.resourceIndex = G.spatial([...G.trees, ...G.rocks]);
+    if (excluded && protection && !legacyTrials) T.batch(() => repairPits(excluded));
   }
   function generate(seed = D.initialSeed, {legacyTrials=false}={}) {
     let validation;

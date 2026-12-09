@@ -117,8 +117,33 @@
       note.textContent=`记忆 ${G.exploration.memories.size}/12`;
       panel.append(note);
     }
-    panel.append(pane.button('继续',resume),pane.button('设置',settingsPanel),
-      pane.button('回到标题',()=>open(true)));
+    panel.append(pane.button('继续',resume));
+    if (G.escape.visible()) {
+      const row=document.createElement('div');
+      row.className='camp-option';
+      const back=pane.button(D.escape.camp,()=>{
+        const confirm=pane.card(D.escape.confirm);
+        menu='returnHome';
+        confirm.append(pane.button('确认',()=>{resume();G.escape.goHome();}),
+          pane.button('返回',()=>pause(false)));
+        pane.panel(confirm,{dismiss:false});
+      });
+      const reason=document.createElement('small');
+      reason.textContent=D.escape.wait;
+      row.append(back,reason);
+      const update=()=>{
+        const available=G.escape.available();
+        back.disabled=available!==true;
+        reason.hidden=available!==false;
+      };
+      update();
+      const unsubscribe=G.on('frame',()=>{
+        if (!row.isConnected) unsubscribe();
+        else update();
+      });
+      panel.append(row);
+    }
+    panel.append(pane.button('设置',settingsPanel),pane.button('回到标题',()=>open(true)));
     pane.panel(panel,{dismiss:false});
   }
 
@@ -313,7 +338,7 @@
   G.handleEscape=()=>{
     if(!canOpen())return;
     if(homeScreen){if(menu!=='title')open(false);return;}
-    if(menu==='settings'){pause(false);return;}
+    if(menu==='settings'||menu==='returnHome'){pause(false);return;}
     if(G.mode==='terraform'&&!G.paused){G.terraform.toggle();return;}
     if(G.mode==='blueprint'||!document.getElementById('blueprint-bar').hidden){G.buildUI.close();return;}
     if(!document.getElementById('ring').hidden){pane.closeRing();return;}

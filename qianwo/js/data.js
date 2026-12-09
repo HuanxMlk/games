@@ -54,6 +54,9 @@ Object.assign(G.data, {
   handling: { follow: 16, followAhead: .085, settlePixels: .4, diagonalMs: 80, turnUntil: .5, bump: .12, bumpTime: .14,
     bumpEvery: .6, edgeEvery: 1.5, dragDistance: 45, dragMin: .55, dragDeadzone: 7,
     neighborIdle: .4, hoverMs: 300, edgeAlpha: .55 },
+  escape: { hold: .6, confirmWithin: 3, fade: 1.2, floodSliceMs: 3,
+    warning: '跳下去就上不来了', camp: '回营地', wait: '夜里只能在困住时用',
+    confirm: '背上的东西会留在原地', edge: '#ff987f' },
   gestures: { tapMs: 300, holdMs: 450, swipeMs: 250, tapRadius: 10, swipeDistance: 40 },
   text: { ledge: '走不到那里', closest: '只能走到这里', elevation: n => `${n} 层`,
     tooHigh: n => `高 ${n} 层`, empty: '背上没有东西' }
@@ -83,7 +86,7 @@ Object.assign(G.data, {
   storage: { pileMax: 12, yardKinds: 4, yardMax: 30, washTime: 3 },
   resources: { treeHits: 3, rockHits: 5, deadwoodHits: 2, chopTime: .45, strikeTime: .7, podChance: .20, regrow: 1, echoRange: 16, trees:900, rocks:120 },
   hints: {
-    walk: '点一下地面，走过去', chop: '点树，砍它',
+    walk: '按方向键或 WASD 走路，也可以点地面', touchWalk: '点一下地面，走过去', chop: '点树，砍它',
     carry: '东西背在身上。点堆场的蓝图，把木头放进去',
     full: '背不下了。点自己能放下一件，长按放下全部',
     hold: '长按能看到更多选择',
@@ -219,7 +222,8 @@ Object.assign(G.data.places,{
   abyssGate:{x:65,y:88,name:'渊门'},
   heart:{x:52,y:95,name:'潮心'},
   meadow:{x:112,y:120,name:'低草甸'},
-  shelf:{x:142,y:106,name:'东部大陆架'}
+  shelf:{x:142,y:106,name:'东部大陆架'},
+  pit:{x:100,y:113,name:'林边石坑',radius:2}
 });
 G.data.world = {
   trials:[
@@ -275,13 +279,13 @@ G.data.world = {
   ]
 };
 G.data.story = [
-  ['砍些木头','找营地边的两棵树。'],
+  ['砍些木头','点营地边的一棵树，收下两块木头。'],
   ['建好堆场','把木头送到家灯旁的蓝图。'],
-  ['天黑前回到家灯旁','先在这盏灯旁等到天亮。'],
-  ['收集黎明的雾珀','看营地两侧有没有紫色的结晶。'],
-  ['建回声碑','家灯记得造碑的做法。'],
-  ['录下你自己','让第一个回声砍树，再把木送到堆场。'],
-  ['把低草甸围起来','看看南边的低地今夜会不会进雾。'],
+  ['天黑前回到家灯旁','右键或长按家灯，可以等到黄昏，再等到天亮。'],
+  ['收集黎明的雾珀','点营地两侧的紫色结晶。'],
+  ['建回声碑','点「建」，在营地放下回声碑蓝图，再送料。'],
+  ['录下你自己','点「录」，砍树后送木到堆场，再点一次「录」。'],
+  ['把低草甸围起来','用「捏」先挖土，再把南边标记的外缘抬到今晚的雾位之上。'],
   ['跟着古代回声学','站在金色的人影身旁看完。'],
   ['大退潮要来了','第六天之后去南礁。'],
   ['南礁遗迹','退潮时去找两块石板。'],
@@ -291,6 +295,14 @@ G.data.story = [
   ['潮心之影','它还在潮心等候。'],
   ['选择','听一听它要说的话。']
 ];
+G.data.objective = {
+  flash: .6, pointer: 8, idle: 60, repeat: 90, refresh: .2, float: 2.5,
+  hintTime: 15, marker: 10, margin: 7,
+  waitAtLamp: '在家灯旁等到天亮',
+  placeYard: '点「建」，在家灯旁放下堆场蓝图，再送入木头。',
+  finishDelivery: '让回声把木送到堆场', watchDelivery: '看回声把木送到堆场。需要时可以重新录制。',
+  fogCountdown: (n, unit) => ` · ${n} ${unit}后起雾`
+};
 Object.assign(G.data.hints,{
   ancient:'站在旁边看它做完一遍，就能学会',
   newMoon:'明天是朔日，潮会退得很远',

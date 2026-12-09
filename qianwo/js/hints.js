@@ -11,14 +11,19 @@
   const anchored = '#player-status,#tide-toggle,#tide-warning,#forecast,#pause-button,#map-button,'+
     '#record-button,#terraform-button,#build-button,#blueprint-bar,#record-status,#terrain-tools,#terrain-status,#echo-live';
   const { rect, area }=G.ui;
+  const O=G.data.objective;
   const gap=7;
   function hud() {
     return [...G.hud.root.querySelectorAll(anchored)].map(e=>e.getBoundingClientRect())
       .filter(box=>box.width&&box.height).map(box=>rect(box.left-2,box.top-2,box.width+4,box.height+4));
   }
-  function place(p,camera) {
+  function safeArea(camera, margin = 0) {
     const insets=G.ui.insets();
-    const safe=rect(insets.left,insets.top,camera.w-insets.left-insets.right,camera.h-insets.top-insets.bottom);
+    return rect(insets.left+margin,insets.top+margin,camera.w-insets.left-insets.right-2*margin,
+      camera.h-insets.top-insets.bottom-2*margin);
+  }
+  function place(p,camera) {
+    const safe=safeArea(camera);
     const obstacles=[...hud(),...G.ui.nameBoxes];
     const cx=G.clamp(p.x,safe.left,safe.right);
     const cy=G.clamp(p.y,safe.top,safe.bottom);
@@ -62,27 +67,81 @@
     return box;
   }
 
-  function show(id, entity = G.player, text = G.data.hints[id]) {
-    if (!text || seen.has(id) || pending.some(item => item.id === id)) return;
-    const hint = { id, entity, text };
-    if (active) { pending.push(hint); return; }
-    seen.add(id);
-    active = hint;
-    active.end = G.clock + 6;
-    bubble.textContent = text;
+  function pin(p, camera, onScreen) {
+    const r=O.marker;
+    const safe=safeArea(camera,O.margin+r);
+    const obstacles=[...hud(), ...G.ui.nameBoxes];
+    if (!bubble.hidden) obstacles.push(bubble.getBoundingClientRect());
+    const dx=p.x-camera.w/2, dy=p.y-camera.h/2;
+    let desired=p;
+    if(!onScreen){
+      const f=Math.min(dx===0?Infinity:((dx>0?safe.right:safe.left)-camera.w/2)/dx,
+        dy===0?Infinity:((dy>0?safe.bottom:safe.top)-camera.h/2)/dy);
+      desired={x:camera.w/2+dx*f,y:camera.h/2+dy*f};
+    }
+    const x=G.clamp(desired.x,safe.left,safe.right);
+    const y=G.clamp(desired.y,safe.top,safe.bottom);
+    const vertical=x<=safe.left+.01||x>=safe.right-.01;
+    const candidates=[{x,y}];
+    for(const box of obstacles){
+      if(onScreen||vertical) candidates.push({x,y:box.top-r-gap},{x,y:box.bottom+r+gap});
+      if(onScreen||!vertical) candidates.push({x:box.left-r-gap,y},{x:box.right+r+gap,y});
+    }
+    // If an entire edge is covered, the adjacent edge is still visible.
+    candidates.push({x:safe.left,y:safe.top},{x:safe.right,y:safe.top},
+      {x:safe.left,y:safe.bottom},{x:safe.right,y:safe.bottom});
+    let best, score=Infinity;
+    for(const candidate of candidates){
+      const x=G.clamp(candidate.x,safe.left,safe.right),y=G.clamp(candidate.y,safe.top,safe.bottom);
+      const box=rect(x-r,y-r,r*2,r*2);
+      const weight=Math.hypot(x-desired.x,y-desired.y)+1e5*obstacles.reduce((sum,other)=>sum+area(box,other),0);
+      if(weight<score){best={x,y};score=weight;}
+    }
+    return {...best,arrow:!onScreen,angle:Math.atan2(p.y-best.y,p.x-best.x)};
+  }
+
+  const done = {
+    chop: item => item.kind==='stump' || G.items.count(G.player,'wood')>0,
+    carry: item => item.hidden || !G.player.carry.length || Boolean(item.delivered?.wood),
+    full: () => G.player.carry.length<G.player.capacity,
+    dusk: () => G.tide.t<G.data.tide.riseAt,
+    crystal: item => item.hidden,
+    record: () => G.echoes.recording || G.echoes.list.length>0,
+    ancient: item => G.build.unlocked.has(item.lesson),
+    emptyRecording: () => !G.echoes.recording || !G.player.carry.length,
+    wait: () => G.tide.waitUntil!==null
+  };
+  function activate(hint) {
+    seen.add(hint.id);
+    active=hint;
+    active.end=G.playClock+O.hintTime;
+    bubble.textContent=hint.text;
     bubble.style.maxWidth='';
-    bubble.hidden = false;
-    G.emit('hintShown',id,text);
+    bubble.hidden=false;
+    G.emit('hintShown',hint.id,hint.text);
+  }
+  function show(id, entity = G.player, text = G.data.hints[id]) {
+    if (id==='walk' && matchMedia('(pointer: coarse)').matches) text=G.data.hints.touchWalk;
+    if (!text || seen.has(id) || pending.some(item => item.id === id)) return;
+    const hint = { id, entity, text, done: done[id] && (()=>done[id](entity)) };
+    if (hint.done?.()) return;
+    if (active) { pending.push(hint); return; }
+    activate(hint);
   }
   function clear(id) {
     pending = pending.filter(hint => hint.id !== id);
     if (active?.id !== id) return;
     active = null;
     bubble.hidden = true;
-    const next = pending.shift();
-    if (next) show(next.id, next.entity, next.text);
+    while (pending.length) {
+      const next=pending.shift();
+      if (!next.done?.()) { activate(next); break; }
+    }
   }
-  G.hints = { show, clear, place, pack: () => [...seen], restore(list) {
+  G.hints = { show, clear, place, pin, replay(entity,text,done) {
+    activate({id:'objective',entity,text,done});
+    seen.delete('objective');
+  }, pack: () => [...seen], restore(list) {
     seen = new Set(list || []);
     pending = [];
     active = null;
@@ -90,8 +149,9 @@
   } };
   G.on('world', () => { G.hints.restore([]); steps = 0; });
   G.on('ready', () => show('walk'));
-  G.on('arrive', actor => {
+  G.on('arrive', (actor,motion) => {
     if (actor !== G.player) return;
+    if (motion.turning) return;
     clear('walk');
     if (++steps >= 2 && !seen.has('chop') && !pending.some(hint=>hint.id==='chop')) {
       const tree = G.trees.filter(item => item.kind === 'tree')
@@ -100,18 +160,22 @@
     }
   });
   G.on('carry', (kind, count) => {
-    clear('chop');
+    if (kind==='wood') clear('chop');
     if (count >= G.player.capacity) show('full');
     else if (G.build) show('carry', G.blueprints[0] || G.player);
+    if(kind==='wood')show('hold');
   });
-  G.on('ringOpened', () => show('hold'));
+  G.on('ringOpened', () => clear('hold'));
+  G.on('performed', (actor, action) => {
+    if (actor === G.player && ['raise','dig','fort'].includes(action.action)) clear('terraform');
+  });
   G.on('dash', actor => { if (actor === G.player) show('dash'); });
   G.on('dusk', () => show('dusk', G.player,
     `${G.data.hints.dusk}：今晚会涨到 ${G.tide.prediction().high} 层，你在 ${Math.round(G.player.h)} 层`));
   let expansionAt=0;
   G.on('world',()=>{expansionAt=0;});
   G.on('step',()=>{
-    if(active&&G.clock>=active.end)clear(active.id);
+    if(active&&(G.playClock>=active.end||active.done?.()))clear(active.id);
     if(G.clock<expansionAt||seen.has('expand')||pending.some(hint=>hint.id==='expand'))return;
     expansionAt=G.clock+.25;
     const capacity=G.build.capacity;

@@ -1,21 +1,36 @@
 (() => {
   'use strict';
   const D=G.data,T=G.terrain,V=D.world;
+  const O=D.objective;
   let props=[];
   let progress;
   let gates={};
   let lastQuest=-1;
   let objectiveOpen=false;
+  let lastText='', lastCount='', activityAt=0, reminderAt=0;
+  let pointerUntil=0, pulseUntil=0, target, refreshAt=0;
   const objective=G.hud.objective;
   objective.style.pointerEvents='auto';
   objective.setAttribute('role','button');
+  objective.setAttribute('aria-expanded','false');
+  objective.setAttribute('aria-live','polite');
+  objective.style.setProperty('--objective-flash',O.flash+'s');
   objective.tabIndex=0;
   objective.addEventListener('keydown',event=>{
-    if(event.key===' '||event.key==='Enter'){event.preventDefault();objective.click();}
+    if(event.key===' '||event.key==='Enter'){
+      event.preventDefault();
+      event.stopPropagation();
+      if(!event.repeat)objective.click();
+    }
   });
   objective.addEventListener('click',()=>{
+    if(lastQuest<=0||G.paused||G.cinema.active)return;
     objectiveOpen=!objectiveOpen;
-    display(true);
+    objective.setAttribute('aria-expanded',String(objectiveOpen));
+    display();
+    guide('tap');
+    const step=lastQuest, message=description(step);
+    G.hints.replay(target||G.player,message,()=>lastQuest!==step||description(step)!==message);
   });
 
   function add(kind,position,extra={}){
@@ -30,11 +45,16 @@
   function roomHeart(x,y){return x>=47&&x<=57&&y>=91&&y<=100;}
   function chamber(x,y){return Math.hypot(x-D.places.abyss.x,y-D.places.abyss.y)<13.35||roomHeart(x,y);}
   function southAccess(){return progress.southOpen||G.clock<progress.southUntil;}
-  function blocked(x,y,ax,ay){
-    if(!progress)return false;
-    if(roomSouth(x,y)&&!roomSouth(ax,ay)&&(!southAccess()||G.tide.level>-4))return true;
-    if(chamber(x,y)&&!chamber(ax,ay)&&!progress.abyssOpen)return true;
-    return false;
+  const returnZones = Uint8Array.from({length: T.count}, (_, i) => {
+    const {x,y} = T.cell(i);
+    return Number(roomSouth(x,y)) | Number(chamber(x,y)) << 1;
+  });
+  function closedReturnZones(ignoreTide = true) {
+    if (!progress) return 0;
+    return Number(!southAccess() || !ignoreTide && G.tide.level > -4) | Number(!progress.abyssOpen) << 1;
+  }
+  function blocked(x,y,ax,ay,ignoreTide=false){
+    return Boolean(returnZones[T.index(x,y)] & closedReturnZones(ignoreTide) & ~returnZones[T.index(ax,ay)]);
   }
   function plateAt(x,y){return props.find(item=>item.kind==='plate'&&item.x===x&&item.y===y);}
   function isNewMoon(){return G.tide.prediction().phase===0;}
@@ -128,15 +148,111 @@
     G.audio.effect('formed');
   }
 
-  function display(force=false){
+  const nearest = (items, eligible) => {
+    let result, distance=Infinity;
+    for (const item of items) {
+      if (item.hidden || !eligible(item)) continue;
+      const d=G.distance(G.player,item);
+      if(d<distance){result=item;distance=d;}
+    }
+    return result;
+  };
+  const blueprint = kind => nearest(G.blueprints, item=>item.building===kind);
+  const maxRim = () => Math.min(D.maxHeight,G.tide.prediction().high+1);
+  const delivery = () => G.echoes.list.some(actor=>!actor.temporary);
+  function meadowTarget(){
+    G.tide.ensureSpill();
+    const rim=V.meadowRim.filter(p=>T.height(p.x,p.y)<maxRim());
+    return (rim.length?rim:V.meadowRim).reduce((best,p)=>{
+      const h=T.height(p.x,p.y),spill=G.tide.spill[T.index(p.x,p.y)];
+      const bestH=best?T.height(best.x,best.y):Infinity;
+      const bestSpill=best?G.tide.spill[T.index(best.x,best.y)]:Infinity;
+      const flood=Math.max(h,spill), earlier=Math.max(bestH,bestSpill);
+      return !best||flood<earlier||flood===earlier&&h<bestH?p:best;
+    },null);
+  }
+  function objectiveTarget(step){
+    switch(step){
+      case 1:return nearest(G.trees,item=>item.kind==='tree'&&item.hits>0);
+      case 2:return blueprint('yard')||G.player.home;
+      case 3:case 6:case 9:return G.player.home;
+      case 4:return nearest(G.beasts.crystals,item=>item.amount>0);
+      case 5:return blueprint('monument')||G.player.home;
+      case 7:return meadowTarget();
+      case 8:return nearest(G.ancient.list,item=>!G.build.unlocked.has(item.lesson));
+      case 10:return D.places.southEntry;
+      case 11:return D.places.westEntry;
+      case 12:return gates.city||V.gates.north;
+      case 13:return V.gates.abyss;
+      case 14:case 15:return D.places.heart;
+      default:return null;
+    }
+  }
+  function countFor(step){
+    if(step===1)return `${Math.min(2,G.items.count(G.player,'wood'))}/2`;
+    if(step===2||step===5){
+      const kind=step===2?'yard':'monument',plan=blueprint(kind),cost=D.build[kind].cost;
+      const needs=Object.keys(cost);
+      const have=needs.reduce((n,k)=>n+(plan?.delivered[k]||0),0);
+      return `${have}/${needs.reduce((n,k)=>n+cost[k],0)}`;
+    }
+    if(step===4)return `${Math.min(2,progress.earned)}/2`;
+    if(step===6)return '0/1';
+    if(step===7)return `${V.meadowRim.filter(p=>T.height(p.x,p.y)>=maxRim()).length}/${V.meadowRim.length}`;
+    if(step===8)return `${Math.min(2,progress.learned)}/2`;
+    if(step===13)return `${G.keys}/3`;
+    return '';
+  }
+  function description(step){
+    if(step===2&&!blueprint('yard'))return O.placeYard;
+    return step===6&&delivery()?O.watchDelivery:D.story[step-1][1];
+  }
+  function guide(reason){
+    target=objectiveTarget(lastQuest);
+    refreshAt=G.playClock+O.refresh;
+    pointerUntil=G.playClock+O.pointer;
+    G.emit('objectiveGuide',lastQuest,reason,target);
+  }
+  function flash(sound){
+    pulseUntil=G.playClock+O.flash;
+    objective.classList.remove('objective-flash');
+    void objective.offsetWidth;
+    objective.classList.add('objective-flash');
+    if(sound)G.audio.effect('paperOpen');
+  }
+  function activePlay(){
+    return !G.paused&&!G.cinema?.active&&!G.ui.title?.active;
+  }
+  function display(quiet=false){
     if(!progress)return;
     const value=progress.ending?0:progress.step;
-    if(!force&&value===lastQuest)return;
+    const changed=value!==lastQuest;
     lastQuest=value;
-    if(!value){objective.textContent='';return;}
-    const entry=D.story[value-1];
+    if(!value){objective.textContent=lastText='';pointerUntil=0;return;}
+    const count=countFor(value);
+    if(changed||count!==lastCount){lastCount=count;activityAt=G.playClock;}
+    let name=D.story[value-1][0];
+    if(value===3&&G.distance(G.player,G.player.home)<=3)name=O.waitAtLamp;
+    if(value===6&&delivery())name=O.finishDelivery;
     const keys='●'.repeat(G.keys)+'○'.repeat(3-G.keys);
-    objective.textContent=keys+'  '+entry[0]+(objectiveOpen?' · '+entry[1]:'');
+    const text=keys+'  '+name+(count?' '+count:'')+(objectiveOpen?' · '+description(value):'');
+    if(text!==lastText)objective.textContent=lastText=text;
+    if(changed&&activePlay()&&!quiet){
+      reminderAt=0;
+      flash(true);
+      guide('change');
+    }
+  }
+  function guideStep(){
+    display();
+    if(pulseUntil&&G.playClock>=pulseUntil){objective.classList.remove('objective-flash');pulseUntil=0;}
+    if(lastQuest<=0)return;
+    if(G.tide.t>=D.tide.riseAt&&G.distance(G.player,G.player.home)<=3)activityAt=G.playClock;
+    if(!G.echoes.recording&&G.playClock-activityAt>=O.idle-1e-7&&G.playClock>=reminderAt){
+      reminderAt=G.playClock+O.repeat;
+      flash(false);
+      guide('idle');
+    }
   }
   function check(){
     if(progress.ending)return;
@@ -151,7 +267,7 @@
       else if(p.claims.south&&!p.claims.west)p.step=11;
       else if(p.claims.west&&!p.claims.north&&p.claims.south)p.step=12;
     }
-    display();
+    guideStep();
   }
   function scripts(){
     if(!progress)return;
@@ -184,18 +300,21 @@
     for(let y=109;y<=113;y++)for(let x=86;x<=90;x++)pools.push([T.index(x,y),2.5]);
     G.tide.restore(pools);
   }
-  G.story={blocked,canUse,plateAt,deliver,trigger,mechanismTargets,claimMechanism,chamber,roomHeart,claim,check,
+  G.story={blocked,returnZones,closedReturnZones,canUse,plateAt,deliver,trigger,mechanismTargets,claimMechanism,chamber,roomHeart,claim,check,objectiveTarget,
     get progress(){return progress;},get props(){return props;},get gates(){return gates;},
     jump(step){
       progress.step=G.clamp(step,1,15);
       progress.wood=progress.built=progress.sent=step>6;
       if(step>7)progress.earned=2;
       if(step>9)progress.learned=2;
-      display(true);
+      display();
     }
   };
   G.on('world',()=>{
     props=[];gates={};progress=newProgress();lastQuest=-1;objectiveOpen=false;
+    objective.setAttribute('aria-expanded','false');
+    objective.classList.remove('objective-flash');
+    lastCount='';activityAt=G.playClock;reminderAt=pointerUntil=pulseUntil=0;
     gates.city=G.build.install('gate',V.gates.north.x,V.gates.north.y,{fixed:true,city:true,sill:-7});
     G.build.install('gate',88,108,{fixed:true});
     G.build.install('echoBell',80,24,{fixed:true});
@@ -220,10 +339,45 @@
   G.resources.on('relic',item=>G.resources.approach(G.player,item,()=>claim(item)));
   G.resources.on('ancientBell',item=>G.resources.approach(G.player,item,actor=>strikeBell(item,actor)));
   G.on('step',scripts);
+  G.on('playing',()=>{
+    activityAt=G.playClock;
+    if(lastQuest>0){flash(true);guide('change');}
+  });
+  for(const event of ['built','blueprintPlaced','echoFormed','recordStarted','demolished']){
+    G.on(event,()=>{activityAt=G.playClock;});
+  }
+  G.on('drawFeedback',g=>{
+    if(!activePlay()||G.playClock>=pointerUntil||G.player.dead)return;
+    if(G.playClock>=refreshAt){target=objectiveTarget(lastQuest);refreshAt=G.playClock+O.refresh;}
+    if(!target)return;
+    const C=G.camera;
+    const point=C.screen(target.x,target.y,target.h??G.path.height(target.x,target.y));
+    const flag={x:point.x,y:point.y-C.cell*1.18-Math.sin(G.playClock*3)*O.float};
+    const onScreen=point.x>=0&&point.x<=C.w&&point.y>=0&&point.y<=C.h;
+    const pin=G.hints.pin(onScreen?flag:point,C,onScreen);
+    g.save();
+    g.translate(pin.x,pin.y);
+    if(pin.arrow)g.rotate(pin.angle);
+    const paper=new Path2D();
+    if(pin.arrow){
+      paper.moveTo(10,0);paper.lineTo(-8,7);paper.lineTo(-4,0);paper.lineTo(-8,-7);
+    }else{
+      paper.moveTo(-5,-7);paper.lineTo(8,-6);paper.lineTo(4,-2);paper.lineTo(8,2);paper.lineTo(-5,2);
+    }
+    paper.closePath();
+    g.lineWidth=2;
+    g.strokeStyle='#493e36';
+    if(!pin.arrow){g.beginPath();g.moveTo(-5,-7);g.lineTo(-5,8);g.stroke();}
+    g.stroke(paper);
+    g.fillStyle='#f7dda2';
+    g.fill(paper);
+    g.restore();
+  });
   G.on('built',item=>{if(item.kind==='yard')progress.built=true;});
   G.on('learned',kind=>{if(D.world.ancient.some(entry=>entry.kind===kind))progress.learned++;});
   G.on('income',(source,n)=>{if(source==='crystal'||source==='firstNight')progress.earned+=n;});
   G.on('performed',(actor,step)=>{
+    if(actor===G.player&&['act','put','take'].includes(step.type))activityAt=G.playClock;
     if(actor.kind==='echo'&&step.type==='put'&&step.material==='wood'&&step.targetKind==='yard')progress.sent=true;
     if(step.type==='act'&&(step.action==='raise'||step.action==='dig')){
       const key=step.action==='raise'?'raised':'dug';
