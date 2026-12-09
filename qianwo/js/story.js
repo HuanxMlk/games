@@ -171,13 +171,28 @@
       return !best||flood<earlier||flood===earlier&&h<bestH?p:best;
     },null);
   }
+  // 蓝图已放下时：背上有它缺的料就指蓝图；没有就指最近的料源（木→活树，石→石头，雾珀→结晶）。
+  const sources={
+    wood:()=>nearest(G.trees,item=>item.kind==='tree'&&item.hits>0),
+    stone:()=>nearest(G.rocks,item=>item.hits>0),
+    amber:()=>nearest(G.beasts.crystals,item=>item.amount>0)
+  };
+  function supply(kind){
+    const plan=blueprint(kind);
+    if(!plan)return null;
+    const missing=['wood','stone','amber'].map(k=>[k,(plan.cost[k]||0)-(plan.delivered[k]||0)]).filter(([,n])=>n>0);
+    if(!missing.length)return {target:plan,missing};
+    const carrying=missing.some(([k])=>G.items.count(G.player,k)>0);
+    const source=carrying?null:sources[missing[0][0]]();
+    return {target:source||plan,missing,carrying,source:source?missing[0][0]:null};
+  }
   function objectiveTarget(step){
     switch(step){
       case 1:return nearest(G.trees,item=>item.kind==='tree'&&item.hits>0);
-      case 2:return blueprint('yard')||G.player.home;
+      case 2:return supply('yard')?.target||G.player.home;
       case 3:case 6:case 9:return G.player.home;
       case 4:return nearest(G.beasts.crystals,item=>item.amount>0);
-      case 5:return blueprint('monument')||G.player.home;
+      case 5:return supply('monument')?.target||G.player.home;
       case 7:return meadowTarget();
       case 8:return nearest(G.ancient.list,item=>!G.build.unlocked.has(item.lesson));
       case 10:return D.places.southEntry;
@@ -205,6 +220,11 @@
   }
   function description(step){
     if(step===2&&!blueprint('yard'))return O.placeYard;
+    if(step===2||step===5){
+      const need=supply(step===2?'yard':'monument');
+      if(need?.missing.length)return O.missing(need.missing.map(([k,n])=>G.items.name(k)+' '+n).join('、'),
+        need.carrying?O.deliver:O.sources[need.source||'plan']);
+    }
     return step===6&&delivery()?O.watchDelivery:D.story[step-1][1];
   }
   function guide(reason){
@@ -300,7 +320,8 @@
     for(let y=109;y<=113;y++)for(let x=86;x<=90;x++)pools.push([T.index(x,y),2.5]);
     G.tide.restore(pools);
   }
-  G.story={blocked,returnZones,closedReturnZones,canUse,plateAt,deliver,trigger,mechanismTargets,claimMechanism,chamber,roomHeart,claim,check,objectiveTarget,
+  const pointerTarget=()=>activePlay()&&G.playClock<pointerUntil&&!G.player?.dead?target:null;
+  G.story={blocked,returnZones,closedReturnZones,canUse,plateAt,deliver,trigger,mechanismTargets,claimMechanism,chamber,roomHeart,claim,check,objectiveTarget,pointerTarget,
     get progress(){return progress;},get props(){return props;},get gates(){return gates;},
     jump(step){
       progress.step=G.clamp(step,1,15);

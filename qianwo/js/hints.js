@@ -22,12 +22,36 @@
     return rect(insets.left+margin,insets.top+margin,camera.w-insets.left-insets.right-2*margin,
       camera.h-insets.top-insets.bottom-2*margin);
   }
+  // 画面上的人物、气泡指的物件、目标和它头上的纸旗，气泡都不压（四周留 4 px）。
+  function scene(camera) {
+    const pad=4,c=camera.cell,boxes=[];
+    const grow=box=>rect(box.left-pad,box.top-pad,box.right-box.left+2*pad,box.bottom-box.top+2*pad);
+    const object=item=>{
+      if(!item)return;
+      const h=item.h??G.path.height(item.x,item.y);
+      const q=camera.screen(item.x,item.y,h);
+      boxes.push(grow(rect(q.x-.6*c,q.y-1.2*c,1.2*c,1.45*c)));
+      return q;
+    };
+    if(G.player){
+      const p=G.render.position(G.player),q=camera.screen(p.x,p.y,p.h),k=c/22;
+      boxes.push(grow(rect(q.x-12*k,q.y-34*k,24*k,38*k)));
+    }
+    if(active?.entity&&active.entity!==G.player)object(active.entity);
+    const target=G.story?.pointerTarget?.();
+    if(target){
+      const q=object(target);
+      if(q&&q.x>=0&&q.x<=camera.w&&q.y>=0&&q.y<=camera.h)boxes.push(grow(rect(q.x-9,q.y-c*1.18-11,21,23)));
+      else boxes.pop();
+    }
+    return boxes;
+  }
   function place(p,camera) {
     const safe=safeArea(camera);
-    const obstacles=[...hud(),...G.ui.nameBoxes];
+    const obstacles=[...hud(),...G.ui.nameBoxes,...scene(camera)];
     const cx=G.clamp(p.x,safe.left,safe.right);
     const cy=G.clamp(p.y,safe.top,safe.bottom);
-    const above=Math.max(gap,camera.cell*1.65);
+    const above=Math.max(gap,camera.cell*1.65+6);
     let width=bubble.offsetWidth,height=bubble.offsetHeight;
     const fits=box=>box.left>=safe.left&&box.right<=safe.right&&box.top>=safe.top&&box.bottom<=safe.bottom;
     const cost=box=>obstacles.reduce((sum,other)=>sum+area(box,other),0);

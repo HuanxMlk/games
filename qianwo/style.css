@@ -57,6 +57,8 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 #overlay { z-index: 6; display: grid; place-items: center; background: #1425326f; padding: var(--top) var(--right) var(--bottom) var(--left); }
 .panel { padding: clamp(13px, 3vw, 30px); border-radius: 12px; box-shadow: 0 12px 40px #172c356b; background: var(--paper); color: var(--ink); text-align: center; max-width: calc(100vw - var(--left) - var(--right)); }
 .panel button { margin: 4px; padding: 5px 16px; }
+.panel button:disabled { opacity: .45; cursor: default; }
+.panel button:disabled:active { transform: none; }
 .panel h2 { margin: 0 0 12px; font-size: 21px; font-weight: 650; }
 #hint { position: absolute; transform: translateX(-50%); width: max-content; max-width: min(580px, calc(100% - var(--left) - var(--right) - 16px)); padding: 7px 14px; color: var(--ink); background: #f6f0dc; box-shadow: 0 3px 8px #1a2c3556; border-radius: 8px; font-size: 13px; text-align: center; }
 #terraform-button { position: absolute; right: calc(var(--right) + 76px); bottom: calc(var(--bottom) + 26px); width: 54px; height: 54px; font-weight: 650; background: #1a2c35ed; }

@@ -31,6 +31,9 @@
     if (!len || len>6 || diff<2 || diff>6 || !clearGrapple(ax,ay,x,y,len,heightTarget,height)) return null;
     return {x,y,h:heightTarget,diff,duration:.5,cost:len+2,grapple:true};
   }
+  // 玩家点地寻路：没有滑翔时，会扣血的下落（≥3 层）另加 8×伤害，有缓坡就走缓坡。
+  const hurt = (actor, step) => actor?.kind === 'player' && !actor.abilities?.glide && step.diff <= -3
+    ? D.player.fallDetour * (step.diff <= -5 ? 2 : 1) : 0;
   function edge(ax, ay, x, y, actor) {
     if (Math.abs(x-ax)>1||Math.abs(y-ay)>1||!direct(ax,ay,x,y,actor)) return grapple(ax,ay,x,y,actor);
     const dx = x - ax;
@@ -192,7 +195,7 @@
           (options.dry && G.tide?.wet(x, y, step.h)) ||
           (options.minimum !== undefined && step.h < options.minimum)) continue;
         const i = T.index(x, y);
-        const nextCost = node.cost + step.cost;
+        const nextCost = node.cost + step.cost + hurt(actor, step);
         if (cost[i] <= nextCost + .0001) continue;
         cost[i] = nextCost;
         parents[i] = node.i;

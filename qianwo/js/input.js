@@ -9,7 +9,7 @@
   let multi = false;
   let aim = { x: 0, y: 0 };
   let mouse;
-  let press;
+  const queue = [];
   const vectors = { d:[1,0], arrowright:[1,0], a:[-1,0], arrowleft:[-1,0],
     s:[0,1], arrowdown:[0,1], w:[0,-1], arrowup:[0,-1] };
   const axis = (positive, negative) => Number(keys.has(positive[0]) || keys.has(positive[1]))
@@ -107,7 +107,8 @@
     if (!G.paused && !G.cinema?.active && vectors[key]) {
       if (!event.repeat && !keys.has(key)) {
         const [x, y] = vectors[key];
-        press = { x, y, at: performance.now() };
+        queue.push({ x, y, at: performance.now() });
+        if (queue.length > G.data.handling.pressQueue) queue.shift();
       }
       keys.add(key);
     }
@@ -126,10 +127,13 @@
     for (const pointer of pointers.values()) clearTimeout(pointer.timer);
     pointers.clear();
     multi = false;
-    drag = press = mouse = undefined;
+    drag = mouse = undefined;
+    queue.length = 0;
   }
   window.addEventListener('blur', clearMovement);
   G.on('world', clearMovement);
+  G.on('frame', () => { if (queue.length && (G.paused || G.cinema?.active || G.mode)) queue.length = 0; });
+  const matches = (entry, d) => entry.x && entry.x === Math.sign(d.x) || entry.y && entry.y === Math.sign(d.y);
   G.input = {
     direction() {
       if (drag) {
@@ -146,8 +150,25 @@
     },
     aim: () => aim,
     mouse: () => mouse,
-    press: () => press,
-    consumePress() { press = undefined; },
+    // 最近一次按下：斜向合并、中途掉头、打断自动行动用。
+    press: () => queue[queue.length - 1],
+    // 队首：一步结束、没按着方向键时走它。
+    nextPress: () => queue[0],
+    consumePress(entry) {
+      if (!entry) { queue.length = 0; return; }
+      const index = queue.indexOf(entry);
+      if (index >= 0) queue.splice(index, 1);
+    },
+    // 按着方向键起步：用掉最早一个同向的按下，让每次轻点只算一步。
+    consumeHeld(direction) {
+      const index = queue.findIndex(entry => matches(entry, direction));
+      if (index >= 0) queue.splice(index, 1);
+    },
+    // 掉头：用掉触发它的那次按下，并清掉与新方向相反的项。
+    consumeTurn(direction) {
+      for (let i = queue.length - 1; i >= 0; i--) if (matches(queue[i], direction)) { queue.splice(i, 1); break; }
+      for (let i = queue.length - 1; i >= 0; i--) if (matches(queue[i], { x: -direction.x, y: -direction.y })) queue.splice(i, 1);
+    },
     clearMovement,
     drawProgress(g, x, y, r, f) {
       g.beginPath();

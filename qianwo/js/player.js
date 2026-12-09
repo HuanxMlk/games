@@ -119,15 +119,15 @@
     if (next && dx * next.x + dy * next.y < 0 && m.age > 0 && m.age < m.duration * H.turnUntil) {
       redirect(actor, { x: actor.gx, y: actor.gy, h: G.path.height(actor.gx, actor.gy), diff: 0 },
         m.track ? m.age + m.track[0].elapsed : m.age, true);
-      G.input.consumePress();
+      G.input.consumeTurn(next);
       return;
     }
-    if (!press || m.track || dx && dy || m.age > H.diagonalMs / 1000 ||
+    if (!press || press.at < m.pressedAt || m.track || dx && dy || m.age > H.diagonalMs / 1000 ||
       press.at - m.pressedAt > H.diagonalMs || dx * press.x + dy * press.y !== 0) return;
     const step = G.path.edge(actor.gx, actor.gy, m.x + press.x, m.y + press.y, actor);
     if (!step || step.grapple || step.diff < -1 && actor.abilities.glide || G.escape.risk(actor, step) !== false) return;
     redirect(actor, step, step.duration * P.speed / actor.speed - m.age);
-    G.input.consumePress();
+    G.input.consumePress(press);
   }
 
   function bump(actor, dx, dy, diff) {
@@ -195,8 +195,11 @@
     const press = manual ? G.input.press() : null;
     const dashing = actor.dashSteps?.length && actor.dashUntil + .15 > G.clock;
     if (!actor.motion && manual && !dashing && (direction?.x || direction?.y || press)) {
-      G.input.consumePress();
-      if (!startManual(actor, direction?.x || direction?.y ? direction : press)) return;
+      const held = direction?.x || direction?.y;
+      const first = held ? direction : G.input.nextPress();
+      if (held) G.input.consumeHeld(direction);
+      else G.input.consumePress(first);
+      if (!startManual(actor, first)) return;
     } else if (actor.motion && manual) {
       steer(actor, direction, press);
     }

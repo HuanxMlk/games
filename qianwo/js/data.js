@@ -50,8 +50,8 @@
 })();
 
 Object.assign(G.data, {
-  player: { speed: 4.5, health: 5, carry: 4, uphill: .12, dashTime: .25, dashRange: 2.5, dashCooldown: 1, maxClimb: 4 },
-  handling: { follow: 16, followAhead: .085, settlePixels: .4, diagonalMs: 80, turnUntil: .5, bump: .12, bumpTime: .14,
+  player: { speed: 4.5, health: 5, carry: 4, uphill: .12, dashTime: .25, dashRange: 2.5, dashCooldown: 1, maxClimb: 4, fallDetour: 8 },
+  handling: { follow: 16, followAhead: .085, settlePixels: .4, diagonalMs: 80, turnUntil: .5, pressQueue: 3, bump: .12, bumpTime: .14,
     bumpEvery: .6, edgeEvery: 1.5, dragDistance: 45, dragMin: .55, dragDeadzone: 7,
     neighborIdle: .4, hoverMs: 300, edgeAlpha: .55 },
   escape: { hold: .6, confirmWithin: 3, fade: 1.2, floodSliceMs: 3,
@@ -300,6 +300,10 @@ G.data.objective = {
   hintTime: 15, marker: 10, margin: 7,
   waitAtLamp: '在家灯旁等到天亮',
   placeYard: '点「建」，在家灯旁放下堆场蓝图，再送入木头。',
+  missing: (list, how) => `还差 ${list}。${how}`,
+  deliver: '点蓝图，把背上的料送进去。',
+  sources: { wood: '点绿色的树砍一砍，再点蓝图送进去。', stone: '点灰色的石头敲一敲，再点蓝图送进去。',
+    amber: '点紫色的结晶收下雾珀，再点蓝图送进去。', plan: '点蓝图送料。' },
   finishDelivery: '让回声把木送到堆场', watchDelivery: '看回声把木送到堆场。需要时可以重新录制。',
   fogCountdown: (n, unit) => ` · ${n} ${unit}后起雾`
 };
