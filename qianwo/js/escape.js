@@ -6,7 +6,7 @@
   function invalidate() { search = null; }
   function clear() { warning = null; }
   for (const event of ['terrain', 'built', 'demolished', 'restore', 'relic']) G.on(event, invalidate);
-  G.on('world', () => { invalidate(); clear(); });
+  G.on('world', () => { invalidate(); clear(); notices.clear(); });
 
   function returnMap() {
     const actor = G.player;
@@ -39,9 +39,21 @@
     return (from, to, step) => !map[from] || map[to] || step.grapple || glides(G.player, step);
   }
 
+  // 落点现在是雾：回不了家时换成雾的说法、按住时间加长（§32.4.5）。
+  const foggy = step => G.tide.wet(step.x, step.y);
   function warn(actor, step, source, goal) {
-    warning = { gx: actor.gx, gy: actor.gy, x: step.x, y: step.y, source, goal, at: G.clock };
-    G.say(E.warning, actor, E.confirmWithin);
+    const fog = foggy(step);
+    warning = { gx: actor.gx, gy: actor.gy, x: step.x, y: step.y, source, goal, at: G.clock, hold: fog ? E.fogHold : E.hold };
+    G.say(fog ? E.fogWarning : E.warning, actor, E.confirmWithin);
+  }
+  const notices = new Map();
+  function notice(actor, step) {
+    if (step.diff > -2 || !foggy(step) || G.tide.wet(actor.gx, actor.gy)) return;
+    const edge = T.index(actor.gx, actor.gy) * T.count + T.index(step.x, step.y);
+    for (const [key, until] of notices) if (until <= G.clock) notices.delete(key);
+    if (notices.has(edge)) return;
+    notices.set(edge, G.clock + E.fogNoticeEvery);
+    G.say(E.fogNotice, { x: step.x, y: step.y, h: actor.h }, 1.5);
   }
 
   function allow(actor, step, source) {
@@ -49,6 +61,7 @@
     if (unsafe === null) return false;
     if (!unsafe) {
       clear();
+      if (actor.kind === 'player') notice(actor, step);
       return true;
     }
     const target = actor.moveTarget;
@@ -68,7 +81,7 @@
     if (source === 'manual' && actor.walking) {
       warning.heldAt ??= G.clock;
       warning.lastHeld = G.clock;
-      if (G.clock - warning.heldAt >= E.hold - 1e-7) { clear(); return true; }
+      if (G.clock - warning.heldAt >= warning.hold - 1e-7) { clear(); return true; }
     }
     if (source === 'route' && warning.confirmed) { clear(); return true; }
     return false;
@@ -80,7 +93,7 @@
     if (G.clock - warning.at <= E.confirmWithin) warning.confirmed = true;
     else {
       warning.at = G.clock;
-      G.say(E.warning, G.player, E.confirmWithin);
+      G.say(G.tide.wet(warning.x, warning.y) ? E.fogWarning : E.warning, G.player, E.confirmWithin);
     }
     return true;
   }
@@ -130,7 +143,7 @@
     g.save();
     g.lineWidth = 2;
     g.strokeStyle = E.edge;
-    G.input.drawProgress(g, point.x, point.y, C.cell * .54, G.clamp((G.clock - warning.heldAt) / E.hold, 0, 1));
+    G.input.drawProgress(g, point.x, point.y, C.cell * .54, G.clamp((G.clock - warning.heldAt) / warning.hold, 0, 1));
     g.restore();
   });
 })();

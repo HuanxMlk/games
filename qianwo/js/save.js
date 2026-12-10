@@ -66,6 +66,7 @@
       ...(ringUntil>G.clock?{ringTime:ringUntil-G.clock}:{})
     }));
   }
+  const still = ({ shake, ...item }) => item;
   function snapshot() {
     const p = G.player;
     const pools = [];
@@ -74,10 +75,11 @@
     const state = {
       v: 1, introSeen: true, seed: G.seed, diff: G.tide.diff, day: G.tide.day, t: G.tide.t,
       player: { x: where.x, y: where.y, hp: p.dead?p.maxHp:p.hp, maxHp: p.maxHp, carry: p.carry, capacity: p.capacity,
-        abilities: p.abilities, homeId: p.home.id },
+        carryBase: G.data.player.carry, abilities: p.abilities, homeId: p.home.id },
       h: encode(T.h), mat: encode(T.mat), flags: encode(T.flags), pools,
       poolAreas:G.tide.groups.map(group=>[group.deepest,group.originalArea]),
-      trees: G.trees, rocks: G.rocks, piles: G.piles.map(({wetSince, ...pile}) => ({...pile, wetAge: wetSince === undefined ? 0 : G.clock - wetSince})),
+      // 树和石头的 shake 是绝对时钟，不进存档（§32.1.5）。
+      trees: G.trees.map(still), rocks: G.rocks.map(still), piles: G.piles.map(({wetSince, ...pile}) => ({...pile, wetAge: wetSince === undefined ? 0 : G.clock - wetSince})),
       structures: stores(G.structs), keys: G.keys, hints: G.hints?.pack(), stats: G.stats
     };
     G.emit('pack', state);
@@ -150,6 +152,7 @@
       const unchanged=item=>!newGround.has(T.index(item.x,item.y));
       G.trees = data.trees.filter(unchanged);
       G.rocks = data.rocks.filter(unchanged);
+      for (const item of [...G.trees, ...G.rocks]) delete item.shake;
       G.piles = data.piles;
       for (const pile of G.piles) pile.wetSince = pile.wetAge ? G.clock - pile.wetAge : undefined;
       G.structs = hasHome ? data.structures : [G.home,...data.structures];
@@ -161,6 +164,9 @@
       G.resources.refresh();
       const p = G.player;
       Object.assign(p, data.player);
+      // v3.5 背负基数 4 → 6：旧档的玩家补上差额（§32.1.3）。
+      if (data.player.carryBase === undefined) p.capacity = Math.min(30, p.capacity + G.data.player.carry - G.data.player.legacyCarry);
+      delete p.carryBase;
       p.home = G.structs.find(item => item.id === data.player.homeId) || G.home;
       G.actor.teleport(p, data.player.x, data.player.y);
       G.camera.center(p.x, p.y);

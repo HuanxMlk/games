@@ -41,8 +41,9 @@
       const name=document.createElement('span');
       name.textContent=data.name;
       const material=document.createElement('small');
+      // 雾珀一项写「已有/需要」（§32.3.1）。
       material.textContent=Object.entries(build.cost(kind,data.perCell ? 1 : 0))
-        .map(([kind,amount])=>G.items.name(kind)+amount).join(' ');
+        .map(([kind,amount])=>G.items.name(kind)+(kind==='amber'?`${build.amberHeld()}/${amount}`:amount)).join(' ');
       item.append(icon,name,material);
       bar.append(item);
     }

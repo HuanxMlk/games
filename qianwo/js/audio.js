@@ -38,7 +38,9 @@
     oscillator.stop(start + duration + .012);
   }
   const audio = G.audio = {
-    effect(name) { for (const tone of G.data.sounds[name] || []) note(tone); },
+    effect(name, gain = 1) {
+      for (const tone of G.data.sounds[name] || []) note(gain === 1 ? tone : { ...tone, volume: (tone.volume ?? .1) * gain });
+    },
     playMusic(tone) { note(tone, music); },
     unlock,
     get active() { return context?.state === 'running'; },

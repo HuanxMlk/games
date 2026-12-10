@@ -235,12 +235,24 @@
   function stopWait(reason) {
     if (tide.waitUntil === null) return;
     tide.waitUntil = null;
+    tide.waitLabel = null;
     if (reason) G.say(reason);
     G.emit('waitEnded', reason);
   }
   function wait(until) {
     if (G.echoes?.recording || G.boss?.active || G.terraform?.queue.length) return false;
     tide.waitUntil = tide.day * D.length + until + (until <= tide.t ? D.length : 0);
+    tide.waitLabel = null;
+    G.emit('waitStarted');
+    return true;
+  }
+  // 等到某一天的某个时刻（第 9 步一路等到第 6 天退潮，§32.2.2）。
+  function waitFor(day, t, label) {
+    if (G.echoes?.recording || G.boss?.active || G.terraform?.queue.length) return false;
+    const until = day * D.length + t;
+    if (until <= tide.day * D.length + tide.t) return false;
+    tide.waitUntil = until;
+    tide.waitLabel = label || null;
     G.emit('waitStarted');
     return true;
   }
@@ -280,7 +292,7 @@
   const tide = G.tide = {
     day: 1, t: 0, diff: 'high', lock: null, level: -1, speed: 1, waitUntil: null, revision: 0, floodVersion: 0, floodMs: 0,
     at, prediction, connected, pools, spill, ensureSpill, recalculate, evaporate, restore,
-    wet, levelAt, gates, setGate, deleteGate, openGate, wait, stopWait, reward, surgeCells, surge, setZone, cellLevel,
+    wet, levelAt, gates, setGate, deleteGate, openGate, wait, waitFor, waitLabel: null, stopWait, reward, surgeCells, surge, setZone, cellLevel,
     get groups() { return poolGroups; },
     get zoneLevel() { return zone.size ? zoneLevel : undefined; },
     movement(actor) { return actor.wetFor>0 && !(actor.abilities?.tidewalk && actor.tidewalkLeft>0) ? D.wetSpeed : 1; },

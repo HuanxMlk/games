@@ -22,7 +22,9 @@
     }
     item.hits--;
     item.shake = G.clock + .24;
-    G.audio?.effect(kind === 'wood' ? 'chop' : 'strike');
+    // 回声在画面外干活不出声，画面内音量减半（§32.1.4）。
+    const audible = actor === G.player ? 1 : C.visible?.(item.x, item.y) ? .5 : 0;
+    if (audible) G.audio?.effect(kind === 'wood' ? 'chop' : 'strike', audible);
     G.emit('performed', actor, { type: 'act', action: kind === 'wood' ? 'chop' : 'strike', targetKind: item.kind, x: item.x, y: item.y });
     if (actor === G.player) G.say(stored ? `+1 ${G.items.name(kind)}` : D.text.full);
     if (item.kind === 'tree' && G.hash(item.id, item.hits, G.seed + G.tide.day) < R.podChance) {
@@ -119,10 +121,14 @@
 
   function homeOptions(item, x, y, extra = []) {
     const dawn = G.tide.t >= D.tide.riseAt;
+    // 第 9 步、第 6 天退潮还没到：一路等到第 6 天 0:40（§32.2.2）。
+    const low = G.story?.waitsForLowTide?.();
+    const O = D.objective;
     G.ui.openRing(x, y, [
       ['回家', () => approach(G.player, item, actor => { actor.home = item; G.say(D.text.home); })],
-      [dawn ? '等天亮' : '等黄昏', () => approach(G.player, item, () => {
-        if (!G.tide.wait(dawn ? 0 : D.tide.riseAt)) G.say(D.text.waitHere);
+      [low ? O.waitLow : dawn ? '等天亮' : '等黄昏', () => approach(G.player, item, () => {
+        const started = low ? G.tide.waitFor(low.day, low.t, O.waitingLow) : G.tide.wait(dawn ? 0 : D.tide.riseAt);
+        if (!started) G.say(D.text.waitHere);
       })], ...extra
     ]);
   }

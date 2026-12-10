@@ -7,7 +7,7 @@
   let gates={};
   let lastQuest=-1;
   let objectiveOpen=false;
-  let lastText='', lastCount='', activityAt=0, reminderAt=0;
+  let lastText='', lastCount='', lastSub='', activityAt=0, reminderAt=0;
   let pointerUntil=0, pulseUntil=0, target, refreshAt=0;
   const objective=G.hud.objective;
   objective.style.pointerEvents='auto';
@@ -186,11 +186,78 @@
     const source=carrying?null:sources[missing[0][0]]();
     return {target:source||plan,missing,carrying,source:source?missing[0][0]:null};
   }
+  // 第 9 步「准备」（§32.2）：退潮最低点是第 6 天 0:40。
+  const lowTide=()=>({day:6,t:D.tide.lowAt});
+  const reachedLow=()=>G.tide.day>6||G.tide.day===6&&G.tide.t>=D.tide.lowAt-1e-7;
+  // 第 7 夜营地会不会被淹；会的话，从家灯往外找最近的一个缺口（低于 N 层、通向营地外的格）。
+  function campFlood(){
+    const n=G.tide.prediction(7).high;
+    G.tide.ensureSpill();
+    const home=G.home||G.player.home;
+    const start=T.index(home.x,home.y);
+    if(!(G.tide.spill[start]<n&&T.h[start]<n))return null;
+    const parent=new Map([[start,-1]]);
+    const queue=[start];
+    let exit=-1;
+    for(let read=0;read<queue.length&&exit<0;read++){
+      const i=queue[read];
+      T.each4(i,j=>{
+        if(exit>=0||parent.has(j)||T.h[j]>=n)return;
+        parent.set(j,i);
+        const p=T.cell(j);
+        if(Math.max(Math.abs(p.x-home.x),Math.abs(p.y-home.y))>O.campRadius)exit=j;
+        else queue.push(j);
+      });
+    }
+    let target=home;
+    if(exit>=0){
+      let i=parent.get(exit);
+      while(i>=0&&parent.get(i)>=0&&G.distance(T.cell(i),home)>O.campRadius-1)i=parent.get(i);
+      target=T.cell(i);
+    }
+    return {level:n,target};
+  }
+  let goalCache=null;
+  function prepareGoal(){
+    const key=G.tide.day+'|'+G.build.capacity+'|'+G.blueprints.length+'|'+G.player.carry.length;
+    if(goalCache?.key===key&&G.playClock<goalCache.until)return goalCache.goal;
+    const goal=computeGoal();
+    goalCache={key,until:G.playClock+.25,goal};
+    return goal;
+  }
+  function computeGoal(){
+    const P=O.prepare;
+    if(G.tide.day<6){
+      if(G.build.capacity<2){
+        const need=supply('monument');
+        return {key:'monument',name:P.monument.name,count:P.monument.count(G.build.capacity),
+          line:need?.missing.length?O.missing(need.missing.map(([k,n])=>G.items.name(k)+' '+n).join('、'),
+            need.carrying?O.deliver:O.sources[need.source||'plan']):P.monument.line,
+          target:need?.target||G.player.home};
+      }
+      const camp=G.tide.day>=5&&campFlood();
+      if(camp)return {key:'camp',name:P.camp.name,count:'',line:P.camp.line(camp.level),target:camp.target};
+    }
+    return {key:'wait',name:P.wait.name,count:P.wait.count(Math.max(0,6-G.tide.day)),line:P.wait.line,target:G.player.home};
+  }
+  function nearbyTrial(){
+    let best=null,distance=Infinity;
+    for(const site of G.trials?.sites||[]){
+      if(site.open||G.tide.day<site.day)continue;
+      const d=G.distance(G.player,site);
+      if(d<distance){best=site;distance=d;}
+    }
+    if(!best)return '';
+    const angle=Math.atan2(best.y-G.player.gy,best.x-G.player.gx);
+    const direction=O.directions[(Math.round(angle/(Math.PI/4))+8)%8];
+    return O.nearby(best.name,direction,Math.round(distance),best.reward);
+  }
   function objectiveTarget(step){
     switch(step){
       case 1:return nearest(G.trees,item=>item.kind==='tree'&&item.hits>0);
       case 2:return supply('yard')?.target||G.player.home;
-      case 3:case 6:case 9:return G.player.home;
+      case 3:case 6:return G.player.home;
+      case 9:return prepareGoal().target;
       case 4:return nearest(G.beasts.crystals,item=>item.amount>0);
       case 5:return supply('monument')?.target||G.player.home;
       case 7:return meadowTarget();
@@ -225,6 +292,7 @@
       if(need?.missing.length)return O.missing(need.missing.map(([k,n])=>G.items.name(k)+' '+n).join('、'),
         need.carrying?O.deliver:O.sources[need.source||'plan']);
     }
+    if(step===9)return D.story[8][1]+prepareGoal().line;
     return step===6&&delivery()?O.watchDelivery:D.story[step-1][1];
   }
   function guide(reason){
@@ -255,12 +323,34 @@
     if(value===3&&G.distance(G.player,G.player.home)<=3)name=O.waitAtLamp;
     if(value===6&&delivery())name=O.finishDelivery;
     const keys='●'.repeat(G.keys)+'○'.repeat(3-G.keys);
-    const text=keys+'  '+name+(count?' '+count:'')+(objectiveOpen?' · '+description(value):'');
-    if(text!==lastText)objective.textContent=lastText=text;
-    if(changed&&activePlay()&&!quiet){
+    const sub=value===9?prepareGoal():null;
+    const lines=[keys+'  '+name+(count?' '+count:'')+(objectiveOpen?' · '+(sub?D.story[8][1]:description(value)):'')];
+    if(sub){
+      lines.push('↳ '+sub.name+(sub.count?' '+sub.count:'')+(objectiveOpen?' · '+sub.line:''));
+      const near=objectiveOpen&&nearbyTrial();
+      if(near)lines.push(near);
+    }
+    const text=lines.join('\n');
+    if(text!==lastText){
+      lastText=text;
+      objective.replaceChildren(lines[0],...lines.slice(1).map(line=>{
+        const row=document.createElement('span');
+        row.className='objective-sub';
+        row.textContent=line;
+        return row;
+      }));
+    }
+    // 子目标完成：播步骤完成的纸声和纸旗，但不推进主线（§32.2.1）。
+    const subKey=sub?.key||'';
+    const subDone=!changed&&subKey&&lastSub&&subKey!==lastSub;
+    lastSub=subKey;
+    // 从第 4 天一路等退潮时，第 5 天营地子目标冒出来就先停下，让玩家看见（v3.5 自主决定）。
+    if(subDone&&subKey==='camp'&&G.tide.waitLabel)G.tide.stopWait();
+    if((changed||subDone)&&activePlay()&&!quiet){
       reminderAt=0;
       flash(true);
       guide('change');
+      if(changed&&value===10&&G.tide.day===6)G.hints.urgent('lowTide',G.player,O.lowTide);
     }
   }
   function guideStep(){
@@ -279,11 +369,11 @@
     if(G.items.count(G.player,'wood')>=2)progress.wood=true;
     const p=progress;
     const checks=[p.wood,p.built,G.tide.day>=2,p.earned>=2,G.build.capacity>0,p.sent,
-      p.meadow||G.tide.day>=3,p.learned>=2,G.tide.day>=6,p.claims.south,p.claims.west,p.claims.north,
+      p.meadow||G.tide.day>=3,p.learned>=2,reachedLow(),p.claims.south,p.claims.west,p.claims.north,
       G.boss?.active||p.bossWon,p.bossWon,false];
     while(p.step<15&&checks[p.step-1])p.step++;
     if(p.step>=8&&p.step<=12) {
-      if(G.tide.day>=6&&!p.claims.south)p.step=10;
+      if(reachedLow()&&!p.claims.south)p.step=10;
       else if(p.claims.south&&!p.claims.west)p.step=11;
       else if(p.claims.west&&!p.claims.north&&p.claims.south)p.step=12;
     }
@@ -321,7 +411,7 @@
     G.tide.restore(pools);
   }
   const pointerTarget=()=>activePlay()&&G.playClock<pointerUntil&&!G.player?.dead?target:null;
-  G.story={blocked,returnZones,closedReturnZones,canUse,plateAt,deliver,trigger,mechanismTargets,claimMechanism,chamber,roomHeart,claim,check,objectiveTarget,pointerTarget,
+  G.story={waitsForLowTide:()=>progress&&!progress.ending&&progress.step===9&&!reachedLow()?lowTide():null,blocked,returnZones,closedReturnZones,canUse,plateAt,deliver,trigger,mechanismTargets,claimMechanism,chamber,roomHeart,claim,check,objectiveTarget,pointerTarget,
     get progress(){return progress;},get props(){return props;},get gates(){return gates;},
     jump(step){
       progress.step=G.clamp(step,1,15);
@@ -332,7 +422,7 @@
     }
   };
   G.on('world',()=>{
-    props=[];gates={};progress=newProgress();lastQuest=-1;objectiveOpen=false;
+    props=[];gates={};progress=newProgress();lastQuest=-1;objectiveOpen=false;lastSub='';goalCache=null;
     objective.setAttribute('aria-expanded','false');
     objective.classList.remove('objective-flash');
     lastCount='';activityAt=G.playClock;reminderAt=pointerUntil=pulseUntil=0;
@@ -432,6 +522,7 @@
   });
   G.on('restore',state=>{
     progress={...newProgress(),...state.story,ending:state.ending||0};
+    lastSub='';goalCache=null;
     gates.city=G.structs.find(item=>item.city);
     refreshLandmarks();
     display(true);

@@ -19,7 +19,9 @@
   function vibrate(pattern) {
     if(/iPhone/.test(navigator.userAgent))navigator.vibrate?.(pattern);
   }
+  // 顿帧和画布回弹只给玩家自己（§32.1.4）；回声、雾兽、剧情造成的不震屏。
   function impact(actor,target) {
+    if(actor!==G.player)return;
     const now=performance.now();
     hits=hits.filter(time=>now-time<1000);
     if(hits.length>=F.stopsPerSecond)return;

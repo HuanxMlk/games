@@ -88,9 +88,16 @@
     const until=D.riseAt-tide.t;
     const countdown=until<=0?'':until>=60?G.data.objective.fogCountdown(Math.ceil(until/60),'分'):
       G.data.objective.fogCountdown(Math.min(59,Math.ceil(until)),'秒');
-    warning.textContent = tide.waitUntil !== null ? '等潮中… 点任意处停下' :
+    // 人在雾里时说实话：外海雾催上岸，困雾说它不跟着潮退（§32.4.4）。
+    const {gx, gy} = G.player;
+    const i = G.terrain.index(gx, gy);
+    const foggy = !G.player.dead && tide.wet(gx, gy);
+    const pooled = foggy && !tide.connected[i];
+    const O = G.data.objective;
+    warning.textContent = tide.waitUntil !== null ? (G.tide.waitLabel || '等潮中… 点任意处停下') :
+      foggy ? (pooled ? O.inPool : O.inFog) :
       `今夜 ${p.high} 层 · 你在 ${Math.round(h)} 层${countdown}${danger ? ' · ' + danger + ' 个我会被带走' : ''}${special?' · '+G.data.nights[special].name:''}`;
-    warning.dataset.danger = h < p.high ? 'wet' : h === p.high ? 'edge' : 'safe';
+    warning.dataset.danger = foggy ? 'fog' : h < p.high ? 'wet' : h === p.high ? 'edge' : 'safe';
     context.clearRect(0, 0, 440, 68);
     context.strokeStyle = '#7695a265';
     context.lineWidth = 1;

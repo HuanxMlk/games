@@ -51,6 +51,7 @@
     remnant: new Path2D('M0-6L2-2L6 0L2 2L0 6L-2 2L-6 0L-2-2Z'),
     trial: new Path2D('M-5-3L0-5L5-3V3L0 5L-5 3ZM-4 0Q-2-2 0 0T4 0'),
     rumor: new Path2D('M0-5L5 0L0 5L-5 0Z'),
+    box: new Path2D('M-4-4H4V4H-4Z'),
     trap: new Path2D('M0-6L6 4H-6ZM0-2V1M0 2.9v.1'),
     lamp: new Path2D('M-2 5L-1 0L-3-2V-4L0-6L3-4V-2L1 0L2 5Z'),
     peak: new Path2D('M-6 4L0-5L6 4ZM-2-1L0 1L2-1'),
@@ -141,6 +142,19 @@
     g.restore();
   }
 
+  function label(g,v,item,text){
+    const dpr=G.render.dpr;
+    const x=v.x+(item.x+.5)*v.scale+7*dpr,y=v.y+(item.y+.5)*v.scale;
+    if(x<0||y<0||x>g.canvas.width||y>g.canvas.height)return;
+    g.save();
+    g.font=`${12*dpr}px -apple-system, sans-serif`;
+    g.textBaseline='middle';
+    g.lineWidth=3*dpr;g.strokeStyle='#283849';g.lineJoin='round';
+    g.strokeText(text,x,y);
+    g.fillStyle='#f7efd5';
+    g.fillText(text,x,y);
+    g.restore();
+  }
   function view(canvas,small,at=zoom) {
     if(small){
       const scale=canvas.width/38;
@@ -194,7 +208,14 @@
     }
     for(const item of G.exploration.wrecks)if(known(item.x,item.y))mark(g,v,item,'wreck',item.open,small);
     for(const item of G.echoes.remnants)if(!item.hidden&&known(item.x,item.y))mark(g,v,item,'remnant',true,small,'#b2eee5');
-    for(const item of G.trials?.sites||[])if(item.found||item.rumor)mark(g,v,item,item.found?'trial':'rumor',item.open,small);
+    // 到了解锁天数、还没完成的试炼：小方框加名字（§32.3.2）。
+    for(const item of G.trials?.sites||[]){
+      if(!item.open&&G.tide.day>=item.day){
+        // 深色描边 + 浅色底：在没走过的浅色纸面和走过的深色地形上都看得见。
+        mark(g,v,item,'box',true,small);
+        if(!small)label(g,v,item,item.name);
+      }else if(item.found||item.rumor)mark(g,v,item,item.found?'trial':'rumor',item.open,small);
+    }
     if(pulse&&pulse.until>performance.now()){
       const {item}=pulse;
       if(known(item.gx,item.gy)){

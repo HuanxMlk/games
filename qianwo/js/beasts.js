@@ -171,8 +171,9 @@
     const proposals=[];
     const high=G.tide.level;
     if(!G.tide.wet(origin.x,origin.y))return false;
+    // 只啃挨着外海雾的地；困雾里的雾蚀不啃墙（§32.4.2）。
     for(let y=origin.y-4;y<=origin.y+4;y++)for(let x=origin.x-4;x<=origin.x+4;x++){
-      if(!T.inside(x,y)||!G.tide.wet(x,y)||G.build.lightAt(x,y))continue;
+      if(!T.inside(x,y)||!G.tide.wet(x,y)||!G.tide.connected[T.index(x,y)]||G.build.lightAt(x,y))continue;
       for(const [dx,dy]of G.path.directions.slice(0,4)){
         const a=x+dx,b=y+dy;
         if(!T.inside(a,b)||G.tide.wet(a,b)||G.build.lightAt(a,b))continue;
@@ -304,6 +305,8 @@
     const odd=counts.filter(([,n])=>n%2).slice(0,total-whole);
     return Math.floor(base*scale)+Number(odd.some(([name])=>name===kind));
   }
+  // 只算外海潮线：和外海连通、不是潮巨拍出来的局部积潮（§32.4.1）。
+  const sea=(x,y)=>{const i=T.index(x,y);return G.tide.connected[i]&&!G.tide.surgeCells.has(i)&&G.tide.wet(x,y);};
   function shore(kind,n,home=G.home) {
     const points=G.structs.map(item=>[item.x,item.y]).concat(G.echoes.list.map(item=>[item.gx,item.gy]));
     const player=G.player;
@@ -314,7 +317,7 @@
     for(let y=Math.max(1,home.y-radius);y<Math.min(T.size-1,home.y+radius+1);y++)
       for(let x=Math.max(1,home.x-radius);x<Math.min(T.size-1,home.x+radius+1);x++){
       const d=Math.hypot(x-home.x,y-home.y);
-      if(d>radius||Math.hypot(x-player.x,y-player.y)<C.nearSpawn||!G.tide.wet(x,y)||G.build.lightAt(x,y,kind==='giant'))continue;
+      if(d>radius||Math.hypot(x-player.x,y-player.y)<C.nearSpawn||!sea(x,y)||G.build.lightAt(x,y,kind==='giant'))continue;
       if(!G.path.directions.slice(0,4).some(([u,v])=>!G.tide.wet(x+u,y+v)))continue;
       const near=Math.min(...points.map(([a,b])=>Math.hypot(x-a,y-b)));
       const score=(local?d*2:near)+random()*13 + (Math.abs(x-player.x)<19&&Math.abs(y-player.y)<10?4:0)-
@@ -365,10 +368,11 @@
   });
   G.on('interactables',items=>items.push(...list,...crystals));
   G.resources.on('crystal',item=>G.resources.approach(G.player,item,actor=>{
-    G.items.add(actor,'amber',item.amount);
+    const got=G.items.add(actor,'amber',item.amount);
     G.emit('income',item.source,item.amount);
     G.items.remove(crystals,item);
     G.audio.effect('crystal');
+    G.say(`+${item.amount} 雾珀`,actor,2.5,got?G.build.amberNote():undefined);
   }));
   G.on('step',steps);
   G.on('highTide',day=>{
@@ -393,7 +397,7 @@
   });
   G.on('pack',state=>{
     state.beasts=list.filter(item=>item.trapped).map(({species,gx:x,gy:y,hp})=>({species,x,y,hp}));
-    state.crystals=crystals;
+    state.crystals=crystals.map(({bornAt,...item})=>item);
     state.pitTutorial=pitTutorial;
     state.foundTrap=foundTrap;
   });

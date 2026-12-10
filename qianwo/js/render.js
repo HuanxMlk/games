@@ -103,6 +103,7 @@
     drawObjects(true);
     G.emit('drawFog', context);
     terrain('upper');
+    G.emit('drawPools', context);
     if (scene?.quiet) G.atmosphere.openSea(context, scene.level ?? G.tide.level);
     drawObjects(false);
     if (!scene?.quiet) G.emit('drawWorld', context, alpha);
@@ -130,8 +131,11 @@
   const floaters = [];
   let hovered;
   G.on('world', () => { hovered = undefined; floaters.length = 0; });
-  G.say = (text, actor = G.player, duration = 1.5) => {
-    floaters.push({ text, actor, end: G.clock + duration });
+  G.say = (text, actor = G.player, duration = 1.5, sub) => {
+    // 同一处同一句还没消失就只刷新时间，不重复叠。
+    const same = floaters.findIndex(item => item.actor === actor && item.text === text);
+    if (same >= 0) floaters.splice(same, 1);
+    floaters.push({ text, actor, end: G.clock + duration, sub });
     if (floaters.length > 12) floaters.shift();
   };
   function figure(g, actor, opacity = 1, point = G.render.position(actor)) {
@@ -281,19 +285,35 @@
     drawHover(g);
     g.restore();
   });
+  // 同一处的飘字往上叠开，不再压成一团（v3.5 真玩发现）。
   G.on('drawFeedback', g => {
     g.font = 'bold 14px -apple-system, sans-serif';
     g.textAlign = 'center';
-    for (let i = floaters.length - 1; i >= 0; i--) {
-      const label = floaters[i];
-      if (label.end <= G.clock) { floaters.splice(i, 1); continue; }
+    for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].end <= G.clock) floaters.splice(i, 1);
+    const placed = [];
+    for (const label of floaters) {
       const point = C.screen(label.actor.x, label.actor.y, label.actor.h);
-      const height = point.y - C.cell * 1.6 - 10 * (1 - Math.min(label.end - G.clock, 1));
+      let height = point.y - C.cell * 1.6 - 10 * (1 - Math.min(label.end - G.clock, 1));
+      const width = g.measureText(label.text).width + 8;
+      const tall = label.sub ? 32 : 18;
+      for (let guard = 0; guard < 8; guard++) {
+        const hit = placed.find(r => Math.abs(r.x - point.x) < (r.w + width) / 2 && height < r.y + r.h && height + tall > r.y);
+        if (!hit) break;
+        height = hit.y - tall;
+      }
+      placed.push({ x: point.x, y: height, w: width, h: tall });
       g.strokeStyle = '#1c2e38';
       g.lineWidth = 3;
       g.strokeText(label.text, point.x, height);
       g.fillStyle = '#fff3db';
       g.fillText(label.text, point.x, height);
+      if (label.sub) {
+        g.font = '12px -apple-system, sans-serif';
+        g.strokeText(label.sub, point.x, height + 15);
+        g.fillStyle = '#e6d6ff';
+        g.fillText(label.sub, point.x, height + 15);
+        g.font = 'bold 14px -apple-system, sans-serif';
+      }
     }
   });
 })();

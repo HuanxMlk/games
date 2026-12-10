@@ -115,6 +115,10 @@
     if(G.exploration.memories.size){
       const note=document.createElement('p');
       note.textContent=`记忆 ${G.exploration.memories.size}/12`;
+      const hint=document.createElement('small');
+      hint.className='memory-hint';
+      hint.textContent=G.data.objective.memoryHint;
+      note.append(hint);
       panel.append(note);
     }
     panel.append(pane.button('继续',resume));

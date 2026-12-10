@@ -162,7 +162,13 @@
       if (!next.done?.()) { activate(next); break; }
     }
   }
-  G.hints = { show, clear, place, pin, replay(entity,text,done) {
+  // 立刻显示，正在显示的提示退回队首，稍后再出（§32.2.3 的退潮气泡用）。
+  function urgent(id, entity, text) {
+    if (seen.has(id)) return;
+    if (active && active.id !== 'objective' && !active.done?.()) pending.unshift(active);
+    activate({ id, entity, text });
+  }
+  G.hints = { show, clear, place, pin, urgent, replay(entity,text,done) {
     activate({id:'objective',entity,text,done});
     seen.delete('objective');
   }, pack: () => [...seen], restore(list) {

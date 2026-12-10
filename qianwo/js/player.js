@@ -79,7 +79,10 @@
     const dashing = source === 'dash';
     if (actor.kind === 'player' && !G.escape.allow(actor, step, source)) return null;
     actor.facing = Math.sign(x - actor.gx) || actor.facing;
-    if (actor.kind === 'player') actor.bump = null;
+    if (actor.kind === 'player') {
+      actor.bump = null;
+      if (x !== actor.gx || y !== actor.gy) actor.lastDir = { x: Math.sign(x - actor.gx), y: Math.sign(y - actor.gy) };
+    }
     actor.motion = { ...step, fromX: actor.x, fromY: actor.y, fromH: actor.h, age: 0, dashing,
       started: G.clock, pressedAt: performance.now(),
       duration: step.duration * P.speed / (actor.speed * boosted) };
@@ -87,7 +90,8 @@
       actor.grappleReady=G.clock+1.5;
       actor.motion.duration=.5;
     } else if (recorded?.track) {
-      const scale = P.speed / actor.speed;
+      // 录下的折返时长按录制时的速度换算到现在的速度：旧档回声录于 4.5 格/秒（§32.1.3）。
+      const scale = (actor.recordSpeed || P.speed) / actor.speed;
       actor.motion.duration = recorded.duration * scale;
       actor.motion.replay = recorded.track.map(point => ({
         x: point.x, y: point.y, h: G.path.height(point.x, point.y),
@@ -109,6 +113,8 @@
       started: m.started, pressedAt: m.pressedAt, track, turning
     };
     actor.facing = Math.sign(step.x - actor.x) || actor.facing;
+    const lx = Math.sign(Math.round((step.x - actor.x) * 100)), ly = Math.sign(Math.round((step.y - actor.y) * 100));
+    if (actor.kind === 'player' && (lx || ly)) actor.lastDir = { x: lx, y: ly };
   }
 
   function steer(actor, direction, press) {
@@ -178,9 +184,14 @@
     return remaining;
   }
 
+  // 玩家一步走完时把这一拍剩下的时间接着用在下一步上，免得每步之间空一拍（§32.1.1）。
   function move(actor, dt, direction) {
     actor.previousX=actor.x;actor.previousY=actor.y;actor.previousH=actor.h;
-    if (actor.dead || actor.stagger > G.clock) return;
+    const leftover = advance(actor, dt, direction);
+    if (leftover > 1e-6 && actor.kind === 'player') advance(actor, Math.min(leftover, dt), direction);
+  }
+  function advance(actor, dt, direction) {
+    if (actor.dead || actor.stagger > G.clock) return 0;
     if (actor.zip) {
       const zip = actor.zip;
       zip.progress += dt / zip.duration;
@@ -189,7 +200,7 @@
       actor.y = G.mix(zip.from.y,zip.to.y,f);
       actor.h = G.mix(zip.from.h,zip.to.h,f);
       if (f === 1) { teleport(actor,zip.to.x,zip.to.y); actor.zip=null; }
-      return;
+      return 0;
     }
     const manual = actor.kind === 'player';
     const press = manual ? G.input.press() : null;
@@ -199,21 +210,23 @@
       const first = held ? direction : G.input.nextPress();
       if (held) G.input.consumeHeld(direction);
       else G.input.consumePress(first);
-      if (!startManual(actor, first)) return;
+      if (!startManual(actor, first)) return 0;
     } else if (actor.motion && manual) {
       steer(actor, direction, press);
     }
     if (actor.motion) {
       const m = actor.motion;
-      let elapsed = dt * (G.tide?.movement(actor) ?? 1);
+      const rate = G.tide?.movement(actor) ?? 1;
+      let elapsed = dt * rate;
       while (m.replay?.length && elapsed > 0) elapsed = replayLeg(actor, m, elapsed);
-      if (!elapsed) return;
+      if (!elapsed) return 0;
       m.age += elapsed;
       const f = Math.min(1, m.age / m.duration);
       actor.x = G.mix(m.fromX, m.x, f);
       actor.y = G.mix(m.fromY, m.y, f);
       actor.h = G.mix(m.fromH, m.h, m.diff < -1 ? f * f : f);
-      if (f < 1) return;
+      if (f < 1) return 0;
+      const spare = m.glide || m.grapple ? 0 : (m.age - m.duration) / rate;
       actor.gx = m.x;
       actor.gy = m.y;
       actor.motion = null;
@@ -237,22 +250,22 @@
           actor.moveTarget = null;
         }
       }
-      return;
+      return actor.stagger > G.clock || actor.dead ? 0 : spare;
     }
     if (actor.glideArrival) actor.glideArrival = false;
     actor.h = G.path.height(actor.gx, actor.gy);
     if (dashing) {
       const p = actor.dashSteps[0];
       const step = manual && G.path.edge(actor.gx, actor.gy, p.x, p.y, actor);
-      if (step && G.escape.risk(actor, step, true) === null) return;
+      if (step && G.escape.risk(actor, step, true) === null) return 0;
       actor.dashSteps.shift();
       if (!startStep(actor, p.x, p.y, 3, 'dash')) actor.dashSteps.length = 0;
-      return;
+      return 0;
     }
     if (direction?.x || direction?.y) {
       const x = Math.sign(direction.x);
       const y = Math.sign(direction.y);
-      if (startStep(actor, actor.gx + x, actor.gy + y, direction.rate || 1)) return;
+      if (startStep(actor, actor.gx + x, actor.gy + y, direction.rate || 1)) return 0;
       if (x && y) {
         if (Math.abs(direction.x) >= Math.abs(direction.y)) startStep(actor, actor.gx + x, actor.gy, direction.rate || 1);
         else startStep(actor, actor.gx, actor.gy + y, direction.rate || 1);
@@ -260,10 +273,10 @@
     } else if (actor.route.length) {
       const point = actor.route[0];
       const started = startStep(actor, point.x, point.y, 1, 'route', point);
-      if (started === null) return;
+      if (started === null) return 0;
       if (started) actor.route.shift();
       else {
-        if(actor.grappleReady>G.clock&&G.path.grapple(actor.gx,actor.gy,point.x,point.y,actor))return;
+        if(actor.grappleReady>G.clock&&G.path.grapple(actor.gx,actor.gy,point.x,point.y,actor))return 0;
         actor.route.length = 0;
         const target = actor.moveTarget;
         if (!target || !route(actor, target.target, target.near, target.options)) actor.destination = null;

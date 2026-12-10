@@ -27,7 +27,7 @@
     const actor=G.actor.create('echo',point.x,point.y,{
       name:spec.name, day:spec.day, steps:spec.steps, startCell:point,
       endCell:spec.endCell||point, guard:!!spec.guard, temporary:!!spec.temporary, abilities:{...spec.abilities},
-      capacity:spec.carryCap, color:`hsl(${175+(spec.day%8)*9} 70% 70%)`,
+      capacity:spec.carryCap, recordSpeed:spec.recordSpeed??D.player.legacySpeed, color:`hsl(${175+(spec.day%8)*9} 70% 70%)`,
       cloak:'#a6d8d2', cloakShadow:'#84b3bd', skin:'#d9ede2', formedAt:G.clock, trail:[], state:'work'
     });
     actor.speed=D.player.speed*strength();
@@ -109,7 +109,7 @@
     const guard=G.distance(end,r.startCell)>E.guardRange&&G.clock-G.player.lastStep>=E.guardIdle;
     const day=G.tide.day;
     const actor=assemble({day,name:rename(day),startCell:r.startCell,endCell:end,steps:r.steps,
-      guard,temporary:r.temporary,abilities:r.abilities,carryCap:r.cap});
+      guard,temporary:r.temporary,abilities:r.abilities,carryCap:r.cap,recordSpeed:D.player.speed});
     undo={id:actor.id,until:G.clock+3};
     G.stats.echoTotal=(G.stats.echoTotal||0)+1;
     G.audio.effect('formed');
@@ -136,7 +136,7 @@
   }
   function profile(actor) {
     return {name:actor.name,day:actor.day,steps:actor.steps,startCell:actor.startCell,
-      endCell:actor.endCell,guard:actor.guard,abilities:actor.abilities,carryCap:actor.capacity,
+      endCell:actor.endCell,guard:actor.guard,abilities:actor.abilities,carryCap:actor.capacity,recordSpeed:actor.recordSpeed,
       state:actor.state==='paused'?'paused':'work'};
   }
   function remove(actor, lost=false) {

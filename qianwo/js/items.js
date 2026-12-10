@@ -84,7 +84,10 @@
     } else source.stock[kind] -= number;
     if (source.source && kind === 'amber') G.emit('income', source.source, number);
     for (let i = 0; i < number; i++) G.emit('performed', actor, { type: 'take', material: kind, x: source.x, y: source.y, targetKind: source.kind });
-    if (actor === G.player) G.say(`+${number} ${name(kind)}`);
+    if (actor === G.player) {
+      const amber = kind === 'amber';
+      G.say(`+${number} ${name(kind)}`, G.player, amber ? 2.5 : 1.5, amber ? G.build?.amberNote() : undefined);
+    }
     G.audio?.effect('take');
     return number;
   }

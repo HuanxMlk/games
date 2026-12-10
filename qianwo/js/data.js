@@ -31,7 +31,7 @@
     atmosphere: {
       depths: [1, 3], opacity: [.38, .55, .70], lowOpacity: .62,
       puffs: 14, puffAlpha: .12, shoreGlow: .3, foamSpacing: .64, wetSeconds: 20,
-      dayFog: '159,149,215', nightFog: '166,158,223', indigo: '152,158,210',
+      dayFog: '159,149,215', nightFog: '166,158,223', indigo: '152,158,210', poolFog: '120,108,190', poolGlints: 3,
       pulse: .04, echoRadius: .6, echoAlpha: .18, dawnSeconds: 6
     },
     cinema: {
@@ -50,12 +50,12 @@
 })();
 
 Object.assign(G.data, {
-  player: { speed: 4.5, health: 5, carry: 4, uphill: .12, dashTime: .25, dashRange: 2.5, dashCooldown: 1, maxClimb: 4, fallDetour: 8 },
-  handling: { follow: 16, followAhead: .085, settlePixels: .4, diagonalMs: 80, turnUntil: .5, pressQueue: 3, bump: .12, bumpTime: .14,
+  player: { speed: 5.5, health: 5, carry: 6, legacySpeed: 4.5, legacyCarry: 4, uphill: .12, dashTime: .25, dashRange: 2.5, dashCooldown: 1, maxClimb: 4, fallDetour: 8 },
+  handling: { follow: 16, followAhead: .016, leadTime: .12, settlePixels: .4, dashMouse: 1.5, diagonalMs: 80, turnUntil: .5, pressQueue: 3, bump: .12, bumpTime: .14,
     bumpEvery: .6, edgeEvery: 1.5, dragDistance: 45, dragMin: .55, dragDeadzone: 7,
     neighborIdle: .4, hoverMs: 300, edgeAlpha: .55 },
-  escape: { hold: .6, confirmWithin: 3, fade: 1.2, floodSliceMs: 3,
-    warning: '跳下去就上不来了', camp: '回营地', wait: '夜里只能在困住时用',
+  escape: { hold: .6, fogHold: 1.2, fogNoticeEvery: 30, confirmWithin: 3, fade: 1.2, floodSliceMs: 3,
+    warning: '跳下去就上不来了', fogWarning: '下面是雾，跳下去就上不来了', fogNotice: '下面是雾', camp: '回营地', wait: '夜里只能在困住时用',
     confirm: '背上的东西会留在原地', edge: '#ff987f' },
   gestures: { tapMs: 300, holdMs: 450, swipeMs: 250, tapRadius: 10, swipeDistance: 40 },
   text: { ledge: '走不到那里', closest: '只能走到这里', elevation: n => `${n} 层`,
@@ -287,7 +287,7 @@ G.data.story = [
   ['录下你自己','点「录」，砍树后送木到堆场，再点一次「录」。'],
   ['把低草甸围起来','用「捏」先挖土，再把南边标记的外缘抬到今晚的雾位之上。'],
   ['跟着古代回声学','站在金色的人影身旁看完。'],
-  ['大退潮要来了','第六天之后去南礁。'],
+  ['大退潮要来了','第六天起退潮最远，去南礁。'],
   ['南礁遗迹','退潮时去找两块石板。'],
   ['西崖遗迹','崖下的古坛等着四块石头。'],
   ['北沉城','朔日来到时，先试试城门。'],
@@ -305,7 +305,19 @@ G.data.objective = {
   sources: { wood: '点绿色的树砍一砍，再点蓝图送进去。', stone: '点灰色的石头敲一敲，再点蓝图送进去。',
     amber: '点紫色的结晶收下雾珀，再点蓝图送进去。', plan: '点蓝图送料。' },
   finishDelivery: '让回声把木送到堆场', watchDelivery: '看回声把木送到堆场。需要时可以重新录制。',
-  fogCountdown: (n, unit) => ` · ${n} ${unit}后起雾`
+  fogCountdown: (n, unit) => ` · ${n} ${unit}后起雾`,
+  inFog: '你在雾里 · 快上岸', inPool: '这片雾困住了，不跟着潮退',
+  prepare: {
+    monument: { name: '再立一座回声碑', count: n => `回声位 ${n}/2`, line: '南礁的门要两个人。再立一座碑，多留一个自己。' },
+    camp: { name: '备好营地', line: n => `第 7 夜潮会到 ${n} 层。把营地围到 ${n} 层以上。` },
+    wait: { name: '长按家灯，一直等到第 6 天退潮', count: n => n > 0 ? `还有 ${n} 天` : '就在今天',
+      line: '长按家灯选「等退潮」。路上出了事会停下，再长按就接着等。' }
+  },
+  campRadius: 6, waitLow: '等退潮',
+  amberNote: (n, m, x) => `雾珀 ${n} · 再 ${m} 颗可以${x}`, amberReady: (n, x) => `雾珀 ${n} · 够${x}了`,
+  memoryHint: '十二段都记住时，会有人想听', waitingLow: '等到第 6 天退潮… 点任意处停下', lowTide: '潮退到南礁下面了',
+  nearby: (name, direction, n, reward) => `附近：${name} ${direction} ${n} 格 · ${reward} 雾珀`,
+  directions: ['东', '东南', '南', '西南', '西', '西北', '北', '东北']
 };
 Object.assign(G.data.hints,{
   ancient:'站在旁边看它做完一遍，就能学会',
@@ -426,6 +438,6 @@ G.data.paperIcons = {
 };
 G.data.ringIcons = {
   砍伐:'axe',敲石:'pick',走近:'walk',全存:'put',全放:'put',拆除:'remove',
-  取消:'remove',更多:'more',回家:'home',等天亮:'wait',等黄昏:'wait',
+  取消:'remove',更多:'more',回家:'home',等天亮:'wait',等黄昏:'wait',等退潮:'wait',
   使用:'use',升级:'raise',看路线:'route',继续:'play',暂停:'pause',解散:'remove',再试一次:'restart'
 };

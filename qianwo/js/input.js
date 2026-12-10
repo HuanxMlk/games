@@ -9,6 +9,7 @@
   let multi = false;
   let aim = { x: 0, y: 0 };
   let mouse;
+  let mouseAt = -Infinity;
   const queue = [];
   const vectors = { d:[1,0], arrowright:[1,0], a:[-1,0], arrowleft:[-1,0],
     s:[0,1], arrowdown:[0,1], w:[0,-1], arrowup:[0,-1] };
@@ -40,6 +41,7 @@
   canvas.addEventListener('pointermove', event => {
     aim = { x: event.clientX, y: event.clientY };
     mouse = event.pointerType === 'mouse' ? aim : undefined;
+    if (mouse) mouseAt = performance.now();
     const pointer = pointers.get(event.pointerId);
     if (!pointer) return;
     const before = pointers.size > 1 ? pair() : null;
@@ -117,8 +119,16 @@
     if (G.paused) return;
     if (key === 'q') G.items?.drop(G.player, event.shiftKey);
     if (key === ' ') {
-      const point = C.screen(G.player.x, G.player.y, G.player.h);
-      G.actor.dash(G.player, aim.x - point.x, aim.y - point.y);
+      // 冲刺方向：按着的方向键 → 最近 1.5 秒动过的鼠标 → 上一步的方向（§32.1.2）。
+      const held = { x: axis(['d', 'arrowright'], ['a', 'arrowleft']), y: axis(['s', 'arrowdown'], ['w', 'arrowup']) };
+      if (held.x || held.y) G.actor.dash(G.player, held.x, held.y);
+      else if (mouse && performance.now() - mouseAt <= G.data.handling.dashMouse * 1000) {
+        const point = C.screen(G.player.x, G.player.y, G.player.h);
+        G.actor.dash(G.player, aim.x - point.x, aim.y - point.y);
+      } else {
+        const last = G.player.lastDir || { x: 0, y: 1 };
+        G.actor.dash(G.player, last.x, last.y);
+      }
     }
   });
   document.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));

@@ -15,7 +15,11 @@
     center(x, y, h = T.height(Math.round(x), Math.round(y))) {
       this.x = x;
       this.y = y - h * D.lift;
+      this.velocity.x = this.velocity.y = 0;
+      this.tracked = null;
     },
+    velocity: { x: 0, y: 0 },
+    tracked: null,
     pan(dx, dy) {
       this.x = G.clamp(this.x - dx / this.cell, 0, D.size - 1);
       this.y = G.clamp(this.y - dy / this.cell, -5, D.size + 3);
@@ -27,25 +31,41 @@
       this.x = point.x - (sx - this.w / 2) / this.cell;
       this.y = point.y - (sy - this.h / 2) / this.cell;
     },
-    update(dt) {
-      if (!G.player || G.clock < this.panUntil) return;
+    // 每个渲染帧调用一次：跟角色插值后的连续位置，加一点按平滑速度算的提前量（§32.1.1）。
+    update(dt, alpha = 1) {
       const actor = G.player;
+      if (!actor || !(dt > 0)) return;
+      const H = D.handling;
       const { motion, zip } = actor;
-      let { x, y, h } = actor;
-      if (motion && !motion.glide && !motion.grapple && !motion.dashing) {
-        // Aim a short distance along the current step to compensate for the follow delay.
-        const f = Math.min(1, (motion.age + G.tide.movement(actor) * D.handling.followAhead) / motion.duration);
-        x = G.mix(motion.fromX, motion.x, f);
-        y = G.mix(motion.fromY, motion.y, f);
-        h = G.mix(motion.fromH, motion.h, motion.diff < -1 ? f * f : f);
-      }
+      const f = G.tide.waitUntil === null ? alpha : 1;
+      const x = actor.previousX === undefined ? actor.x : G.mix(actor.previousX, actor.x, f);
+      const y = actor.previousY === undefined ? actor.y : G.mix(actor.previousY, actor.y, f);
+      const h = actor.previousH === undefined ? actor.h : G.mix(actor.previousH, actor.h, f);
       const top = y - h * D.lift;
-      const alpha = 1 - Math.exp(-dt * D.handling.follow);
-      this.x = G.mix(this.x, x, alpha);
-      this.y = G.mix(this.y, top, alpha);
-      if (!motion && !zip && Math.hypot(this.x - x, this.y - top) * this.cell <= D.handling.settlePixels) {
-        this.center(x, y, h);
+      const v = this.velocity, last = this.tracked;
+      if (last && Math.hypot(x - last.x, top - last.top) < 3) {
+        const k = 1 - Math.exp(-dt / H.leadTime);
+        v.x += ((x - last.x) / dt - v.x) * k;
+        v.y += ((top - last.top) / dt - v.y) * k;
+      } else v.x = v.y = 0;
+      this.tracked = { x, top };
+      if (G.clock < this.panUntil) return;
+      const direct = zip || motion && (motion.glide || motion.grapple || motion.dashing);
+      const lead = direct ? 0 : H.followAhead;
+      const tx = x + v.x * lead, ty = top + v.y * lead;
+      const a = 1 - Math.exp(-dt * H.follow);
+      this.x = G.mix(this.x, tx, a);
+      this.y = G.mix(this.y, ty, a);
+      if (!motion && !zip && Math.hypot(this.x - tx, this.y - ty) * this.cell <= H.settlePixels &&
+        Math.hypot(v.x, v.y) * lead * this.cell <= H.settlePixels) {
+        this.x = x;
+        this.y = top;
+        v.x = v.y = 0;
       }
+    },
+    visible(x, y, h = T.height(Math.round(x), Math.round(y))) {
+      const p = this.screen(x, y, h);
+      return p.x >= 0 && p.x <= this.w && p.y >= 0 && p.y <= this.h;
     },
     bounds(margin = 0) {
       const a = this.world(-margin * this.cell, -margin * this.cell);

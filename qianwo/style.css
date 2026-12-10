@@ -48,6 +48,7 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 #tide-warning { display: inline-block; margin-top: 3px; border-radius: 18px; padding: 2px 9px; color: var(--paper); background: #1a2c35db; font-size: 11px; }
 #tide-warning[data-danger="edge"] { color: #f6dc89; }
 #tide-warning[data-danger="wet"] { color: #ffa094; animation: pulse 1.7s ease-in-out infinite alternate; }
+#tide-warning[data-danger="fog"] { color: #ffc27a; }
 @keyframes pulse { from { opacity: .78; } to { opacity: 1; } }
 #forecast { margin-top: 8px; padding: 12px; border-radius: 10px; color: var(--ink); background: #f2eee4f5; box-shadow: 0 8px 20px #10222a55; pointer-events: auto; line-height: 1.65; }
 .forecast-actions { display: flex; justify-content: center; gap: 4px; margin-top: 8px; }
@@ -96,6 +97,8 @@ button:focus-visible { outline: 2px solid var(--echo); outline-offset: 2px; }
 #map-panel button { position:absolute; top:var(--top); right:var(--right); }
 #objective { display: grid; align-content: center; min-height: 44px; cursor: pointer; font-size: 15px; }
 #objective:empty { display: none; }
+.memory-hint { display: block; font-size: 12px; opacity: .75; margin-top: 2px; }
+#objective .objective-sub { display: block; font-size: 12.5px; opacity: .88; margin-top: 1px; }
 #objective.objective-flash { animation: objective-flash var(--objective-flash) ease-out; }
 @keyframes objective-flash {
   from { color: #fff1b5; text-shadow: 0 0 9px #ffde9b; }

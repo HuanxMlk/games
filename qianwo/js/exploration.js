@@ -8,6 +8,17 @@
   let memories=new Set();
   const resources=G.resources;
 
+  function beside(point){
+    const h=T.height(point.x,point.y);
+    // 优先刻石正前方（画面下方），避开玩家站的格子，免得被人物挡住。
+    for(const [dx,dy] of [[0,1],[1,1],[-1,1],[1,0],[-1,0],[0,-1],[1,-1],[-1,-1]]){
+      const x=point.x+dx,y=point.y+dy;
+      if(x===G.player.gx&&y===G.player.gy)continue;
+      if(T.inside(x,y)&&Math.abs(T.height(x,y)-h)<=1&&!G.tide.wet(x,y)&&!G.resourceIndex.at(x,y).length&&
+        !G.build.occupied(x,y)&&!G.piles.some(p=>p.x===x&&p.y===y))return {x,y};
+    }
+    return point;
+  }
   function readMemo(index,item){
     const data=V.memories[index];
     if(!data)return false;
@@ -22,7 +33,11 @@
       if(index===0){
         G.items.add(G.player,'amber',3);
         G.emit('income','meadow',3);
+        G.say('+3 雾珀',G.player,2.5,G.build.amberNote());
       }
+      // 第一次读到一块刻石：旁边掉 1 颗雾珀碎，要点一下才拾起（§32.3.3）。
+      const spot=beside(data);
+      G.items.pile('amber',1,spot.x,spot.y,{fragment:true,source:'memory'});
     }
     G.say(data.line,item,4);
     G.emit('readMemory',index);
@@ -39,7 +54,7 @@
     G.emit('income','wreck',item.amount);
     G.items.pile('wood',item.amount>4?3:2,item.x,item.y);
     G.audio.effect('crystal');
-    G.say(`+${item.amount} 雾珀`,item);
+    G.say(`+${item.amount} 雾珀`,item,2.5,G.build.amberNote());
     item.open=true;
     return true;
   }

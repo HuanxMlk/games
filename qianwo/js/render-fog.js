@@ -82,30 +82,54 @@
     if (!tide.groups.length) return [];
     const low = !highQuality();
     const box = viewport(level, 12);
-    if (cachedPools?.version === tide.floodVersion && cachedPools.low === low &&
+    if (cachedPools?.version === tide.floodVersion && cachedPools.terrain === T.elevationVersion && cachedPools.low === low &&
       box.every((v, i) => i < 2 ? v >= cachedPools.box[i] - 3 : v <= cachedPools.box[i] + 3)) {
       return cachedPools.surfaces;
     }
-    const levels = new Set();
+    const levels = new Map();
     const [x0, y0, x1, y1] = box;
     for (let y = Math.max(0, y0); y <= Math.min(T.size - 1, y1); y++) {
       for (let x = Math.max(0, x0); x <= Math.min(T.size - 1, x1); x++) {
         const height = tide.pools[T.index(x, y)];
-        if (Number.isFinite(height)) levels.add(height);
+        if (!Number.isFinite(height)) continue;
+        const b = levels.get(height);
+        if (b) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
+        else levels.set(height, [x, y, x, y]);
       }
     }
     const surfaces = [];
-    for (const height of levels) {
+    for (const [height, cells] of levels) {
       const depth = (x, y) => T.inside(x, y) && tide.pools[T.index(x, y)] === height ?
         height - T.height(x, y) : -Infinity;
       const water = G.paper.trace((x, y) => depth(x, y) > 0, ...box, { low, edges: true, complement: true });
       if (water.empty) continue;
       const bands = low ? [] : F.depths.map(cut =>
         G.paper.trace((x, y) => depth(x, y) >= cut, ...box, { complement: true }).path);
-      surfaces.push({ height, water, bands, pool: true });
+      surfaces.push({ height, water, bands, pool: true, cells, cover: cover(height, cells, low) });
     }
-    cachedPools = { version: tide.floodVersion, low, box, surfaces };
+    surfaces.sort((a, b) => a.height - b.height);
+    cachedPools = { version: tide.floodVersion, terrain: T.elevationVersion, low, box, surfaces };
     return surfaces;
+  }
+
+  // 困雾画在整层地形之后（坑底常高于潮位，原先会被上层地形盖住，§32.4.3）。
+  // 这里描出挡在雾面前方、比雾面高的地形（顶面加崖面，崖面只算到雾面高度），画完雾再抠掉。
+  function cover(height, [px0, py0, px1, py1], low) {
+    const x0 = px0 - 2, x1 = px1 + 2, y0 = py0 - 2;
+    const reach = Math.ceil((D.maxHeight - height) * D.lift) + 2;
+    const y1 = py1 + reach;
+    let max = -Infinity;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (T.inside(x, y)) max = Math.max(max, T.height(x, y));
+    // 每层画在顶面和崖脚两处，两份之间正好是崖面；全部并进一条路径，一次填完。
+    let mask = null;
+    for (let k = Math.floor(height) + 1; k <= max; k++) {
+      const shape = G.paper.trace((x, y) => T.inside(x, y) && T.height(x, y) >= k, x0, y0 - Math.ceil(k * D.lift), x1, y1, { low });
+      if (shape.empty) continue;
+      mask ??= new Path2D();
+      mask.addPath(shape.path, new DOMMatrix().translate(0, -(k - height) * D.lift));
+      mask.addPath(shape.path, new DOMMatrix().translate(0, Math.min(0, -(k - 1 - height) * D.lift)));
+    }
+    return mask;
   }
 
   function collectShore() {
@@ -211,6 +235,28 @@
     g.globalCompositeOperation = 'source-over';
   }
 
+  // 困雾表面缓慢移动的光斑（只在高画质、已被 water.path 裁切时调用）。
+  function glints(g, time, height) {
+    const [x0, y0, x1, y1] = viewport(height, 2);
+    g.globalCompositeOperation = 'lighter';
+    for (const group of tide.groups) {
+      if (!group.cells?.length || !(group.low === height)) continue;
+      const anchor = T.cell(group.deepest);
+      if (anchor.x < x0 - 12 || anchor.x > x1 + 12 || anchor.y < y0 - 12 || anchor.y > y1 + 12) continue;
+      const count = Math.min(F.poolGlints * 3, Math.max(1, Math.round(group.cells.length / 8)));
+      for (let i = 0; i < count; i++) {
+        const cell = T.cell(group.cells[Math.floor(G.hash(group.deepest, i, 61) * group.cells.length)]);
+        const a = G.hash(cell.x, cell.y, i + 5) * Math.PI * 2;
+        const x = cell.x + Math.sin(time * .23 + a) * .9, y = cell.y + Math.cos(time * .17 + a * 1.3) * .6;
+        const size = 1.4 + G.hash(i, group.deepest, 9) * 1.2;
+        g.globalAlpha = .16 + .1 * Math.sin(time * .6 + a);
+        g.drawImage(mist, x - size / 2, y - size / 3, size, size * .66);
+      }
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  }
+
   function fireflies(g, height, time) {
     const [min,max] = D.nights.firefly.lights;
     const count = min + Math.floor(G.hash(tide.day,3,G.seed) * (max-min+1));
@@ -234,55 +280,109 @@
   });
   G.on('step', collectShore);
   G.on('drawWorld', drawShore);
+  let poolPass = null;
+  function paint(g, { height, water, bands, pool }, { level, time, special, oceanTint }) {
+    const p = C.screen(0,0,height);
+    g.save();
+    g.translate(p.x,p.y);
+    g.scale(C.cell,C.cell);
+    // 困雾用自己的颜色，浅处也至少 opacity[1]，一眼看得出（§32.4.3）。
+    const tint = pool ? F.poolFog : oceanTint;
+    g.fillStyle = `rgba(${tint},${highQuality() ? F.opacity[pool ? 1 : 0] : Math.max(F.lowOpacity, pool ? F.opacity[1] : 0)})`;
+    g.fill(water.path);
+    if (highQuality() || special === 'firefly') {
+      g.save();
+      g.clip(water.path);
+      if (highQuality()) {
+        // Translucent coats compound to the specified total coverage.
+        if (!pool) {
+          g.fillStyle = `rgba(${tint},${(F.opacity[1]-F.opacity[0])/(1-F.opacity[0])})`;
+          g.fill(bands[0]);
+        }
+        g.strokeStyle = `rgba(${tint},.08)`;
+        g.lineWidth = .14;
+        g.stroke(bands[0]);
+        const deep = tint.split(',').map(v => Math.round(v * .81)).join(',');
+        g.fillStyle = `rgba(${deep},${(F.opacity[2]-F.opacity[1])/(1-F.opacity[1])})`;
+        g.fill(bands[1]);
+        g.strokeStyle = `rgba(${deep},.075)`;
+        g.stroke(bands[1]);
+        if (!pool && height === level) puffs(g, time, height);
+        if (pool) glints(g, time, height);
+        for (let i = 3; i >= 1; i--) {
+          g.lineWidth = F.shoreGlow * 2 * i / 3;
+          g.strokeStyle = `rgba(229,216,252,${i === 3 ? .055 : .085})`;
+          g.stroke(water.line);
+        }
+        if (crest && !pool) foam(g, water.rings, time, height);
+      }
+      if (special === 'firefly' && height === level) fireflies(g,height,time);
+      g.restore();
+    }
+    g.strokeStyle = '#eee4faba';
+    g.lineWidth = (pool ? 1.8 : 1.4)/C.cell;
+    g.stroke(water.line);
+    g.restore();
+  }
+
   G.on('drawFog', g => {
     const start = performance.now();
     const view = scene(), level = view?.level ?? tide.level, time = clock();
     if (beforeLevel !== level) crest = level > beforeLevel;
     beforeLevel = level;
     const special = view ? null : G.specialNights.active;
-    const tint = D.nights[special]?.color || (dark > .18 ? F.nightFog : F.dayFog);
+    const oceanTint = D.nights[special]?.color || (dark > .18 ? F.nightFog : F.dayFog);
     const visual = view?.level !== undefined;
-    const ocean = getPaths(level, visual);
-    const surfaces = visual ? ocean : ocean.concat(poolPaths(level));
-    for (const { height, water, bands, pool } of surfaces) {
-      const p = C.screen(0,0,height);
-      g.save();
-      g.translate(p.x,p.y);
-      g.scale(C.cell,C.cell);
-      g.fillStyle = `rgba(${tint},${highQuality() ? F.opacity[0] : F.lowOpacity})`;
-      g.fill(water.path);
-      if (highQuality() || special === 'firefly') {
-        g.save();
-        g.clip(water.path);
-        if (highQuality()) {
-          // Translucent coats compound to the specified total coverage.
-          g.fillStyle = `rgba(${tint},${(F.opacity[1]-F.opacity[0])/(1-F.opacity[0])})`;
-          g.fill(bands[0]);
-          g.strokeStyle = `rgba(${tint},.08)`;
-          g.lineWidth = .14;
-          g.stroke(bands[0]);
-          const deep = tint.split(',').map(v => Math.round(v * .81)).join(',');
-          g.fillStyle = `rgba(${deep},${(F.opacity[2]-F.opacity[1])/(1-F.opacity[1])})`;
-          g.fill(bands[1]);
-          g.strokeStyle = `rgba(${deep},.075)`;
-          g.stroke(bands[1]);
-          if (!pool && height === level) puffs(g, time, height);
-          for (let i = 3; i >= 1; i--) {
-            g.lineWidth = F.shoreGlow * 2 * i / 3;
-            g.strokeStyle = `rgba(229,216,252,${i === 3 ? .055 : .085})`;
-            g.stroke(water.line);
-          }
-          if (crest && !pool) foam(g, water.rings, time, height);
-        }
-        if (special === 'firefly' && height === level) fireflies(g,height,time);
-        g.restore();
-      }
-      g.strokeStyle = pool ? '#ded5f972' : '#eee4faba';
-      g.lineWidth = 1.4/C.cell;
-      g.stroke(water.line);
-      g.restore();
-    }
+    const context = { level, time, special, oceanTint };
+    for (const surface of getPaths(level, visual)) paint(g, surface, context);
+    poolPass = visual ? null : { surfaces: poolPaths(level), context };
     fogDrawMs = performance.now()-start;
+  });
+
+  const poolCanvas = document.createElement('canvas');
+  const poolContext = poolCanvas.getContext('2d');
+  G.on('drawPools', g => {
+    const pass = poolPass;
+    poolPass = null;
+    if (!pass?.surfaces.length) return;
+    const start = performance.now();
+    const canvas = G.render.canvas, dpr = G.render.dpr;
+    // 只清、只贴雾所在的那块屏幕。
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const { height, cells: [x0, y0, x1, y1] } of pass.surfaces) {
+      const a = C.screen(x0 - 1, y0 - 1, height), b = C.screen(x1 + 2, y1 + 2, height);
+      left = Math.min(left, a.x); top = Math.min(top, a.y); right = Math.max(right, b.x); bottom = Math.max(bottom, b.y);
+    }
+    const sx = Math.max(0, Math.floor(left * dpr)), sy = Math.max(0, Math.floor(top * dpr));
+    const sw = Math.min(canvas.width, Math.ceil(right * dpr)) - sx, sh = Math.min(canvas.height, Math.ceil(bottom * dpr)) - sy;
+    if (sw <= 0 || sh <= 0) return;
+    // 缓冲只按雾的范围分配（按 128 取整只增不减，屏幕尺寸为上限）。
+    if (poolCanvas.width < sw || poolCanvas.height < sh) {
+      poolCanvas.width = Math.min(canvas.width, Math.max(poolCanvas.width, Math.ceil(sw / 128) * 128));
+      poolCanvas.height = Math.min(canvas.height, Math.max(poolCanvas.height, Math.ceil(sh / 128) * 128));
+    }
+    const p = poolContext;
+    p.setTransform(1, 0, 0, 1, 0, 0);
+    p.clearRect(0, 0, sw, sh);
+    p.setTransform(dpr, 0, 0, dpr, -sx, -sy);
+    // 由低到高：高雾面的遮挡格对低雾面同样是遮挡，按顺序抠不会误伤。
+    for (const surface of pass.surfaces) {
+      paint(p, surface, pass.context);
+      if (!surface.cover) continue;
+      const o = C.screen(0, 0, surface.height);
+      p.save();
+      p.translate(o.x, o.y);
+      p.scale(C.cell, C.cell);
+      p.globalCompositeOperation = 'destination-out';
+      p.fillStyle = '#000';
+      p.fill(surface.cover);
+      p.restore();
+    }
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(poolCanvas, 0, 0, sw, sh, sx, sy, sw, sh);
+    g.restore();
+    fogDrawMs += performance.now() - start;
   });
 
   // Feather the distant seabed into the open ocean at the world boundary.
@@ -413,5 +513,5 @@
   }
 
   G.atmosphere = { prepare, openSea, rim, echoGlow, get fogDrawMs() { return fogDrawMs; },
-    get sheetBytes() { return (dim.width*dim.height+mist.width*mist.height)*4; } };
+    get sheetBytes() { return (dim.width*dim.height+mist.width*mist.height+poolCanvas.width*poolCanvas.height)*4; } };
 })();

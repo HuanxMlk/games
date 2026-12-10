@@ -76,6 +76,34 @@
     }
     return material;
   }
+  // 雾珀已有多少：背上加各堆场里的（§32.3.1）。
+  function amberHeld() {
+    return G.items.count(G.player,'amber')+G.structs.filter(item=>item.kind==='yard'&&!item.hidden)
+      .reduce((sum,yard)=>sum+(yard.stock.amber||0),0);
+  }
+  // 已解锁的蓝图 / 升级里还差雾珀最少的一样；都买得起时给最贵的一样。
+  function amberGoal() {
+    const have=amberHeld();
+    const options=[];
+    for (const kind of unlocks) {
+      const need=cost(kind,1).amber||0;
+      if (need) options.push({label:'建'+B[kind].name,need});
+    }
+    if (G.build.capacity>0) for (const [kind,data] of Object.entries(G.data.echo.upgrades)) {
+      const price=data.prices[G.echoes.upgrades[kind]||0];
+      if (price) options.push({label:'升'+data.name,need:price});
+    }
+    if (!options.length) return null;
+    const short=options.filter(item=>item.need>have).sort((a,b)=>a.need-b.need)[0];
+    const ready=options.sort((a,b)=>b.need-a.need)[0];
+    return short?{have,missing:short.need-have,label:short.label}:{have,missing:0,label:ready.label};
+  }
+  function amberNote() {
+    const goal=amberGoal();
+    if (!goal) return undefined;
+    const O=G.data.objective;
+    return goal.missing?O.amberNote(goal.have,goal.missing,goal.label):O.amberReady(goal.have,goal.label);
+  }
   function canAffordMonument() {
     const totals=cost('monument',1);
     const yards=G.structs.filter(item=>item.kind==='yard'&&!item.hidden);
@@ -238,7 +266,7 @@
     all,occupied,fit,validShape,cost,place,supply,finish,remove,canRemove,confirmRemove,deck,ladder,use,unlock,install,
     lightAt,nearHome:actor=>G.structs.some(item=>item.kind==='monument' && G.distance(actor,item)<=3),
     get unlocked(){return unlocks;},
-    canAffordMonument,
+    canAffordMonument,amberHeld,amberGoal,amberNote,
     get capacity(){return Math.min(12,G.structs.filter(item=>item.kind==='monument').length);}
   };
   G.lights=()=>G.structs.filter(item=>item.kind!=='home').map(lightSource).filter(Boolean);

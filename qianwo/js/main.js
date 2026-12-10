@@ -86,10 +86,11 @@
     while (accumulator >= step) {
       accumulator -= step;
       G.simulate(step,true);
-      G.camera.update(step);
       effects=G.feedback.sample(performance.now());
       if(effects.frozen){accumulator=0;break;}
     }
+    // 镜头每帧更新一次，用真实帧时间和本帧插值位置（§32.1.1）。
+    if(!effects.frozen)G.camera.update(running*effects.speed,accumulator/step);
     return effects;
   }
   function drawFrame(now,effects,passage) {
